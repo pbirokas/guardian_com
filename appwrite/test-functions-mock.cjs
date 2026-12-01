@@ -116,10 +116,22 @@ const call = async (fn, caller, body, event) => {
   r = await call(ss, 'F', { action: 'createOrganization', name: 'Neu', tag: 'freunde' }); assert.equal(r.s, 200);
   const no = r.b.organization.$id; assert.equal(store.members[`${no}_F`].role, 'admin'); assert.deepEqual(store.members[`${no}_F`].$permissions, ['read("users")']);
   // Claims: Parent kann nicht selbst bestätigen
-  store.claim_requests = { k1: { $id: 'k1', fromUid: 'P', toUid: 'F', status: 'pending' } };
+  store.users.P ??= { $id: 'P', displayName: 'P' };
+  store.users.N2 = { $id: 'N2', displayName: 'N2' };
+  store.claim_requests = {
+    k1: { $id: 'k1', fromUid: 'P', toUid: 'N2', status: 'pending' },
+    k0: { $id: 'k0', fromUid: 'P', toUid: 'F', status: 'pending' },
+    kc: { $id: 'kc', fromUid: 'C', toUid: 'N2', status: 'pending' },
+  };
   assert.equal((await call(ss, 'P', { action: 'respondClaim', requestId: 'k1', response: 'confirmed' })).s, 403);
-  assert.equal((await call(ss, 'F', { action: 'respondClaim', requestId: 'k1', response: 'confirmed' })).s, 200);
-  assert.equal((await call(ss, 'F', { action: 'respondClaim', requestId: 'k1', response: 'rejected' })).s, 409);
+  // F ist Admin der eben gegründeten Org → darf nicht per Klick zum Kind werden
+  assert.equal((await call(ss, 'F', { action: 'respondClaim', requestId: 'k0', response: 'confirmed' })).b.error, 'has_supervisor_role');
+  // Anfrage eines Kind-Kontos kann nicht bestätigt werden
+  assert.equal((await call(ss, 'N2', { action: 'respondClaim', requestId: 'kc', response: 'confirmed' })).b.error, 'requester_is_child');
+  assert.equal((await call(ss, 'N2', { action: 'respondClaim', requestId: 'k1', response: 'confirmed' })).s, 200);
+  assert.equal((await call(ss, 'N2', { action: 'respondClaim', requestId: 'k1', response: 'rejected' })).s, 409);
+  // Kind-Konto kann keine Eltern-Anfrage senden
+  assert.equal((await call(ss, 'C', { action: 'sendClaim', email: 'f@x.de' })).b.error, 'child_cannot_claim');
   console.log('self-service OK');
 
   // sync-conversation-permissions: Alt-App legt selbstgenehmigten Chat an
@@ -482,4 +494,28 @@ const call = async (fn, caller, body, event) => {
   // transferAdmin nie an ein Kind
   assert.equal((await call(ama9, 'A9', { action: 'transferAdmin', orgId: 'o9', targetUid: 'K9' })).s, 400);
   console.log('release-review-182 fixes OK');
+
+  // ── Paket 2: on-new-report prüft gegen Live-Daten ─────────────────────────
+  const onr = load('on-new-report');
+  store.conversations ??= {};
+  store.conversations.cv9 = { $id: 'cv9', orgId: 'o9', participantUids: ['X5', 'G9'], guardianUids: [] };
+  store.chat_messages = { m9: { $id: 'm9', convId: 'cv9', senderUid: 'X5', text: 'echter Text' } };
+  store.reports = {};
+  const report = (id, owner, data) => {
+    store.reports[id] = { $id: id, status: 'pending', $permissions: [`read("user:${owner}")`], ...data };
+    return store.reports[id];
+  };
+  pushes.length = 0;
+  // fremder Melder (nicht im Chat, keine Aufsicht) mit gefälschtem Text → gelöscht, kein Push
+  await call(onr, null, report('rp1', 'X1', { reportedByUid: 'X1', msgId: 'm9', convId: 'cv9', orgId: 'o9', orgAdminUid: 'X1', messageText: 'FAKE' }), 'databases.guardian.collections.reports.documents.rp1.create');
+  assert.equal(store.reports.rp1, undefined); assert.equal(pushes.length, 0);
+  // orgId passt nicht zur Nachricht → gelöscht
+  await call(onr, null, report('rp2', 'G9', { reportedByUid: 'G9', msgId: 'm9', convId: 'cv9', orgId: 'o1' }), 'databases.guardian.collections.reports.documents.rp2.create');
+  assert.equal(store.reports.rp2, undefined);
+  // echter Teilnehmer → Felder aus der echten Nachricht, Push an Aufsicht ohne Text
+  await call(onr, null, report('rp3', 'G9', { reportedByUid: 'G9', msgId: 'm9', convId: 'cv9', orgId: 'o9', orgAdminUid: 'X1', messageText: 'FAKE' }), 'databases.guardian.collections.reports.documents.rp3.create');
+  assert.equal(store.reports.rp3.messageText, 'echter Text');
+  const pr = pushes.find((p) => p.title.includes('gemeldet'));
+  assert.ok(pr && !pr.body.includes('echter Text') && !pr.uids.includes('X1') && pr.uids.includes('A9'));
+  console.log('on-new-report OK');
 })().catch((e) => { console.error('FAIL', e); process.exit(1); });

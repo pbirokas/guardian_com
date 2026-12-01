@@ -255,7 +255,13 @@ async function resumeStale(ctx) {
     const last = u.deletionRunAt ? new Date(u.deletionRunAt).getTime() : 0;
     if (now - last < RESUME_AFTER_MS) continue; // läuft vermutlich noch
     ctx.log(`resume: deletion of ${u.$id}`);
-    await runDeletion(ctx, u.$id);
+    // Ein dauerhaft fehlschlagendes Konto darf die übrigen nicht blockieren
+    // (Release-Review 182) — Fehler loggen, mit dem nächsten weitermachen.
+    try {
+      await runDeletion(ctx, u.$id);
+    } catch (e) {
+      ctx.error(`resume: deletion of ${u.$id} failed: ${e.message}`);
+    }
     if (Date.now() > ctx.deadline) break;
   }
 }

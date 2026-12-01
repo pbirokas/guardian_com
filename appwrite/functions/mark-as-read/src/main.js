@@ -4,6 +4,7 @@ const crypto = require('crypto');
 const DB_ID       = 'guardian';
 const COL_CONVS   = 'conversations';
 const COL_RECEIPTS = 'read_receipts';
+const COL_MEMBERS  = 'members';
 
 const GET_TIMEOUT_MS    = 10_000;
 const UPDATE_TIMEOUT_MS = 8_000;
@@ -169,7 +170,19 @@ module.exports = async ({ req, res, log, error }) => {
     ...(conv.canApproveUids ?? []),
   ];
   if (!allowed.includes(uid)) {
-    return res.json({ error: 'Not a participant' }, 403);
+    // canApproveUids ist ein Snapshot vom Anlegen — später ernannte
+    // Admins/Moderatoren stehen nicht darin, sitzen aber über
+    // sync-supervisor-team im Conv-Team. Nur im Fehlfall live prüfen
+    // (Hot Path bleibt ohne Zusatz-Query; Backlog #6).
+    let isSupervisor = false;
+    if (conv.orgId) {
+      try {
+        const m = await db.getDocument(DB_ID, COL_MEMBERS, `${conv.orgId}_${uid}`);
+        isSupervisor = m.uid === uid && (m.status ?? 'active') === 'active'
+          && (m.role === 'admin' || m.role === 'moderator');
+      } catch (_) { /* kein Mitglied */ }
+    }
+    if (!isSupervisor) return res.json({ error: 'Not a participant' }, 403);
   }
 
   // Upsert per deterministischer ID: erst Update versuchen, bei 404 anlegen.

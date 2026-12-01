@@ -83,3 +83,30 @@ Aus `appwrite/`:
 - Functions: in der Console das vorherige Deployment je Function aktivieren.
 - Collection-Rechte: `node fix-permissions.js --only=invitations,org_invite_consents,organizations --rollback --confirm=<projectId>` (öffnet die Lücken wieder — nur Notfall).
 - Doc-ACLs: `node harden-invites.js --rollback=backups/invites-acl-<ts>.json --confirm=<projectId>`.
+
+## Paket 2 (Server-Fixes, 2026-12-01)
+
+Ebenfalls ohne App-Release.
+
+| Befund | Fix |
+|---|---|
+| `on-new-report` übernahm `orgId`, `orgAdminUid`, Text und Absendername vom Client → Push-Spam mit beliebigem Text an die Aufsicht fremder Orgs | Melder = einziger `user:`-Eintrag der ACL = `reportedByUid`; Nachricht → Conversation → Org müssen passen; Melder muss den Chat lesen dürfen (Teilnehmer/Guardian/aktive Aufsicht), sonst wird die Meldung gelöscht. Empfänger = aktive Admins/Mods laut Member-Docs; gespeicherter Text/Name aus der echten Nachricht; Push **ohne** Nachrichtentext. |
+| Einladungsmail: `orgName`/`inviterName` ungeescaped im HTML (Phishing über den offiziellen Absender) | `on-new-invitation` escapt alle frei wählbaren Texte, Betreff/Push einzeilig und gekürzt. |
+| Kinder konnten Eltern-Anfragen senden; ein Erwachsener (Admin/Mod oder selbst Elternteil) wurde durch einen Klick auf „Bestätigen“ zum Kind-Konto | `self-service/sendClaim`: Kind-Konten → 403. `respondClaim(confirmed)`: abgelehnt, wenn der Bestätigende eigene verifizierte Kinder hat oder aktiv Admin/Mod ist (`is_parent`/`has_supervisor_role`) oder der Anfragende ein Kind ist. Collection `claim_requests` ohne `create` (App ≥ 167 nutzt `sendClaim`). |
+| `mark-as-read` lieferte 403 für später ernannte Moderatoren (Backlog #6) | Fallback: live aktive Admin/Mod-Rolle aus dem Member-Doc, nur wenn die Schnellprüfung fehlschlägt. |
+| `delete-account/resumeStale`: ein dauerhaft fehlschlagendes Konto blockierte alle folgenden | Fehler pro Konto isoliert. |
+| `deploy-functions.js` beendete sich bei Fehlern mit Exit 0 und machte weiter | Abbruch nach dem ersten Fehlschlag, Exit-Code 1. |
+| `set-function-vars.js` ersetzte Variablen per delete + create (nicht atomar) | `updateVariable`; Hinweis auf `deploy-functions.js` statt `appwrite push`. |
+
+### Rollout Paket 2
+
+```bash
+node deploy-functions.js --only=on-new-report,on-new-invitation,self-service,mark-as-read,delete-account
+node deploy-functions.js --only=on-new-report,on-new-invitation,self-service,mark-as-read,delete-account --confirm=<projectId>
+node fix-permissions.js --only=claim_requests
+node fix-permissions.js --only=claim_requests --confirm=<projectId>
+```
+
+Tests: Nachricht melden (Moderator bekommt Push „Eine Nachricht von … wurde gemeldet“, Meldungs-Tab zeigt den echten Text); Eltern-Anfrage senden und als Kind bestätigen; Anfrage an ein Admin-Konto → Bestätigen zeigt einen Fehler; neuer Moderator öffnet einen alten Chat → Ungelesen-Zähler verschwindet.
+
+Rollback-Deployments vor Paket 2: on-new-report `6af8715987d1c3b38b71`, on-new-invitation `6b07f90139a6c79df2c0`, self-service `6b08020119d8af2c0fb6`, mark-as-read `6b0705a63a875f092b78`, delete-account `6b08080347e7e83c9c1c`. Collection: `fix-permissions.js --only=claim_requests --rollback --confirm=<projectId>`.

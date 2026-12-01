@@ -92,8 +92,10 @@ async function setVarForFunction(fnId) {
   try {
     for (const { key, value } of VARS_TO_SET) {
       const existing = existingVars.find((v) => v.key === key);
-      if (existing) await functions.deleteVariable(fnId, existing.$id);
-      await functions.createVariable(fnId, key, value);
+      // Atomar ersetzen: delete + create ließ bei einem Fehler dazwischen die
+      // Variable weg (Function ohne API-Key, Release-Review 182).
+      if (existing) await functions.updateVariable(fnId, existing.$id, key, value);
+      else await functions.createVariable(fnId, key, value);
     }
     console.log(`  ✓ ${fnId}: APPWRITE_API_KEY + APPWRITE_ENDPOINT set`);
     return true;
@@ -119,7 +121,7 @@ async function main() {
   console.log(`\nDone: ${ok} OK, ${fail} failed`);
   if (!DRY_RUN && ok > 0) {
     console.log('\nIMPORTANT: Functions müssen neu deployed werden damit die Variable greift:');
-    console.log('  appwrite push function');
+    console.log('  node deploy-functions.js --only=<ids> --confirm=<projectId>   (nie appwrite push functions)');
   }
 }
 

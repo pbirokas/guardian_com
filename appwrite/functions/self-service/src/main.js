@@ -249,6 +249,15 @@ const ACTIONS = {
     if (response === 'confirmed' && claim.expiresAt && new Date(claim.expiresAt) < new Date()) {
       throw new HttpError(410, 'expired');
     }
+    if (response === 'confirmed') {
+      // Wer bestätigt, wird Kind-Konto: alle Org-Rollen werden zu `child`.
+      // Ein Elternteil oder ein Admin/Moderator darf das nicht versehentlich
+      // per Klick auslösen; ein Kind darf nicht Elternteil werden
+      // (Release-Review 182).
+      await assertCanBecomeChild(db, callerId);
+      const from = await db.getDocument(DB_ID, COL_USERS, claim.fromUid).catch(() => null);
+      if (!from || from.isChild === true) throw new HttpError(409, 'requester_is_child');
+    }
     // on-claim-confirmed reagiert auf das Update-Event.
     await db.updateDocument(DB_ID, COL_CLAIMS, requestId, { status: response });
     log(`respondClaim: ${requestId} → ${response} by ${callerId}`);
@@ -259,6 +268,8 @@ const ACTIONS = {
     if (!email || email.length > 254 || !EMAIL_RE.test(email)) throw new HttpError(400, 'invalid_email');
 
     const me = await db.getDocument(DB_ID, COL_USERS, callerId);
+    // Kinder können keine Eltern-Anfragen stellen (Release-Review 182).
+    if (me.isChild === true) throw new HttpError(403, 'child_cannot_claim');
     const { documents } = await db.listDocuments(DB_ID, COL_USERS, [
       Query.equal('email', email),
       Query.limit(1),
@@ -266,6 +277,7 @@ const ACTIONS = {
     const target = documents[0];
     if (!target) throw new HttpError(404, 'user_not_found');
     if (target.$id === callerId) throw new HttpError(400, 'cannot_claim_self');
+    if ((me.verifiedParentUids ?? []).includes(target.$id)) throw new HttpError(400, 'cannot_claim_self');
 
     const { documents: open } = await db.listDocuments(DB_ID, COL_CLAIMS, [
       Query.equal('fromUid', callerId),
@@ -333,6 +345,22 @@ function memberDocPerms() {
 }
 
 /** Wie on-claim-request: Anfragender liest/zieht zurück, Ziel liest/antwortet. */
+// Darf `uid` durch Bestätigen einer Eltern-Anfrage zum Kind-Konto werden?
+// Nicht, wenn es selbst verifizierte Kinder hat oder in einer Org aktiv
+// Admin/Moderator ist (die Rollen würden still zu `child`).
+async function assertCanBecomeChild(db, uid) {
+  const me = await db.getDocument(DB_ID, COL_USERS, uid);
+  if ((me.verifiedChildUids ?? []).length > 0) throw new HttpError(409, 'is_parent');
+  const { documents } = await db.listDocuments(DB_ID, COL_MEMBERS, [
+    Query.equal('uid', uid),
+    Query.equal('role', ['admin', 'moderator']),
+    Query.limit(5),
+  ]);
+  if (documents.some((m) => (m.status ?? 'active') === 'active')) {
+    throw new HttpError(409, 'has_supervisor_role');
+  }
+}
+
 function claimPerms(fromUid, toUid) {
   return [
     Permission.read(Role.user(fromUid)),

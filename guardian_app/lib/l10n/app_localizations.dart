@@ -2114,6 +2114,12 @@ abstract class AppLocalizations {
   /// **'Archiviert – nur lesen'**
   String get archivedReadOnly;
 
+  /// No description provided for @pendingReadOnly.
+  ///
+  /// In de, this message translates to:
+  /// **'Wartet auf Genehmigung – Schreiben erst danach möglich'**
+  String get pendingReadOnly;
+
   /// No description provided for @sendError.
   ///
   /// In de, this message translates to:

@@ -6,6 +6,7 @@ Alle nennenswerten Änderungen an diesem Projekt werden hier dokumentiert.
 
 ## 2026-12-01
 
+- **Sicherheit: Chat-Anfragen erst nach der Genehmigung nutzbar.** Wer an einer noch nicht genehmigten Chat-Anfrage beteiligt war, konnte darin schon Nachrichten schreiben und lesen – auch an der Genehmigung durch Eltern oder Moderatoren vorbei. Jetzt kommen die Beteiligten erst mit der Genehmigung in den Chat; bis dahin zeigt die App „Wartet auf Genehmigung“ und kein Eingabefeld (ab dem nächsten App-Update; mit App 2.1.0 schlägt Senden in einer offenen Anfrage mit einer Fehlermeldung fehl).
 - **Sicherheit: Meldungen, Einladungsmails und Eltern-Anfragen abgesichert.** Gemeldete Nachrichten werden jetzt gegen den echten Chat geprüft (keine gefälschten Meldungen an fremde Organisationen mehr), und die Push-Benachrichtigung zu einer Meldung enthält keinen Nachrichtentext mehr. Namen in Einladungsmails werden sicher dargestellt. Kinder können keine Eltern-Anfragen mehr senden, und ein Admin, Moderator oder Elternteil kann nicht mehr versehentlich durch Bestätigen einer Anfrage zum Kind-Konto werden.
 - **Ungelesen-Zähler für später ernannte Moderatoren.** Wer erst nach dem Anlegen eines Chats Moderator wurde, konnte ihn nicht als gelesen markieren; der Zähler blieb stehen. Behoben.
 

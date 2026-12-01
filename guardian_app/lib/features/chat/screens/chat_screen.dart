@@ -1051,6 +1051,10 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
         messagesProvider((convId: widget.chatId, limit: _limit)));
     final conv = ref.watch(conversationProvider(widget.chatId)).value;
     final isArchived = conv?.status == ConversationStatus.archived;
+    // Nicht genehmigte Chat-Anfrage: Teilnehmer sind serverseitig nicht im
+    // Conv-Team (Release-Review 182, H4) — Schreiben ginge ohnehin schief.
+    final isPending = conv?.status == ConversationStatus.pending;
+    final isReadOnly = isArchived || isPending;
     final authUser = ref.read(authStateProvider).value;
     if (authUser == null) return const SizedBox.shrink();
     final currentUid = authUser.uid;
@@ -1257,18 +1261,23 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
             ),
       body: Column(
         children: [
-          if (isArchived)
+          if (isReadOnly)
             Container(
               width: double.infinity,
               color: Colors.grey[200],
-              padding: const EdgeInsets.symmetric(vertical: 6),
+              padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 12),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Icon(Icons.archive_outlined, size: 14, color: Colors.grey[600]),
+                  Icon(isPending ? Icons.hourglass_top : Icons.archive_outlined,
+                      size: 14, color: Colors.grey[600]),
                   const SizedBox(width: 6),
-                  Text(l.archivedReadOnly,
-                      style: TextStyle(fontSize: 12, color: Colors.grey[600])),
+                  Flexible(
+                    child: Text(
+                        isPending ? l.pendingReadOnly : l.archivedReadOnly,
+                        textAlign: TextAlign.center,
+                        style: TextStyle(fontSize: 12, color: Colors.grey[600])),
+                  ),
                 ],
               ),
             ),
@@ -1438,7 +1447,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                               ? (index) => _openImageFullscreen(
                                   context, msg.allImageUrls, index)
                               : null,
-                          onReply: isArchived || msg.isDeleted
+                          onReply: isReadOnly || msg.isDeleted
                               ? null
                               : () => setState(() {
                                     _replyingTo = msg;
@@ -1448,10 +1457,10 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                                           offset: _controller.text.length),
                                     );
                                   }),
-                          onReact: isArchived || msg.isDeleted
+                          onReact: isReadOnly || msg.isDeleted
                               ? null
                               : (emoji) => _setReaction(msg, emoji),
-                          onPin: isModeratorOrAdmin && !isArchived && !msg.isDeleted
+                          onPin: isModeratorOrAdmin && !isReadOnly && !msg.isDeleted
                               ? () {
                                   final isPinned =
                                       conv.pinnedMessageId == msg.id;
@@ -1481,7 +1490,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
               },
             ),
           ),
-          if (!isArchived) ...[
+          if (!isReadOnly) ...[
             if (conv != null)
               _TypingIndicator(
                 conv: conv,
@@ -1507,7 +1516,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
               showEmojiIcon: _showEmojiPicker,
               onContentInserted: _onKeyboardContentInserted,
             ),
-            if (_showEmojiPicker && !isArchived)
+            if (_showEmojiPicker && !isReadOnly)
               SizedBox(
                 height: 256,
                 child: EmojiPicker(

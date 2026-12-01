@@ -27,7 +27,7 @@ Mehrere Functions werteten Felder aus diesen **client-beschreibbaren** Docs als 
 | H4 (teilweise) | Vorschau/Push für Nachrichten in nicht genehmigten Chats | `on-new-message`: keine Vorschau, kein Push bei `status != approved`; `sentAt` auf `$createdAt` begrenzt; `orgId` aus der Conversation |
 | H7 | `fix-permissions.js` ohne Flags hätte Rechte wieder geöffnet | Live-Stand ist Standard; ohne `--rollback` fügt das Skript nie Rechte hinzu (`--allow-widen`) |
 
-**Noch offen** (siehe Review-Bericht): Teilnehmer nicht genehmigter Chats sind weiter im Conv-Team (können per API Nachrichten lesen/schreiben — H4 vollständig); `organizations.update` (Keywords, Name, `memberUids`, `adminUid` änderbar — mit Phase 2 + App-Release); FCM-Token beim Logout; Web-Ressourcen von gstatic; mittlere/niedrige Befunde.
+**Noch offen** (siehe Review-Bericht): ~~Teilnehmer nicht genehmigter Chats sind weiter im Conv-Team (H4 vollständig)~~ → Paket 3; `organizations.update` (Keywords, Name, `memberUids`, `adminUid` änderbar — mit Phase 2 + App-Release); FCM-Token beim Logout; Web-Ressourcen von gstatic; mittlere/niedrige Befunde.
 
 ## Audit vor dem Fix (nur lesend, 2026-11-26)
 
@@ -111,4 +111,43 @@ Tests: Nachricht melden (Moderator bekommt Push „Eine Nachricht von … wurde 
 
 Rollback-Deployments vor Paket 2: on-new-report `6af8715987d1c3b38b71`, on-new-invitation `6b07f90139a6c79df2c0`, self-service `6b08020119d8af2c0fb6`, mark-as-read `6b0705a63a875f092b78`, delete-account `6b08080347e7e83c9c1c`. Collection: `fix-permissions.js --only=claim_requests --rollback --confirm=<projectId>`.
 
-**Live seit 2026-12-01:** on-new-report `6b0ea8ddb7c930d9fe96`, on-new-invitation `6b0ea8e8e4e81a08b1b8`, self-service `6b0ea8f40233b3908546`, mark-as-read `6b0ea8f9d4cbd368ba9d`, delete-account `6b0ea8ffb2cf85920df7` (Schedule-Läufe danach 200); `claim_requests` → `[]`, `fix-permissions.js`-Dry-Run: 0 Abweichungen. Gerätetests offen.
+**Live seit 2026-12-01:** on-new-report `6b0ea8ddb7c930d9fe96`, on-new-invitation `6b0ea8e8e4e81a08b1b8`, self-service `6b0ea8f40233b3908546`, mark-as-read `6b0ea8f9d4cbd368ba9d`, delete-account `6b0ea8ffb2cf85920df7` (Schedule-Läufe danach 200); `claim_requests` → `[]`, `fix-permissions.js`-Dry-Run: 0 Abweichungen. Gerätetests vom User bestanden (2026-12-01).
+
+## Paket 3: H4 vollständig (nicht genehmigte Chats, 2026-12-01)
+
+Befund: Wer an einer Chat-Anfrage (`status: pending`) beteiligt war, war sofort Mitglied von `team(convId)` und konnte damit per API vor der Genehmigung Nachrichten schreiben und lesen — die App ließ es sogar über die Oberfläche zu (ausstehende Chats waren ganz normal beschreibbar). Paket 1 hatte nur Vorschau und Push unterdrückt.
+
+| Teil | Änderung |
+|---|---|
+| `sync-conversation-permissions` | Bei `pending`/`rejected` sind **nur Guardians und Aufsicht** im Conv-Team; die Teilnehmer bekommen `read user(uid)` auf das Conversation-Doc (Anfrage bleibt in ihrer Liste sichtbar). Mit der Genehmigung (update-Event) kommen sie ins Team, die Extra-Leserechte fallen weg. `archived` unverändert (Verlauf lesbar). |
+| `sync-supervisor-team` | Gleiche Regel beim Propagieren von Rollenwechseln — holte sonst die Teilnehmer wieder ins Team. |
+| `appwrite/restrict-pending-chats.js` | Migration bestehender `pending`/`rejected`-Chats (Dry-Run default, `--confirm=<projectId>`). Dry-Run 2026-12-01: 0 betroffen (alle 33 Chats `approved`). |
+| App (`chat_screen.dart`) | Ausstehender Chat ist schreibgeschützt wie ein archivierter: Hinweis „Wartet auf Genehmigung – Schreiben erst danach möglich“, keine Eingabe, keine Antworten/Reaktionen/Pins. Kommt mit dem nächsten Release. |
+
+Folgen für App 2.1.0 (Build 182) bis zum nächsten Release: In einer neuen Chat-Anfrage sieht der Anfragende keine Nachrichten, und Senden schlägt mit einer Fehlermeldung fehl (vorher ging beides). Nach der Genehmigung funktioniert der Chat normal; die Aufnahme ins Team läuft per Event und braucht wenige Sekunden.
+
+Nicht abgedeckt: In **archivierten** Chats sperrt nur die App das Schreiben; per API kann ein Teilnehmer dort weiter Nachrichten anlegen (niedrig: nur bereits genehmigte Teilnehmer, keine neue Leserschaft).
+
+### Rollout Paket 3
+
+```bash
+node deploy-functions.js --only=sync-conversation-permissions,sync-supervisor-team
+node deploy-functions.js --only=sync-conversation-permissions,sync-supervisor-team --confirm=<projectId>
+node restrict-pending-chats.js
+node restrict-pending-chats.js --confirm=<projectId>   # nur falls der Dry-Run etwas zeigt
+```
+
+Tests (Gerät + Wegwerf-Konto):
+
+| # | Test | erwartet |
+|---|---|---|
+| R9 | Mitglied fragt einen Chat an; Team per Console/API ansehen | Team = Guardians + Admin/Mods, Anfragender und Gegenüber **nicht** drin; Anfrage erscheint bei beiden unter „Ausstehende Anfragen“ |
+| R10 | Anfragender schreibt per API eine Nachricht mit `read team(convId)` in die Anfrage | 401 |
+| R11 | Guardian/Mod genehmigt; Teilnehmer öffnen den Chat und schreiben | nach wenigen Sekunden im Team, Senden klappt |
+| R12 | Admin ernennt einen Moderator, während eine Anfrage aussteht | neuer Mod im Team der Anfrage, Teilnehmer weiter nicht |
+
+Rollback-Deployments vor Paket 3: sync-conversation-permissions `6b0821d20de84c38100d`, sync-supervisor-team `6b0821d7d7410a52c739`.
+
+**Live seit 2026-12-01:** sync-conversation-permissions `6b0eb94a910fa8648601`, sync-supervisor-team `6b0eb955afc7411d7c77` (beide `ready`, Spezifikation `s-8vcpu-8gb` unverändert). `restrict-pending-chats.js`-Dry-Run nach dem Deploy: 0 nicht genehmigte Chats → kein `--confirm`-Lauf nötig. App-Teil kommt mit dem nächsten Release.
+
+Tests 2026-12-01 (Web 197 aus main, also **ohne** App-Teil, gegen ältere Android-Apps): Senden in einer offenen Anfrage → `user_unauthorized (401)`, Rechteliste ohne `team(convId)` (R10 ✓); nach der Genehmigung Senden ohne Fehler (R11 ✓). Das Eingabefeld ist in dieser Version noch sichtbar — erwartet, verschwindet mit dem App-Teil. R9 (Team-Inhalt) und R12 offen.

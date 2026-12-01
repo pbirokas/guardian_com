@@ -460,6 +460,7 @@
   "allMembersInChat": "Alle Mitglieder sind bereits im Chat.",
   "membersTooltip": "Mitglieder anzeigen",
   "archivedReadOnly": "Archiviert – nur lesen",
+  "pendingReadOnly": "Wartet auf Genehmigung – Schreiben erst danach möglich",
   "sendError": "Fehler beim Senden: {error}",
   "@sendError": {
     "placeholders": { "error": { "type": "String" } }

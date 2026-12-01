@@ -1142,6 +1142,10 @@ class AppLocalizationsDe extends AppLocalizations {
   String get archivedReadOnly => 'Archiviert – nur lesen';
 
   @override
+  String get pendingReadOnly =>
+      'Wartet auf Genehmigung – Schreiben erst danach möglich';
+
+  @override
   String sendError(String error) {
     return 'Fehler beim Senden: $error';
   }

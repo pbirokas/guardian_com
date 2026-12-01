@@ -140,13 +140,30 @@ const call = async (fn, caller, body, event) => {
   await call(scp, 'C', { ...store.conversations.legacy }, 'databases.guardian.collections.conversations.documents.legacy.create');
   const L = store.conversations.legacy;
   assert.equal(L.status, 'pending'); assert.deepEqual(L.guardianUids, ['P']); assert.equal(L.requestedBy, 'C');
-  assert.deepEqual(L.$permissions, ['read("team:legacy")']);
+  // pending → Teilnehmer nur Leserecht aufs Doc, nicht im Team (H4)
+  assert.deepEqual(L.$permissions, ['read("team:legacy")', 'read("user:C")', 'read("user:F")']);
   assert.ok(teamsStore.legacy.has('P') && teamsStore.legacy.has('A') && teamsStore.legacy.has('M'));
+  assert.ok(!teamsStore.legacy.has('C') && !teamsStore.legacy.has('F'));
   // Alt-ACL-Update entfernt Guardian → wird zurückgesetzt
   L.guardianUids = []; await call(scp, 'C', { ...L }, 'x.update'); assert.deepEqual(store.conversations.legacy.guardianUids, ['P']);
   // Kind legt Gruppe an → gelöscht
   store.conversations.lg = { $id: 'lg', orgId: 'o1', isGroup: true, participantUids: ['C', 'F'], status: 'approved', $permissions: ['update("user:C")'] };
   await call(scp, 'C', { ...store.conversations.lg }, 'x.create'); assert.equal(store.conversations.lg, undefined);
+  // H4: Anfrage über conversation-action → Sync → Teilnehmer nicht im Team;
+  // nach Genehmigung sind sie drin und die Extra-Leserechte weg.
+  r = await call(ca, 'F', { action: 'request', orgId: 'o1', targetUid: 'P' });
+  const h4 = r.b.conversation.$id;
+  await call(scp, 'F', { ...store.conversations[h4] }, `x.${h4}.create`);
+  assert.deepEqual([...teamsStore[h4]].sort(), ['A', 'M']);
+  assert.deepEqual(store.conversations[h4].$permissions, [`read("team:${h4}")`, 'read("user:F")', 'read("user:P")']);
+  assert.equal((await call(ca, 'M', { action: 'approve', convId: h4 })).s, 200);
+  await call(scp, 'M', { ...store.conversations[h4] }, `x.${h4}.update`);
+  assert.deepEqual([...teamsStore[h4]].sort(), ['A', 'F', 'M', 'P']);
+  assert.deepEqual(store.conversations[h4].$permissions, [`read("team:${h4}")`]);
+  // archiviert: Verlauf bleibt lesbar → Teilnehmer bleiben im Team
+  await call(ca, 'M', { action: 'archive', convId: h4 });
+  await call(scp, 'M', { ...store.conversations[h4] }, `x.${h4}.update`);
+  assert.ok(teamsStore[h4].has('F') && teamsStore[h4].has('P'));
   console.log('sync-conversation-permissions OK');
 
   // sync-supervisor-team Guard
@@ -157,6 +174,20 @@ const call = async (fn, caller, body, event) => {
   store.members.o9_Z = { $id: 'o9_Z', orgId: 'o9', uid: 'Z', role: 'admin', $permissions: ['read("users")', 'update("user:Z")', 'delete("user:Z")'] };
   await call(sst, 'Z', { ...store.members.o9_Z }, 'x.create'); assert.deepEqual(store.members.o9_Z.$permissions, ['read("users")']);
   console.log('sync-supervisor-team guard OK');
+  // H4: Supervisor-Wechsel darf Teilnehmer nicht in ausstehende Chats holen
+  store.conversations.pq = { $id: 'pq', orgId: 'o1', participantUids: ['C', 'F'], guardianUids: ['P'], status: 'pending', $permissions: [] };
+  teamsStore.pq = new Set(['A', 'M', 'P']);
+  store.conversations.ap = { $id: 'ap', orgId: 'o1', participantUids: ['C', 'F'], guardianUids: ['P'], status: 'approved', $permissions: [] };
+  teamsStore.ap = new Set(['A', 'M', 'P', 'C', 'F']);
+  store.members.o1_F.role = 'moderator';
+  await call(sst, 'A', { ...store.members.o1_F }, 'x.update');
+  assert.deepEqual([...teamsStore.pq].sort(), ['A', 'F', 'M', 'P']); // F als Mod, C nicht
+  assert.ok(teamsStore.ap.has('C'));
+  store.members.o1_F.role = 'member';
+  await call(sst, 'A', { ...store.members.o1_F }, 'x.update');
+  assert.deepEqual([...teamsStore.pq].sort(), ['A', 'M', 'P']);
+  assert.ok(teamsStore.ap.has('F') && teamsStore.ap.has('C'));
+  console.log('sync-supervisor-team H4 OK');
 
   // admin-member-action addMember: Mod kann keinen Mod/Admin anlegen, Client-memberData ignoriert
   const ama = load('admin-member-action');

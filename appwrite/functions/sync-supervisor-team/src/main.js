@@ -80,9 +80,12 @@ module.exports = async ({ req, res, log, error }) => {
     const convs = await db.listDocuments(DB_ID, COL_CONVERSATIONS, q);
     for (const conv of convs.documents) {
       convCount++;
+      // Nicht genehmigte Chats: Teilnehmer nicht ins Team (H4, siehe
+      // sync-conversation-permissions/isRestricted).
+      const restricted = conv.status === 'pending' || conv.status === 'rejected';
       const desired = [
         ...new Set([
-          ...(conv.participantUids ?? []),
+          ...(restricted ? [] : (conv.participantUids ?? [])),
           ...(conv.guardianUids ?? []),
           ...supervisorUids,
         ]),

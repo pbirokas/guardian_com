@@ -22,6 +22,13 @@ const COL_ORGS = 'organizations';
  * nur `team(convId)` — das kann der Client setzen (er ist selbst im Team), und
  * ein späterer Beitritt/eine Beförderung wirkt in O(1) rückwirkend auf alle
  * (auch historischen) Nachrichten.
+ *
+ * Nicht genehmigte Chats (`pending`, `rejected`): Teilnehmer sind NICHT im
+ * Team — sonst könnten sie per API vor der Genehmigung Nachrichten schreiben
+ * und lesen (Release-Review 182, H4). Im Team sind dann nur Guardians und
+ * Aufsicht (die Entscheider); die Teilnehmer bekommen `read user(uid)` auf das
+ * Conversation-Doc, damit die Anfrage in ihrer Liste erscheint. Mit der
+ * Genehmigung kommen sie ins Team (dieselbe Function, update-Event).
  */
 module.exports = async ({ req, res, log, error }) => {
   const client = new Client()
@@ -88,9 +95,10 @@ module.exports = async ({ req, res, log, error }) => {
     Object.assign(fix, verdict);
   }
 
+  const restricted = isRestricted(fix.status ?? conv.status);
   const desiredMembers = [
     ...new Set([
-      ...participantUids,
+      ...(restricted ? [] : participantUids),
       ...(fix.guardianUids ?? conv.guardianUids ?? []),
       ...supervisorUids,
     ]),
@@ -101,7 +109,7 @@ module.exports = async ({ req, res, log, error }) => {
 
   // ACL + Korrekturen idempotent setzen — nur schreiben, wenn abweichend
   // (sonst Update-Loop: jedes Update löst diese Function erneut aus).
-  const desiredPerms = buildConvPerms(convId);
+  const desiredPerms = buildConvPerms(convId, restricted ? participantUids : []);
   const permsOk = samePerms(conv.$permissions ?? [], desiredPerms);
   if (!permsOk || Object.keys(fix).length > 0) {
     try {
@@ -223,12 +231,23 @@ async function orgSupervisors(db, orgId) {
 // App-Versionen in neu angelegten Chats weiter Vorschau/Pin schreiben können.
 // Die Variable MUSS vor `lock-own-docs.js --only=conversations` entfernt
 // werden, sonst öffnet diese Function gehärtete Chats beim nächsten Update.
-function buildConvPerms(convId) {
+//
+// `readers`: Teilnehmer eines nicht genehmigten Chats (nicht im Team, sehen
+// aber die Anfrage).
+function buildConvPerms(convId, readers = []) {
   const c = Role.team(convId);
+  const extra = [...new Set(readers)].filter(Boolean).map((u) => Permission.read(Role.user(u)));
   if (process.env.CONV_LEGACY_TEAM_WRITE === 'true') {
-    return [Permission.read(c), Permission.update(c), Permission.delete(c)];
+    return [Permission.read(c), Permission.update(c), Permission.delete(c), ...extra];
   }
-  return [Permission.read(c)];
+  return [Permission.read(c), ...extra];
+}
+
+// Status ohne Genehmigung → Teilnehmer nicht ins Team. Gleiche Regel in
+// sync-supervisor-team und appwrite/restrict-pending-chats.js.
+// `archived` bleibt lesbar (Verlauf), Schreiben sperrt dort nur die App.
+function isRestricted(status) {
+  return status === 'pending' || status === 'rejected';
 }
 
 async function ensureTeam(teams, teamId, name, log) {

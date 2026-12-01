@@ -147,3 +147,5 @@ Tests (Gerät + Wegwerf-Konto):
 | R12 | Admin ernennt einen Moderator, während eine Anfrage aussteht | neuer Mod im Team der Anfrage, Teilnehmer weiter nicht |
 
 Rollback-Deployments vor Paket 3: sync-conversation-permissions `6b0821d20de84c38100d`, sync-supervisor-team `6b0821d7d7410a52c739`.
+
+**Live seit 2026-12-01:** sync-conversation-permissions `6b0eb94a910fa8648601`, sync-supervisor-team `6b0eb955afc7411d7c77` (beide `ready`, Spezifikation `s-8vcpu-8gb` unverändert). `restrict-pending-chats.js`-Dry-Run nach dem Deploy: 0 nicht genehmigte Chats → kein `--confirm`-Lauf nötig. Gerätetests R9–R12 offen; App-Teil kommt mit dem nächsten Release.

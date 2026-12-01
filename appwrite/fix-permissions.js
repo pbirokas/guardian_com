@@ -87,7 +87,9 @@ const TARGET = {
   reports: { name: 'Reports', permissions: [C] },
   // Client legt an (Default-ACL: Ersteller); on-claim-request setzt
   // from/to-Rechte. Bestätigung verarbeitet on-claim-confirmed.
-  claim_requests: { name: 'ClaimRequests', permissions: [C] },
+  // Eltern-Anfragen legt seit App 167 nur self-service/sendClaim an (Status
+  // nur über respondClaim) → kein Collection-Recht (Release-Review 182).
+  claim_requests: { name: 'ClaimRequests', permissions: [] },
   // Nur mark-as-read (API-Key) schreibt; Doc-ACL read/update/delete user(uid).
   read_receipts: { name: 'ReadReceipts', permissions: [] },
   // ── Phase 2a (Notfall, Release-Review 182) ──────────────────────────────

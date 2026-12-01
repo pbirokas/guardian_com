@@ -1,8 +1,24 @@
-﻿const { Client, Databases, Query } = require('node-appwrite');
+const { Client, Databases, Query } = require('node-appwrite');
 const nodemailer = require('nodemailer');
 const { sendToUsers } = require('./fcm');
 
 const DB_ID = 'guardian';
+
+// Einzeiliger, gekürzter Klartext (Betreff, Push).
+function plain(value, max) {
+  const s = String(value ?? '').replace(/\s+/g, ' ').trim();
+  return s.length > max ? `${s.slice(0, max - 1)}…` : s;
+}
+
+// HTML-Escaping für alle frei wählbaren Texte in der Mail.
+function esc(value) {
+  return String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
 
 module.exports = async ({ req, res, log, error }) => {
   const client = new Client()
@@ -18,7 +34,13 @@ module.exports = async ({ req, res, log, error }) => {
     return res.empty();
   }
 
-  const { email, orgName, role, guardianUids, inviterName } = invite;
+  const { email, role, guardianUids } = invite;
+  // Org-Name und Einladender sind frei wählbare Texte (Org-Doc ist bis Phase 2
+  // client-beschreibbar, Anzeigenamen setzt jeder selbst) → für HTML escapen,
+  // für Betreff/Push auf eine Zeile kürzen (Release-Review 182: sonst Phishing-
+  // Links über den offiziellen Absender).
+  const orgName = plain(invite.orgName, 80);
+  const inviterName = plain(invite.inviterName, 80);
   if (!email) {
     error('Missing email in invitation');
     return res.empty();
@@ -49,7 +71,7 @@ module.exports = async ({ req, res, log, error }) => {
       }[role] ?? role;
 
       const inviterLine = inviterName
-        ? `<p>${inviterName} hat dich eingeladen.</p>`
+        ? `<p>${esc(inviterName)} hat dich eingeladen.</p>`
         : '';
 
       const html = `
@@ -59,7 +81,7 @@ module.exports = async ({ req, res, log, error }) => {
 <body style="font-family:sans-serif;max-width:520px;margin:0 auto;padding:24px;color:#1a1a1a">
   <h2 style="color:#1565C0">Einladung zu Guardian Com</h2>
   ${inviterLine}
-  <p>Du wurdest als <strong>${roleLabel}</strong> zur Organisation <strong>${orgName ?? ''}</strong> eingeladen.</p>
+  <p>Du wurdest als <strong>${esc(roleLabel)}</strong> zur Organisation <strong>${esc(orgName)}</strong> eingeladen.</p>
   <p>Melde dich mit dieser E-Mail-Adresse bei <strong>Guardian Com</strong> an, um die Einladung anzunehmen:</p>
   <p style="margin:24px 0 8px"><strong>Android:</strong> App aus dem Play Store laden</p>
   <p style="margin:0 0 20px">
@@ -102,7 +124,7 @@ module.exports = async ({ req, res, log, error }) => {
         await transporter.sendMail({
           from: '"Guardian Com" <savespacedev@gmail.com>',
           to: email,
-          subject: `Einladung zu "${orgName ?? 'Guardian Com'}"`,
+          subject: `Einladung zu "${orgName || 'Guardian Com'}"`,
           html,
         });
         log(`Invitation email sent to ${email}`);
@@ -123,7 +145,7 @@ module.exports = async ({ req, res, log, error }) => {
     db,
     guardianUids,
     '👶 Kind-Einladung ausstehend',
-    `${email} wurde als Kind in "${orgName ?? ''}" eingeladen. Bitte stimme zu.`,
+    `${plain(email, 80)} wurde als Kind in "${orgName}" eingeladen. Bitte stimme zu.`,
     { type: 'child_invitation', inviteId: invite.$id },
     log,
     error,

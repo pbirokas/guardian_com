@@ -77,10 +77,12 @@ function pack(id) {
 async function main() {
   console.log(`=== deploy-functions — Projekt ${projectId} — ${DRY ? 'DRY RUN' : 'LIVE'} ===\n`);
   let like = null;
+  const failures = [];
   for (const id of ONLY) {
     const want = byId.get(id);
     if (!want) {
       console.error(`✗ ${id}: nicht in appwrite.config.json`);
+      failures.push(id);
       continue;
     }
     let live = null;
@@ -124,7 +126,17 @@ async function main() {
       want.entrypoint, want.commands);
     const prev = live?.deploymentId ?? live?.deployment ?? '–';
     console.log(`    ✓ Deployment ${dep.$id} hochgeladen (Rollback = vorige Deployment ${prev} aktivieren)`);
-    await activateWhenReady(id, dep.$id);
+    if (!(await activateWhenReady(id, dep.$id))) {
+      failures.push(id);
+      // Reihenfolge der Rollouts ist teils wichtig (self-escalation.md §4a):
+      // nach dem ersten Fehlschlag abbrechen statt weiterzumachen.
+      break;
+    }
+  }
+  if (failures.length) {
+    console.error(`
+✗ Fehlgeschlagen: ${failures.join(', ')} — Abbruch mit Exit-Code 1`);
+    process.exit(1);
   }
 }
 
@@ -156,14 +168,16 @@ async function activateWhenReady(id, depId) {
   }
   if (status !== 'ready') {
     console.error(`    ✗ Build ${status || 'unbekannt'} — NICHT aktiviert (alte Version bleibt aktiv)`);
-    return;
+    return false;
   }
   const fn = await call('GET', `/functions/${id}`);
   if (fn.deploymentId !== depId) await call('PATCH', `/functions/${id}/deployment`, { deploymentId: depId });
   const after = await call('GET', `/functions/${id}`);
-  console.log(after.deploymentId === depId
+  const ok = after.deploymentId === depId;
+  console.log(ok
     ? `    ✓ aktiv: ${depId}`
     : `    ✗ Aktivieren fehlgeschlagen (aktiv: ${after.deploymentId}) — in der Console aktivieren`);
+  return ok;
 }
 
 main().catch((e) => {

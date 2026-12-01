@@ -4,6 +4,13 @@ Alle nennenswerten Änderungen an diesem Projekt werden hier dokumentiert.
 
 ---
 
+## 2026-12-01
+
+- **Sicherheit: Meldungen, Einladungsmails und Eltern-Anfragen abgesichert.** Gemeldete Nachrichten werden jetzt gegen den echten Chat geprüft (keine gefälschten Meldungen an fremde Organisationen mehr), und die Push-Benachrichtigung zu einer Meldung enthält keinen Nachrichtentext mehr. Namen in Einladungsmails werden sicher dargestellt. Kinder können keine Eltern-Anfragen mehr senden, und ein Admin, Moderator oder Elternteil kann nicht mehr versehentlich durch Bestätigen einer Anfrage zum Kind-Konto werden.
+- **Ungelesen-Zähler für später ernannte Moderatoren.** Wer erst nach dem Anlegen eines Chats Moderator wurde, konnte ihn nicht als gelesen markieren; der Zähler blieb stehen. Behoben.
+
+---
+
 ## 2026-11-26
 
 - **Sicherheit: Einladungen, Eltern-Zustimmungen und Organisationen abgesichert.** Bei einer Prüfung aller Änderungen seit Build 141 wurden Lücken gefunden, über die ein beliebiges Konto sich per gefälschter Einladung zum Admin einer fremden Organisation machen, eine Eltern-Zustimmung vortäuschen oder eine fremde Organisation löschen konnte. Der Server prüft Einladungen und Zustimmungen jetzt gegen die echten Rollen und Eltern-Verknüpfungen; Einladungen und Zustimmungen sind nur noch für Beteiligte sichtbar. Außerdem: Entfernte Mitglieder verlieren auch in großen Gruppen zuverlässig den Zugriff, Moderatoren können Guardians nur noch Kindern zuordnen, und Nachrichten in noch nicht genehmigten Chats erzeugen keine Vorschau und keine Benachrichtigung mehr. Kein App-Update nötig.

@@ -139,7 +139,7 @@ Negativ-Test per API (für jede umgestellte Collection): mit Session von X `GET 
 
 Wenn T1/T2 fehlschlagen (kein Live-Update, erst nach Neuladen): sofort Rollback der beiden Collections und prüfen, ob Realtime die Team-Mitgliedschaft erst nach Reconnect kennt (dann `broadcaster.reconnect()` nach Chat-Erstellung).
 
-## 7. Lesestatus-Häkchen: Receipts im Chat-Team lesbar (2026-11-25, Server live)
+## 7. Lesestatus-Häkchen: Receipts im Chat-Team lesbar (2026-11-25, live seit 2026-12-01)
 
 **Problem:** `_readStatus` (Chat-Screen) las `conv.lastReadAt`, das seit dem Entfernen von `lastReadAtJson` immer leer war → immer „gesendet“. Die echten Lesezeiten liegen in `read_receipts`, die seit Stufe 1 nur der Eigentümer lesen darf.
 
@@ -164,7 +164,7 @@ Wenn T1/T2 fehlschlagen (kein Live-Update, erst nach Neuladen): sofort Rollback 
 
 **Live-Stand:** 2026-11-25 Schritt 1 (`mark-as-read` deployt, Owner) und Schritt 2 erledigt: 126 Receipts, 94 Teilnehmer → team-lesbar, 26 Guardian/Aufsicht → privat, 6 ohne Conversation ignoriert; 120 ACLs geändert, Kontroll-Dry-Run 0 Abweichungen. Schritt 3 (App-Release) erledigt.
 
-**Tests (2026-12-01):** T11–T13 auf Geräten ✓ (User). T13-API-Teil, T14 und T15 per Wegwerf-Setup ✓ (Test-Org, Moderator M, Teilnehmer A/B, Fremdkonto X; danach vollständig gelöscht): `mark-as-read` setzt bei A/B `read user` + `read team(convId)`, bei M nur `read user`; M listet A, B, M, A/B listen nur A, B, Get auf das Receipt von M → 404; X List → 0, Get → 404; B Update (`uid` ändern) → 401, Delete → 401, Receipt unverändert.
+**Tests (2026-12-01):** R1–R3 auf Geräten ✓ (User). R3-API-Teil, R4 und R5 per Wegwerf-Setup ✓ (Test-Org, Moderator M, Teilnehmer A/B, Fremdkonto X; danach vollständig gelöscht): `mark-as-read` setzt bei A/B `read user` + `read team(convId)`, bei M nur `read user`; M listet A, B, M, A/B listen nur A, B, Get auf das Receipt von M → 404; X List → 0, Get → 404; B Update (`uid` ändern) → 401, Delete → 401, Receipt unverändert.
 
 Alte Apps sind unbetroffen (sie lesen nur eigene Receipts). Rollback: `mark-as-read` auf den Vorstand deployen, dann `node share-read-receipts.js --rollback --confirm=<projectId>`.
 
@@ -172,11 +172,11 @@ Alte Apps sind unbetroffen (sie lesen nur eigene Receipts). Rollback: `mark-as-r
 
 | # | Test | Erwartung |
 |---|---|---|
-| T11 | A schreibt B im Direktchat; B öffnet den Chat (Gerät 2) | bei A springt das Häkchen **live** von „gesendet“ auf „alle haben gelesen“ |
-| T12 | Gruppenchat A, B, C: A schreibt, nur B liest, dann C | A sieht „einer hat gelesen“, danach „alle“ |
-| T13 | M (Aufsicht, kein Teilnehmer) bzw. Guardian öffnet den Chat | Häkchen bei A ändern sich **nicht**; M sieht in List `read_receipts` (`convId`) die Teilnehmer-Receipts, A/B sehen das Receipt von M nicht |
-| T14 | X (andere Org): List `read_receipts` mit `convId`, Get per bekannter Receipt-ID | leer bzw. 404 |
-| T15 | B: `PATCH` auf eigenes Receipt (`uid` ändern) | 401 (kein `update` mehr) |
+| R1 | A schreibt B im Direktchat; B öffnet den Chat (Gerät 2) | bei A springt das Häkchen **live** von „gesendet“ auf „alle haben gelesen“ |
+| R2 | Gruppenchat A, B, C: A schreibt, nur B liest, dann C | A sieht „einer hat gelesen“, danach „alle“ |
+| R3 | M (Aufsicht, kein Teilnehmer) bzw. Guardian öffnet den Chat | Häkchen bei A ändern sich **nicht**; M sieht in List `read_receipts` (`convId`) die Teilnehmer-Receipts, A/B sehen das Receipt von M nicht |
+| R4 | X (andere Org): List `read_receipts` mit `convId`, Get per bekannter Receipt-ID | leer bzw. 404 |
+| R5 | B: `PATCH` auf eigenes Receipt (`uid` ändern) | 401 (kein `update` mehr) |
 
 ## 8. Phase 3 – users: nur noch das eigene Profil lesbar (live seit 2026-11-26)
 

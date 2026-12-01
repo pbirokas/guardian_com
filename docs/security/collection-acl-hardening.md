@@ -162,7 +162,9 @@ Wenn T1/T2 fehlschlagen (kein Live-Update, erst nach Neuladen): sofort Rollback 
 | 2 | `node share-read-receipts.js` (Dry-Run, zählt Teilnehmer/privat/verwaist) → `--confirm=<projectId>` | nein |
 | 3 | App-Release mit `watchConversationReadReceipts` (Android, Windows, Web) | ja |
 
-**Live-Stand:** 2026-11-25 Schritt 1 (`mark-as-read` deployt, Owner) und Schritt 2 erledigt: 126 Receipts, 94 Teilnehmer → team-lesbar, 26 Guardian/Aufsicht → privat, 6 ohne Conversation ignoriert; 120 ACLs geändert, Kontroll-Dry-Run 0 Abweichungen. Schritt 3 (App-Release) und Tests T11–T15 offen.
+**Live-Stand:** 2026-11-25 Schritt 1 (`mark-as-read` deployt, Owner) und Schritt 2 erledigt: 126 Receipts, 94 Teilnehmer → team-lesbar, 26 Guardian/Aufsicht → privat, 6 ohne Conversation ignoriert; 120 ACLs geändert, Kontroll-Dry-Run 0 Abweichungen. Schritt 3 (App-Release) erledigt.
+
+**Tests (2026-12-01):** T11–T13 auf Geräten ✓ (User). T13-API-Teil, T14 und T15 per Wegwerf-Setup ✓ (Test-Org, Moderator M, Teilnehmer A/B, Fremdkonto X; danach vollständig gelöscht): `mark-as-read` setzt bei A/B `read user` + `read team(convId)`, bei M nur `read user`; M listet A, B, M, A/B listen nur A, B, Get auf das Receipt von M → 404; X List → 0, Get → 404; B Update (`uid` ändern) → 401, Delete → 401, Receipt unverändert.
 
 Alte Apps sind unbetroffen (sie lesen nur eigene Receipts). Rollback: `mark-as-read` auf den Vorstand deployen, dann `node share-read-receipts.js --rollback --confirm=<projectId>`.
 

@@ -1,4 +1,4 @@
-﻿const { Client, Databases, Users, Query, Permission, Role } = require('node-appwrite');
+﻿const { Client, Databases, Users, Teams, Query, Permission, Role } = require('node-appwrite');
 
 const DB_ID = 'guardian';
 const COL_USERS = 'users';
@@ -110,6 +110,7 @@ module.exports = async ({ req, res, log, error }) => {
     .setKey(process.env.APPWRITE_API_KEY);
 
   const db = new Databases(client);
+  const teams = new Teams(client);
   const users = new Users(client);
 
   let authUser;
@@ -141,7 +142,7 @@ module.exports = async ({ req, res, log, error }) => {
   // Jede Einladung einzeln absichern: ein Fehler blockiert die übrigen nicht.
   for (const invite of invitesResult.documents) {
     try {
-      if (await processInvite(db, invite, authUser, userData, uid, email, log)) processed++;
+      if (await processInvite(db, teams, invite, authUser, userData, uid, email, log, error)) processed++;
     } catch (e) {
       error(`Invite ${invite.$id}: ${e.message}`);
     }
@@ -150,7 +151,7 @@ module.exports = async ({ req, res, log, error }) => {
   return res.json({ processed });
 };
 
-async function processInvite(db, invite, authUser, userData, uid, email, log) {
+async function processInvite(db, teams, invite, authUser, userData, uid, email, log, error) {
   const orgId = invite.orgId;
 
   // Org existiert?
@@ -207,11 +208,11 @@ async function processInvite(db, invite, authUser, userData, uid, email, log) {
 
   // Nur lesbar — Member-Docs schreiben ausschließlich Server-Functions
   // (sonst Selbst-Eskalation über `role`, siehe self-service).
-  await db.createDocument(DB_ID, COL_MEMBERS, memberId, memberData, [
-    Permission.read(Role.users()),
-  ]);
+  await db.createDocument(DB_ID, COL_MEMBERS, memberId, memberData,
+    memberDocPerms(orgId, uid, memberData.guardianUids));
 
   if (!isChild) {
+    await addToOrgTeam(teams, orgId, uid, error);
     // Zu org.memberUids hinzufügen (manuelles arrayUnion)
     const memberUids = [...(org.memberUids ?? [])];
     if (!memberUids.includes(uid)) {
@@ -241,4 +242,31 @@ async function processInvite(db, invite, authUser, userData, uid, email, log) {
   await db.updateDocument(DB_ID, COL_INVITATIONS, invite.$id, { status: 'accepted' });
   log(`Invite ${invite.$id} processed (role=${role})`);
   return true;
+}
+
+// ── Phase 2: Org-Team + Member-Doc-Rechte (gleich in admin-member-action,
+// process-my-invitations, on-parent-consent, self-service, sync-supervisor-team)
+function memberDocPerms(orgId, uid, guardianUids = []) {
+  return [
+    Permission.read(Role.team(`org_${orgId}`)),
+    Permission.read(Role.user(uid)),
+    ...[...new Set(guardianUids)].filter((g) => g && g !== uid).map((g) => Permission.read(Role.user(g))),
+  ];
+}
+
+async function addToOrgTeam(teams, orgId, uid, logError) {
+  const teamId = `org_${orgId}`;
+  try {
+    try {
+      await teams.get(teamId);
+    } catch (e) {
+      if (e.code !== 404) throw e;
+      await teams.create(teamId, `Org ${orgId}`);
+    }
+    await teams.createMembership(teamId, ['member'], undefined, uid);
+  } catch (e) {
+    if (e.code === 409) return;
+    // Nicht fatal: sync-supervisor-team gleicht beim members-Event ab.
+    logError(`addToOrgTeam ${teamId}/${uid}: ${e?.message}`);
+  }
 }

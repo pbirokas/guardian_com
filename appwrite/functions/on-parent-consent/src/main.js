@@ -1,4 +1,4 @@
-﻿const { Client, Databases, Permission, Role } = require('node-appwrite');
+﻿const { Client, Databases, Teams, Permission, Role } = require('node-appwrite');
 const { sendToUsers } = require('./fcm');
 
 const DB_ID = 'guardian';
@@ -78,6 +78,7 @@ module.exports = async ({ req, res, log, error }) => {
     .setKey(process.env.APPWRITE_API_KEY);
 
   const db = new Databases(client);
+  const teams = new Teams(client);
 
   const consent = req.body;
   if (!consent || !consent.$id) {
@@ -124,15 +125,14 @@ module.exports = async ({ req, res, log, error }) => {
         status: 'active',
         childAlertInterval: 'hourly',
         notificationsEnabled: true,
-      }, [
-        // Nur lesbar — Member-Docs schreiben ausschließlich Server-Functions.
-        Permission.read(Role.users()),
-      ]);
+      }, memberDocPerms(orgId, childUid, guardianUids));
       log(`Created member doc for child ${childUid} in org ${orgId}`);
     } else if (existingMember.status !== 'active') {
       await db.updateDocument(DB_ID, COL_MEMBERS, memberId, { status: 'active' });
       log(`Activated member ${childUid} in org ${orgId}`);
     }
+
+    await addToOrgTeam(teams, orgId, childUid, error);
 
     // Kind in org.memberUids eintragen (für watchMyOrganizations)
     try {
@@ -191,3 +191,30 @@ module.exports = async ({ req, res, log, error }) => {
   log(`on-parent-consent: status=${status} child=${childUid} org=${orgId}`);
   return res.empty();
 };
+
+// ── Phase 2: Org-Team + Member-Doc-Rechte (gleich in admin-member-action,
+// process-my-invitations, on-parent-consent, self-service, sync-supervisor-team)
+function memberDocPerms(orgId, uid, guardianUids = []) {
+  return [
+    Permission.read(Role.team(`org_${orgId}`)),
+    Permission.read(Role.user(uid)),
+    ...[...new Set(guardianUids)].filter((g) => g && g !== uid).map((g) => Permission.read(Role.user(g))),
+  ];
+}
+
+async function addToOrgTeam(teams, orgId, uid, logError) {
+  const teamId = `org_${orgId}`;
+  try {
+    try {
+      await teams.get(teamId);
+    } catch (e) {
+      if (e.code !== 404) throw e;
+      await teams.create(teamId, `Org ${orgId}`);
+    }
+    await teams.createMembership(teamId, ['member'], undefined, uid);
+  } catch (e) {
+    if (e.code === 409) return;
+    // Nicht fatal: sync-supervisor-team gleicht beim members-Event ab.
+    logError(`addToOrgTeam ${teamId}/${uid}: ${e?.message}`);
+  }
+}

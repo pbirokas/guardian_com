@@ -5,11 +5,18 @@ const COL_MEMBERS = 'members';
 const COL_ORGS = 'organizations';
 const COL_CONVERSATIONS = 'conversations';
 
-// `sup_<orgId>` ist KEIN ACL-Team mehr, sondern ein günstiger Cache/Detektor:
-// er hält den zuletzt bekannten Supervisor-Satz. Ändert er sich nicht, sparen
-// wir die teure Iteration über alle Org-Conversations.
+// `sup_<orgId>` = aktive Admins + Moderatoren der Org. Zwei Aufgaben:
+//  - Detektor: ändert sich der Satz nicht, sparen wir die teure Iteration über
+//    alle Org-Conversations.
+//  - ACL-Team (Phase 2): Audit-Log-Einträge tragen `read team(sup_<orgId>)`.
 function supTeamId(orgId) {
   return `sup_${orgId}`;
+}
+
+// `org_<orgId>` = aktive Mitglieder der Org (Phase 2). Lesen von Org-Doc,
+// Member-Docs und Pinnwand läuft darüber, nicht mehr über `read("users")`.
+function orgTeamId(orgId) {
+  return `org_${orgId}`;
 }
 
 /**
@@ -21,6 +28,10 @@ function supTeamId(orgId) {
  * `team(convId)` kennen. Ändert sich der Supervisor-Satz (Beförderung/
  * Degradierung/Admin-Wechsel/Entfernen), werden alle Conv-Teams der Org
  * nachgezogen — sonst früher Ausstieg.
+ *
+ * Phase 2 (Org-Daten): hält außerdem das Team `org_<orgId>` (aktive Mitglieder)
+ * und die ACL des Member-Docs (`read team(org_…)` + `read user(uid)` +
+ * `read user(guardian)`) aktuell; beim Anlegen/Löschen auch die des Org-Docs.
  */
 module.exports = async ({ req, res, log, error }) => {
   const client = new Client()
@@ -49,6 +60,8 @@ module.exports = async ({ req, res, log, error }) => {
     const verdict = await guardClientCreatedMember(db, member, log, error);
     if (verdict === 'deleted') return res.empty();
   }
+
+  await syncOrgAccess(db, teams, member, event, log, error);
 
   // Früh-Ausstieg: ein NEU erstelltes Mitglied ohne Aufsichtsrolle ändert den
   // Supervisor-Satz nie → häufigster Fall (Beitritte) ohne weitere Arbeit.
@@ -140,7 +153,10 @@ async function guardClientCreatedMember(db, member, log, error) {
   try {
     await db.updateDocument(DB_ID, COL_MEMBERS, member.$id,
       { guardianUids: [], status: 'active' },
-      [Permission.read(Role.users())]);
+      memberDocPerms(member.orgId, member.uid, []));
+    member.guardianUids = [];
+    member.status = 'active';
+    member.$permissions = memberDocPerms(member.orgId, member.uid, []);
     log(`Guard: normalized founder member doc ${member.$id}`);
   } catch (e) {
     error(`Guard: failed to normalize ${member.$id}: ${e.message}`);
@@ -154,7 +170,100 @@ async function orgSupervisors(db, orgId) {
     Query.equal('role', ['admin', 'moderator']),
     Query.limit(200),
   ]);
-  return result.documents.map((d) => d.uid).filter(Boolean);
+  // Nur aktive — sup_ ist jetzt auch ACL-Team (Audit-Log).
+  return result.documents
+    .filter((d) => (d.status ?? 'active') === 'active')
+    .map((d) => d.uid)
+    .filter(Boolean);
+}
+
+// ── Phase 2: Org-Team + Doc-Rechte ──────────────────────────────────────────
+
+function memberDocPerms(orgId, uid, guardianUids = []) {
+  return [
+    Permission.read(Role.team(orgTeamId(orgId))),
+    Permission.read(Role.user(uid)),
+    ...[...new Set(guardianUids)].filter((g) => g && g !== uid).map((g) => Permission.read(Role.user(g))),
+  ];
+}
+
+function orgDocPerms(orgId) {
+  return [Permission.read(Role.team(orgTeamId(orgId)))];
+}
+
+function samePerms(a, b) {
+  if ((a?.length ?? 0) !== b.length) return false;
+  const sa = [...a].sort();
+  const sb = [...b].sort();
+  return sa.every((v, i) => v === sb[i]);
+}
+
+// Mitgliedschaften eines Nutzers im Org-Team — gezielte Query (ein Aufruf; die
+// Function läuft bei jedem Member-Update, z. B. Alarm-Zeitstempeln). Legt das
+// Team an, falls es fehlt.
+async function orgTeamMemberships(teams, teamId, uid, log, createIfMissing) {
+  try {
+    const r = await teams.listMemberships(teamId, [Query.equal('userId', uid), Query.limit(25)]);
+    return (r.memberships ?? []).filter((m) => m.userId === uid);
+  } catch (e) {
+    if (e.code === 404) {
+      // Beim Löschen (z. B. deleteOrg) kein leeres Team neu anlegen.
+      if (createIfMissing) await ensureTeam(teams, teamId, `Org ${teamId.slice(4)}`, log);
+      return [];
+    }
+    // Fallback, falls der Server die userId-Query ablehnt.
+    return (await listAllMemberships(teams, teamId)).filter((m) => m.userId === uid);
+  }
+}
+
+/**
+ * Org-Team-Mitgliedschaft und Doc-ACLs für ein members-Event.
+ * Fehler sind nicht fatal (die Supervisor-Propagation soll trotzdem laufen);
+ * `restrict-org-data.js` gleicht den Bestand ab.
+ */
+async function syncOrgAccess(db, teams, member, event, log, error) {
+  const orgId = member.orgId;
+  const uid = member.uid;
+  if (!uid) return;
+  const teamId = orgTeamId(orgId);
+  const deleted = event.endsWith('.delete');
+  try {
+    const shouldBeIn = !deleted && (member.status ?? 'active') === 'active';
+    const existing = await orgTeamMemberships(teams, teamId, uid, log, shouldBeIn);
+    if (shouldBeIn && existing.length === 0) {
+      try {
+        await teams.createMembership(teamId, ['member'], undefined, uid);
+        log(`Team ${teamId}: added ${uid}`);
+      } catch (e) {
+        if (e.code !== 409 && e.code !== 404) throw e;
+      }
+    } else if (!shouldBeIn) {
+      for (const m of existing) {
+        await teams.deleteMembership(teamId, m.$id);
+        log(`Team ${teamId}: removed ${uid}`);
+      }
+    }
+
+    if (!deleted) {
+      const desired = memberDocPerms(orgId, uid, member.guardianUids ?? []);
+      if (!samePerms(member.$permissions ?? [], desired)) {
+        await db.updateDocument(DB_ID, COL_MEMBERS, member.$id, {}, desired);
+        log(`Member ${member.$id}: ACL updated`);
+      }
+    }
+
+    // Org-Doc nur bei create/delete prüfen (häufige Member-Updates wie
+    // Benachrichtigungs-Zeitstempel sollen keinen Extra-Lesezugriff kosten).
+    if (event.endsWith('.create') || deleted) {
+      const org = await db.getDocument(DB_ID, COL_ORGS, orgId).catch(() => null);
+      if (org && !samePerms(org.$permissions ?? [], orgDocPerms(orgId))) {
+        await db.updateDocument(DB_ID, COL_ORGS, orgId, {}, orgDocPerms(orgId));
+        log(`Org ${orgId}: ACL updated`);
+      }
+    }
+  } catch (e) {
+    error(`syncOrgAccess ${member.$id}: ${e?.message}`);
+  }
 }
 
 // Alle Mitgliedschaften eines Teams (paginiert). Ohne Query liefert Appwrite

@@ -25,6 +25,20 @@ module.exports = async ({ req, res, log, error }) => {
     return res.empty();
   }
 
+  // adminUid ist bis Stufe 3 (Phase 2) client-beschreibbar → nur übernehmen,
+  // wenn das Member-Doc den neuen Admin wirklich als aktiven Admin ausweist.
+  try {
+    const m = await db.getDocument(DB_ID, 'members', `${orgId}_${newAdminUid}`);
+    if (m.orgId !== orgId || m.uid !== newAdminUid || m.role !== 'admin' ||
+        (m.status ?? 'active') !== 'active') {
+      error(`Org ${orgId}: adminUid ${newAdminUid} is no active admin — ignored`);
+      return res.empty();
+    }
+  } catch (_) {
+    error(`Org ${orgId}: adminUid ${newAdminUid} has no member doc — ignored`);
+    return res.empty();
+  }
+
   // Appwrite liefert nur After-State → wir lesen orgAdminUid aus den Conversations,
   // das ist der bisherige Admin. Idempotent: überspringen wenn bereits aktuell.
   let total = 0;

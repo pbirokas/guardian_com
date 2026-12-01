@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:appwrite/appwrite.dart' hide Organization;
 import '../appwrite_client.dart' show RealtimeBroadcaster, FunctionsRawExecution;
 import '../models/announcement.dart';
@@ -17,24 +16,27 @@ class OrganizationService {
     required Client client,
     required RealtimeBroadcaster broadcaster,
     required String uid,
-    required String displayName,
+    // Ungenutzt seit Pinnwand/Audit serverseitig laufen (Name aus dem
+    // Member-Doc); bleibt für die Provider-Signatur.
+    String? displayName,
     // Ungenutzt seit createOrganization serverseitig läuft (Server liest die
     // E-Mail aus dem users-Doc); bleibt für die Provider-Signatur.
     String? email,
   })  : _db = Databases(client),
         _functions = Functions(client),
         _broadcaster = broadcaster,
-        _uid = uid,
-        _displayName = displayName;
+        _uid = uid;
 
   final Databases _db;
   final Functions _functions;
   final RealtimeBroadcaster _broadcaster;
   final String _uid;
-  final String _displayName;
 
   static const _adminMemberActionId = 'admin-member-action';
   static const _selfServiceId = 'self-service';
+  // Org-Einstellungen, Keywords, Archiv und Pinnwand schreibt nur noch der
+  // Server (Phase 2 der Collection-Härtung) — mit Rollenprüfung und Audit.
+  static const _orgActionId = 'org-action';
 
   static const _dbId = 'guardian';
   static const _colOrgs = 'organizations';
@@ -109,28 +111,17 @@ class OrganizationService {
         'messageRetentionDays': clampedRetention,
     };
     if (updates.isNotEmpty) {
-      await _db.updateDocument(
-          databaseId: _dbId,
-          collectionId: _colOrgs,
-          documentId: orgId,
-          data: updates);
-      unawaited(_logAuditEvent(orgId, AuditAction.settingsChanged, updates));
+      // Audit-Eintrag (settingsChanged) schreibt org-action selbst.
+      await _functions.callJson(_orgActionId,
+          {'action': 'updateSettings', 'orgId': orgId, ...updates});
     }
   }
 
   Future<void> archiveOrganization(String orgId) =>
-      _db.updateDocument(
-          databaseId: _dbId,
-          collectionId: _colOrgs,
-          documentId: orgId,
-          data: {'isArchived': true});
+      _functions.callJson(_orgActionId, {'action': 'archive', 'orgId': orgId});
 
   Future<void> unarchiveOrganization(String orgId) =>
-      _db.updateDocument(
-          databaseId: _dbId,
-          collectionId: _colOrgs,
-          documentId: orgId,
-          data: {'isArchived': false});
+      _functions.callJson(_orgActionId, {'action': 'unarchive', 'orgId': orgId});
 
   Future<void> deleteOrganization(String orgId) async {
     // xasync: true — Funktion läuft im Hintergrund, kein 30s-Client-Timeout.
@@ -228,24 +219,12 @@ class OrganizationService {
     );
   }
 
+  // Audit-Einträge zu Mitglieder-Aktionen schreibt admin-member-action
+  // (`audit: true` in _callAdminMemberAction), nicht mehr der Client.
   Future<void> removeMember(String orgId, String targetUid) async {
-    // Vor dem CF-Aufruf den Anzeigenamen für das Audit-Log laden
-    final memberId = '${orgId}_$targetUid';
-    String targetName = targetUid;
-    String roleStr = '';
-    try {
-      final doc = await _db.getDocument(
-          databaseId: _dbId, collectionId: _colMembers, documentId: memberId);
-      targetName = doc.data['displayName'] as String? ?? targetUid;
-      roleStr = doc.data['role'] as String? ?? '';
-    } catch (_) {}
-
     final result = await _callAdminMemberAction('removeMember', orgId,
         targetUid: targetUid);
     if (result['error'] != null) throw Exception(result['error'] as String);
-
-    unawaited(_logAuditEvent(orgId, AuditAction.memberRemoved,
-        {'targetUid': targetUid, 'targetName': targetName, 'role': roleStr}));
   }
 
   Future<void> leaveOrganization(String orgId) async {
@@ -259,69 +238,22 @@ class OrganizationService {
     // serverseitig und liefert dann `child_account_role_locked` — der Client
     // liest dafür keine fremden users-Dokumente mehr.
 
-    // Anzeigenamen vor dem CF-Aufruf laden (für Audit-Log)
-    String targetName = targetUid;
-    try {
-      final doc = await _db.getDocument(
-          databaseId: _dbId,
-          collectionId: _colMembers,
-          documentId: '${orgId}_$targetUid');
-      targetName = doc.data['displayName'] as String? ?? targetUid;
-    } catch (_) {}
-
     final result = await _callAdminMemberAction('updateRole', orgId,
         targetUid: targetUid, payload: {'newRole': newRole.name});
     if (result['error'] != null) throw Exception(result['error'] as String);
-
-    final oldRole = result['oldRole'] as String? ?? '';
-    unawaited(_logAuditEvent(orgId, AuditAction.roleChanged, {
-      'targetUid': targetUid,
-      'targetName': targetName,
-      'oldRole': oldRole,
-      'newRole': newRole.name,
-    }));
   }
 
   Future<void> transferAdmin(String orgId, String newAdminUid) async {
-    // Anzeigenamen vor dem CF-Aufruf laden (für Audit-Log)
-    String newAdminName = newAdminUid;
-    try {
-      final snap = await _db.getDocument(
-          databaseId: _dbId,
-          collectionId: _colMembers,
-          documentId: '${orgId}_$newAdminUid');
-      newAdminName = snap.data['displayName'] as String? ?? newAdminUid;
-    } catch (_) {}
-
     final result = await _callAdminMemberAction('transferAdmin', orgId,
         targetUid: newAdminUid);
     if (result['error'] != null) throw Exception(result['error'] as String);
-
-    unawaited(_logAuditEvent(orgId, AuditAction.adminTransferred,
-        {'newAdminUid': newAdminUid, 'newAdminName': newAdminName}));
   }
 
   Future<void> updateGuardians(
       String orgId, String childUid, List<String> guardianUids) async {
-    // Anzeigenamen vor dem CF-Aufruf laden (für Audit-Log)
-    String childName = childUid;
-    try {
-      final doc = await _db.getDocument(
-          databaseId: _dbId,
-          collectionId: _colMembers,
-          documentId: '${orgId}_$childUid');
-      childName = doc.data['displayName'] as String? ?? childUid;
-    } catch (_) {}
-
     final result = await _callAdminMemberAction('updateGuardians', orgId,
         targetUid: childUid, payload: {'guardianUids': guardianUids});
     if (result['error'] != null) throw Exception(result['error'] as String);
-
-    unawaited(_logAuditEvent(orgId, AuditAction.guardiansChanged, {
-      'childUid': childUid,
-      'childName': childName,
-      'guardianUids': guardianUids,
-    }));
   }
 
   Future<void> approveChildInvite(String orgId, String childUid) async {
@@ -386,14 +318,6 @@ class OrganizationService {
       default:
         throw Exception(result['error'] as String);
     }
-
-    if (result['result'] == 'added') {
-      unawaited(_logAuditEvent(orgId, AuditAction.memberConfirmed, {
-        'targetUid': result['targetUid'],
-        'targetName': result['targetName'] ?? email,
-        'role': result['role'] ?? role.name,
-      }));
-    }
   }
 
   Future<void> cancelInvitation(String inviteId) async {
@@ -446,11 +370,8 @@ class OrganizationService {
   }
 
   Future<void> updateKeywords(String orgId, List<String> keywords) async {
-    await _db.updateDocument(
-        databaseId: _dbId,
-        collectionId: _colOrgs,
-        documentId: orgId,
-        data: {'keywords': keywords});
+    await _functions.callJson(_orgActionId,
+        {'action': 'setKeywords', 'orgId': orgId, 'keywords': keywords});
   }
 
   // ── Adressbuch ─────────────────────────────────────────────────────────────
@@ -530,44 +451,32 @@ class OrganizationService {
 
   Future<void> createAnnouncement(String orgId, String title, String content,
       {DateTime? expiresAt}) async {
-    final ann = Announcement(
-      id: '',
-      title: title,
-      content: content,
-      authorUid: _uid,
-      authorName: _displayName,
-      createdAt: DateTime.now().toUtc(),
-      expiresAt: expiresAt,
-    );
-    await _db.createDocument(
-      databaseId: _dbId,
-      collectionId: _colAnnouncements,
-      documentId: ID.unique(),
-      data: {...ann.toAppwrite(), 'orgId': orgId},
-      permissions: [Permission.read(Role.users())],
-    );
+    // Autor, Name und Leserechte (Team org_<orgId>) setzt org-action.
+    await _functions.callJson(_orgActionId, {
+      'action': 'createAnnouncement',
+      'orgId': orgId,
+      'title': title,
+      'content': content,
+      if (expiresAt != null) 'expiresAt': expiresAt.toUtc().toIso8601String(),
+    });
   }
 
   Future<void> editAnnouncement(
       String orgId, String annId, String title, String content,
       {DateTime? expiresAt, bool clearExpiry = false}) async {
-    final updates = <String, dynamic>{
+    await _functions.callJson(_orgActionId, {
+      'action': 'editAnnouncement',
+      'annId': annId,
       'title': title,
       'content': content,
-      'updatedAt': DateTime.now().toUtc().toIso8601String(),
       if (expiresAt != null) 'expiresAt': expiresAt.toUtc().toIso8601String(),
-      if (clearExpiry) 'expiresAt': null,
-    };
-    await _db.updateDocument(
-        databaseId: _dbId,
-        collectionId: _colAnnouncements,
-        documentId: annId,
-        data: updates);
+      if (clearExpiry) 'clearExpiry': true,
+    });
   }
 
   Future<void> deleteAnnouncement(String orgId, String annId) async {
-    await _db.deleteDocument(
-        databaseId: _dbId, collectionId: _colAnnouncements, documentId: annId);
+    await _functions.callJson(
+        _orgActionId, {'action': 'deleteAnnouncement', 'annId': annId});
   }
 
   /// Eigene Reaktion auf eine Ankündigung. Serverseitig über `set-reaction`
@@ -593,27 +502,34 @@ class OrganizationService {
     String? location,
     bool rsvpPublic = false,
   }) async {
-    final ann = Announcement(
-      id: '',
-      title: title,
-      content: content,
-      authorUid: _uid,
-      authorName: _displayName,
-      createdAt: DateTime.now().toUtc(),
-      type: AnnouncementType.event,
-      eventDate: eventDate,
-      eventEndDate: eventEndDate,
-      location: location,
-      rsvpPublic: rsvpPublic,
-    );
-    await _db.createDocument(
-      databaseId: _dbId,
-      collectionId: _colAnnouncements,
-      documentId: ID.unique(),
-      data: {...ann.toAppwrite(), 'orgId': orgId},
-      permissions: [Permission.read(Role.users())],
-    );
+    await _functions.callJson(_orgActionId, {
+      'action': 'createEvent',
+      'orgId': orgId,
+      ..._eventPayload(title, eventDate,
+          content: content,
+          eventEndDate: eventEndDate,
+          location: location,
+          rsvpPublic: rsvpPublic),
+    });
   }
+
+  Map<String, dynamic> _eventPayload(
+    String title,
+    DateTime eventDate, {
+    required String content,
+    DateTime? eventEndDate,
+    String? location,
+    required bool rsvpPublic,
+  }) =>
+      {
+        'title': title,
+        'content': content,
+        'eventDate': eventDate.toUtc().toIso8601String(),
+        if (eventEndDate != null)
+          'eventEndDate': eventEndDate.toUtc().toIso8601String(),
+        if (location != null && location.isNotEmpty) 'location': location,
+        'rsvpPublic': rsvpPublic,
+      };
 
   Future<void> editEvent(
     String orgId,
@@ -625,20 +541,15 @@ class OrganizationService {
     String? location,
     bool rsvpPublic = false,
   }) async {
-    await _db.updateDocument(
-        databaseId: _dbId,
-        collectionId: _colAnnouncements,
-        documentId: annId,
-        data: {
-          'title': title,
-          'content': content,
-          'eventDate': eventDate.toUtc().toIso8601String(),
-          'updatedAt': DateTime.now().toUtc().toIso8601String(),
-          'eventEndDate': eventEndDate?.toUtc().toIso8601String(),
-          'location':
-              (location != null && location.isNotEmpty) ? location : null,
-          'rsvpPublic': rsvpPublic,
-        });
+    await _functions.callJson(_orgActionId, {
+      'action': 'editEvent',
+      'annId': annId,
+      ..._eventPayload(title, eventDate,
+          content: content,
+          eventEndDate: eventEndDate,
+          location: location,
+          rsvpPublic: rsvpPublic),
+    });
   }
 
   /// Eigene Termin-Zusage. Serverseitig über `set-reaction` (wie
@@ -726,6 +637,8 @@ class OrganizationService {
         body: jsonEncode({
           'action': action,
           'orgId': orgId,
+          // Server schreibt den Audit-Eintrag (ältere Apps taten es selbst).
+          'audit': true,
           if (targetUid != null) 'targetUid': targetUid,
           if (payload.isNotEmpty) 'payload': payload,
         }),
@@ -755,25 +668,4 @@ class OrganizationService {
     );
   }
 
-  Future<void> _logAuditEvent(
-      String orgId, AuditAction action, Map<String, dynamic> details) async {
-    try {
-      final entry = OrgAuditEntry(
-        id: ID.unique(),
-        actorUid: _uid,
-        actorName: _displayName,
-        action: action,
-        details: details,
-        timestamp: DateTime.now().toUtc(),
-      );
-      await _db.createDocument(
-        databaseId: _dbId,
-        collectionId: _colAuditLog,
-        documentId: entry.id,
-        data: entry.toAppwrite(orgId),
-      );
-    } catch (e) {
-      debugPrint('[AuditLog] _logAuditEvent failed: $e');
-    }
-  }
 }

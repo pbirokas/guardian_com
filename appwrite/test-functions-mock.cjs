@@ -27,8 +27,8 @@ class Teams {
   async get(id) { if (!teamsStore[id]) { const e = new Error('nf'); e.code = 404; throw e; } return {}; }
   async create(id) { teamsStore[id] = new Set(); }
   async delete(id) { delete teamsStore[id]; }
-  async listMemberships(id) { return { memberships: [...(teamsStore[id] ?? [])].map((u) => ({ userId: u, $id: `${id}:${u}` })) }; }
-  async createMembership(id, _r, _e, uid) { teamsStore[id].add(uid); }
+  async listMemberships(id) { if (!teamsStore[id]) { const e = new Error('nf'); e.code = 404; throw e; } return { memberships: [...teamsStore[id]].map((u) => ({ userId: u, $id: `${id}:${u}` })) }; }
+  async createMembership(id, _r, _e, uid) { if (!teamsStore[id]) { const e = new Error('nf'); e.code = 404; throw e; } if (teamsStore[id].has(uid)) { const e = new Error('dup'); e.code = 409; throw e; } teamsStore[id].add(uid); }
   async deleteMembership(id, mid) { teamsStore[id].delete(mid.split(':')[1]); }
 }
 const deletedAuth = [];
@@ -114,7 +114,7 @@ const call = async (fn, caller, body, event) => {
   assert.equal((await call(ss, 'F', { action: 'setChildAlertInterval', orgId: 'o2', interval: 'daily' })).s, 404);
   assert.equal((await call(ss, 'C', { action: 'createOrganization', name: 'x', tag: 'familie' })).s, 403);
   r = await call(ss, 'F', { action: 'createOrganization', name: 'Neu', tag: 'freunde' }); assert.equal(r.s, 200);
-  const no = r.b.organization.$id; assert.equal(store.members[`${no}_F`].role, 'admin'); assert.deepEqual(store.members[`${no}_F`].$permissions, ['read("users")']);
+  const no = r.b.organization.$id; assert.equal(store.members[`${no}_F`].role, 'admin'); assert.deepEqual(store.members[`${no}_F`].$permissions, [`read("team:org_${no}")`, 'read("user:F")']);
   // Claims: Parent kann nicht selbst bestätigen
   store.users.P ??= { $id: 'P', displayName: 'P' };
   store.users.N2 = { $id: 'N2', displayName: 'N2' };
@@ -172,7 +172,7 @@ const call = async (fn, caller, body, event) => {
   await call(sst, 'X', { ...store.members.o1_X }, 'x.create'); assert.equal(store.members.o1_X, undefined);
   store.organizations.o9 = { $id: 'o9', adminUid: 'Z' };
   store.members.o9_Z = { $id: 'o9_Z', orgId: 'o9', uid: 'Z', role: 'admin', $permissions: ['read("users")', 'update("user:Z")', 'delete("user:Z")'] };
-  await call(sst, 'Z', { ...store.members.o9_Z }, 'x.create'); assert.deepEqual(store.members.o9_Z.$permissions, ['read("users")']);
+  await call(sst, 'Z', { ...store.members.o9_Z }, 'x.create'); assert.deepEqual(store.members.o9_Z.$permissions, ['read("team:org_o9")', 'read("user:Z")']);
   console.log('sync-supervisor-team guard OK');
   // H4: Supervisor-Wechsel darf Teilnehmer nicht in ausstehende Chats holen
   store.conversations.pq = { $id: 'pq', orgId: 'o1', participantUids: ['C', 'F'], guardianUids: ['P'], status: 'pending', $permissions: [] };
@@ -194,7 +194,7 @@ const call = async (fn, caller, body, event) => {
   store.users.Q = { $id: 'Q', displayName: 'Q', email: 'q@x' };
   assert.equal((await call(ama, 'M', { action: 'addMember', orgId: 'o1', targetUid: 'Q', payload: { memberData: { role: 'moderator' } } })).s, 403);
   r = await call(ama, 'M', { action: 'addMember', orgId: 'o1', targetUid: 'Q', payload: { memberData: { role: 'member', status: 'active', guardianUids: ['X'], uid: 'evil' } } });
-  assert.equal(r.s, 200); assert.equal(store.members.o1_Q.uid, 'Q'); assert.deepEqual(store.members.o1_Q.$permissions, ['read("users")']);
+  assert.equal(r.s, 200); assert.equal(store.members.o1_Q.uid, 'Q'); assert.deepEqual(store.members.o1_Q.$permissions, ['read("team:org_o1")', 'read("user:Q")']);
   assert.equal((await call(ama, 'M', { action: 'updateRole', orgId: 'o1', targetUid: 'A', payload: { newRole: 'member' } })).s, 403);
   assert.equal((await call(ama, 'M', { action: 'updateGuardians', orgId: 'o1', targetUid: 'C', payload: { guardianUids: ['stranger'] } })).s, 400);
   // inviteByEmail (Phase 3): Lookup serverseitig
@@ -506,7 +506,7 @@ const call = async (fn, caller, body, event) => {
   // echtes Elternteil stimmt zu → Kind-Mitglied ohne E-Mail, nur lesbar
   await call(opc, null, consent('c4', serverAcl, { approvedBy: 'P9' }));
   assert.equal(store.members.o9_K9.role, 'child'); assert.equal(store.members.o9_K9.email, '');
-  assert.deepEqual(store.members.o9_K9.guardianUids, ['G9']); assert.deepEqual(store.members.o9_K9.$permissions, ['read("users")']);
+  assert.deepEqual(store.members.o9_K9.guardianUids, ['G9']); assert.deepEqual(store.members.o9_K9.$permissions, ['read("team:org_o9")', 'read("user:K9")', 'read("user:G9")']);
   // inviteByEmail vergibt dem Einladenden kein update mehr auf Zustimmungen
   const ama9 = load('admin-member-action');
   store.users.K10 = { $id: 'K10', displayName: 'K10', email: 'k10@x.de', isChild: true, verifiedParentUids: ['P9'] };
@@ -549,4 +549,118 @@ const call = async (fn, caller, body, event) => {
   const pr = pushes.find((p) => p.title.includes('gemeldet'));
   assert.ok(pr && !pr.body.includes('echter Text') && !pr.uids.includes('X1') && pr.uids.includes('A9'));
   console.log('on-new-report OK');
+
+  // ── Phase 2: Org-Daten ────────────────────────────────────────────────────
+  store.organizations.p2 = { $id: 'p2', adminUid: 'PA', memberUids: ['PA', 'PM', 'PU', 'PK'], keywords: [], $permissions: ['read("users")'] };
+  const pmem = (uid, role, extra = {}) => ({ $id: `p2_${uid}`, orgId: 'p2', uid, role, status: 'active', guardianUids: [], displayName: `Name ${uid}`, $permissions: ['read("users")'], ...extra });
+  Object.assign(store.members, { p2_PA: pmem('PA', 'admin'), p2_PM: pmem('PM', 'moderator'), p2_PU: pmem('PU', 'member'), p2_PK: pmem('PK', 'child', { guardianUids: ['PU'] }) });
+  store.announcements = {};
+  store.audit_log = {};
+  const oa = load('org-action');
+
+  // Einstellungen: nur Admin; Werte normalisiert; Audit vom Server
+  assert.equal((await call(oa, 'PU', { action: 'updateSettings', orgId: 'p2', name: 'x' })).s, 403);
+  assert.equal((await call(oa, 'PM', { action: 'updateSettings', orgId: 'p2', name: 'x' })).s, 403);
+  assert.equal((await call(oa, 'X', { action: 'updateSettings', orgId: 'p2', name: 'x' })).s, 403);
+  assert.equal((await call(oa, 'PA', { action: 'updateSettings', orgId: 'p2', tag: 'evil' })).s, 400);
+  r = await call(oa, 'PA', { action: 'updateSettings', orgId: 'p2', name: ' Neu ', messageRetentionDays: 1000, adminUid: 'PU', memberUids: [] });
+  assert.equal(r.s, 200);
+  assert.equal(store.organizations.p2.name, 'Neu'); assert.equal(store.organizations.p2.messageRetentionDays, 365);
+  assert.equal(store.organizations.p2.adminUid, 'PA'); assert.equal(store.organizations.p2.memberUids.length, 4);
+  const au = Object.values(store.audit_log).find((a) => a.action === 'settingsChanged');
+  assert.ok(au && au.actorUid === 'PA' && au.actorName === 'Name PA');
+  assert.deepEqual(au.$permissions, ['read("team:sup_p2")']);
+  // Keywords
+  assert.equal((await call(oa, 'PM', { action: 'setKeywords', orgId: 'p2', keywords: ['a'] })).s, 403);
+  await call(oa, 'PA', { action: 'setKeywords', orgId: 'p2', keywords: ['  Böse ', 'böse', '', 5] });
+  assert.deepEqual(store.organizations.p2.keywords, ['böse']);
+  // Archiv
+  assert.equal((await call(oa, 'PM', { action: 'archive', orgId: 'p2' })).s, 403);
+  await call(oa, 'PA', { action: 'archive', orgId: 'p2' }); assert.equal(store.organizations.p2.isArchived, true);
+  await call(oa, 'PA', { action: 'unarchive', orgId: 'p2' }); assert.equal(store.organizations.p2.isArchived, false);
+  // Pinnwand: Admin/Mod; Autor + Name + Rechte vom Server
+  assert.equal((await call(oa, 'PU', { action: 'createAnnouncement', orgId: 'p2', title: 't', content: 'c' })).s, 403);
+  assert.equal((await call(oa, 'PK', { action: 'createAnnouncement', orgId: 'p2', title: 't', content: 'c' })).s, 403);
+  r = await call(oa, 'PM', { action: 'createAnnouncement', orgId: 'p2', title: ' Hallo ', content: 'Text', authorUid: 'PA', authorName: 'Fake' });
+  assert.equal(r.s, 200);
+  const ann = store.announcements[r.b.announcementId];
+  assert.equal(ann.authorUid, 'PM'); assert.equal(ann.authorName, 'Name PM'); assert.equal(ann.title, 'Hallo');
+  assert.deepEqual(ann.$permissions, ['read("team:org_p2")']);
+  assert.equal((await call(oa, 'PU', { action: 'editAnnouncement', annId: ann.$id, title: 'x', content: '' })).s, 403);
+  await call(oa, 'PA', { action: 'editAnnouncement', annId: ann.$id, title: 'Neu', content: 'c', expiresAt: '2030-01-01T00:00:00Z' });
+  assert.equal(store.announcements[ann.$id].title, 'Neu');
+  await call(oa, 'PA', { action: 'editAnnouncement', annId: ann.$id, title: 'Neu', content: 'c', clearExpiry: true });
+  assert.equal(store.announcements[ann.$id].expiresAt, null);
+  assert.equal((await call(oa, 'PM', { action: 'createEvent', orgId: 'p2', title: 'E' })).s, 400);
+  assert.equal((await call(oa, 'PM', { action: 'createEvent', orgId: 'p2', title: 'E', eventDate: '2030-01-02T10:00:00Z', eventEndDate: '2030-01-01T10:00:00Z' })).s, 400);
+  r = await call(oa, 'PM', { action: 'createEvent', orgId: 'p2', title: 'E', eventDate: '2030-01-02T10:00:00Z', location: ' Halle ', rsvpPublic: true });
+  const ev = store.announcements[r.b.announcementId];
+  assert.equal(ev.type, 'event'); assert.equal(ev.location, 'Halle'); assert.equal(ev.rsvpPublic, true);
+  assert.equal((await call(oa, 'PU', { action: 'deleteAnnouncement', annId: ev.$id })).s, 403);
+  assert.equal((await call(oa, 'PA', { action: 'deleteAnnouncement', annId: ev.$id })).s, 200);
+  assert.equal(store.announcements[ev.$id], undefined);
+  assert.equal((await call(oa, 'PA', { action: 'deleteAnnouncement', annId: ev.$id })).b.alreadyGone, true);
+  console.log('org-action OK');
+
+  // sync-supervisor-team: Org-Team + Member-/Org-ACL
+  delete teamsStore.org_p2;
+  await call(sst, 'PA', { ...store.members.p2_PK }, 'databases.guardian.collections.members.documents.p2_PK.create');
+  assert.ok(teamsStore.org_p2.has('PK'));
+  assert.deepEqual(store.members.p2_PK.$permissions, ['read("team:org_p2")', 'read("user:PK")', 'read("user:PU")']);
+  assert.deepEqual(store.organizations.p2.$permissions, ['read("team:org_p2")']);
+  // ausstehendes Mitglied: nicht im Team, liest aber das eigene Doc
+  store.members.p2_PP = pmem('PP', 'child', { status: 'pending', guardianUids: ['PU'] });
+  await call(sst, 'PA', { ...store.members.p2_PP }, 'x.update');
+  assert.ok(!teamsStore.org_p2.has('PP'));
+  assert.deepEqual(store.members.p2_PP.$permissions, ['read("team:org_p2")', 'read("user:PP")', 'read("user:PU")']);
+  // aktiviert → im Team; gelöscht → raus; beim Löschen kein neues Team
+  store.members.p2_PP.status = 'active';
+  await call(sst, 'PA', { ...store.members.p2_PP }, 'x.update');
+  assert.ok(teamsStore.org_p2.has('PP'));
+  await call(sst, 'PA', { ...store.members.p2_PP }, 'x.delete');
+  assert.ok(!teamsStore.org_p2.has('PP'));
+  delete teamsStore.org_gone;
+  await call(sst, 'PA', { $id: 'gone_Z', orgId: 'gone', uid: 'Z', role: 'member' }, 'x.delete');
+  assert.equal(teamsStore.org_gone, undefined);
+  // Gründer-Doc einer alten App bekommt die neuen Rechte (nicht mehr read("users"))
+  store.organizations.p3 = { $id: 'p3', adminUid: 'FZ' };
+  store.members.p3_FZ = { $id: 'p3_FZ', orgId: 'p3', uid: 'FZ', role: 'admin', $permissions: ['read("users")', 'update("user:FZ")', 'delete("user:FZ")'] };
+  await call(sst, 'FZ', { ...store.members.p3_FZ }, 'x.create');
+  assert.deepEqual(store.members.p3_FZ.$permissions, ['read("team:org_p3")', 'read("user:FZ")']);
+  assert.ok(teamsStore.org_p3.has('FZ'));
+  console.log('sync-supervisor-team Phase 2 OK');
+
+  // Anlegen: self-service createOrganization, admin-member-action addMember + Audit
+  store.users.PN = { $id: 'PN', displayName: 'PN', email: 'pn@x' };
+  r = await call(ss, 'PN', { action: 'createOrganization', name: 'Eigene', tag: 'familie' });
+  const nid = r.b.organization.$id;
+  assert.deepEqual(store.organizations[nid].$permissions, [`read("team:org_${nid}")`]);
+  assert.ok(teamsStore[`org_${nid}`].has('PN'));
+  assert.deepEqual(store.members[`${nid}_PN`].$permissions, [`read("team:org_${nid}")`, 'read("user:PN")']);
+  store.users.PQ = { $id: 'PQ', displayName: 'PQ', email: 'pq@x' };
+  const amaP = load('admin-member-action');
+  r = await call(amaP, 'PA', { action: 'addMember', orgId: 'p2', targetUid: 'PQ', payload: { memberData: { role: 'member' } } });
+  assert.equal(r.s, 200, JSON.stringify(r));
+  assert.deepEqual(store.members.p2_PQ.$permissions, ['read("team:org_p2")', 'read("user:PQ")']);
+  assert.ok(teamsStore.org_p2.has('PQ'));
+  const auditBefore = Object.keys(store.audit_log).length;
+  await call(amaP, 'PA', { action: 'removeMember', orgId: 'p2', targetUid: 'PQ' });
+  assert.equal(Object.keys(store.audit_log).length, auditBefore); // alte App: kein Server-Audit
+  store.members.p2_PQ = pmem('PQ', 'member');
+  await call(amaP, 'PA', { action: 'removeMember', orgId: 'p2', targetUid: 'PQ', audit: true });
+  const rm = Object.values(store.audit_log).find((a) => a.action === 'memberRemoved');
+  assert.ok(rm && rm.actorUid === 'PA' && JSON.parse(rm.detailsJson).targetName === 'Name PQ');
+  console.log('Phase 2 Anlegen/Audit OK');
+
+  // on-new-announcement: Autor muss aktive Aufsicht sein; ältere ACL wird verengt
+  const ona = load('on-new-announcement');
+  pushes.length = 0;
+  store.announcements.af = { $id: 'af', orgId: 'p2', title: 'Spam', content: 'x', authorUid: 'PU', $permissions: ['read("users")'] };
+  await call(ona, null, { ...store.announcements.af }, 'x.create');
+  assert.equal(store.announcements.af, undefined); assert.equal(pushes.length, 0);
+  store.announcements.ok = { $id: 'ok', orgId: 'p2', title: 'Info', content: 'x', authorUid: 'PM', authorName: 'Fake', $permissions: ['read("users")'] };
+  await call(ona, null, { ...store.announcements.ok }, 'x.create');
+  assert.deepEqual(store.announcements.ok.$permissions, ['read("team:org_p2")']);
+  assert.equal(store.announcements.ok.authorName, 'Name PM');
+  console.log('on-new-announcement OK');
 })().catch((e) => { console.error('FAIL', e); process.exit(1); });

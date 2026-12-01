@@ -18,9 +18,14 @@
  *  - Caller wird über x-appwrite-user-id identifiziert (Appwrite setzt diesen Header)
  *  - Berechtigung wird serverseitig gegen den members-Doc des Callers geprüft
  *  - DB-Operationen laufen mit API-Key (umgeht collection-level Permissions)
+ *  - Mit `audit: true` (App ab Phase 2) schreibt die Function den Audit-Eintrag
+ *    selbst (Akteur aus dem Member-Doc); ältere Apps protokollieren noch selbst.
+ *  - Neue Member-Docs: `read team(org_<orgId>)` + `read user(uid)` +
+ *    `read user(guardian)`; aktive Mitglieder kommen sofort ins Org-Team
+ *    (sync-supervisor-team gleicht danach ab).
  */
 
-const { Client, Databases, Storage, Query, ID, Permission, Role } = require('node-appwrite');
+const { Client, Databases, Storage, Teams, Query, ID, Permission, Role } = require('node-appwrite');
 
 const DB_ID          = 'guardian';
 const BUCKET_MEDIA   = '6a02e524000954c9f1de';
@@ -57,6 +62,7 @@ module.exports = async ({ req, res, log, error }) => {
 
   const db      = new Databases(client);
   const storage = new Storage(client);
+  const teams   = new Teams(client);
 
   // Caller-Mitglied laden
   const callerMemberId = `${orgId}_${callerId}`;
@@ -78,13 +84,16 @@ module.exports = async ({ req, res, log, error }) => {
   const callerRole  = callerActive ? (callerMember.role ?? null) : null;
   const isAdmin     = callerRole === 'admin';
   const isAdminOrMod = isAdmin || callerRole === 'moderator';
+  const audit = body.audit === true
+    ? (auditAction, details) => writeAudit(db, orgId, callerMember, auditAction, details, error)
+    : async () => {};
 
   switch (action) {
     // ── addMember ────────────────────────────────────────────────────────────
     case 'addMember': {
       if (!isAdminOrMod) return res.json({ error: 'Forbidden' }, 403);
       const [result, status] = await addMemberCore(
-        db, { orgId, targetUid, requested: payload.memberData ?? {}, isAdmin, log, error });
+        db, { teams, orgId, targetUid, requested: payload.memberData ?? {}, isAdmin, log, error });
       return res.json(result, status);
     }
 
@@ -95,7 +104,12 @@ module.exports = async ({ req, res, log, error }) => {
     case 'inviteByEmail': {
       if (!isAdminOrMod) return res.json({ error: 'Forbidden' }, 403);
       const [result, status] = await inviteByEmail(
-        db, { orgId, callerId, callerMember, payload, isAdmin, log, error });
+        db, { teams, orgId, callerId, callerMember, payload, isAdmin, log, error });
+      if (status === 200 && result.result === 'added') {
+        await audit('memberConfirmed', {
+          targetUid: result.targetUid, targetName: result.targetName ?? '', role: result.role ?? '',
+        });
+      }
       return res.json(result, status);
     }
 
@@ -142,6 +156,9 @@ module.exports = async ({ req, res, log, error }) => {
       await addMembership(db, targetUid, orgId, newRole, log);
 
       log(`updateRole: ${targetUid} ${oldRole} → ${newRole} in ${orgId} by ${callerId}`);
+      await audit('roleChanged', {
+        targetUid, targetName: memberDoc.displayName ?? targetUid, oldRole, newRole,
+      });
       return res.json({ ok: true, oldRole });
     }
 
@@ -180,6 +197,9 @@ module.exports = async ({ req, res, log, error }) => {
       await addMembership(db, targetUid, orgId, 'admin', log);
 
       log(`transferAdmin: ${callerId} → ${targetUid} in ${orgId}`);
+      await audit('adminTransferred', {
+        newAdminUid: targetUid, newAdminName: newAdminDoc.displayName ?? targetUid,
+      });
       return res.json({ ok: true });
     }
 
@@ -190,6 +210,7 @@ module.exports = async ({ req, res, log, error }) => {
 
       const memberId = `${orgId}_${targetUid}`;
       await db.updateDocument(DB_ID, COL_MEMBERS, memberId, { status: 'active' });
+      await addToOrgTeam(teams, orgId, targetUid, error);
 
       const orgDoc = await db.getDocument(DB_ID, COL_ORGS, orgId);
       const memberUids = [...(orgDoc.memberUids ?? [])];
@@ -224,6 +245,9 @@ module.exports = async ({ req, res, log, error }) => {
       await db.updateDocument(DB_ID, COL_MEMBERS, memberId, { guardianUids });
 
       log(`updateGuardians: ${targetUid} in ${orgId} by ${callerId}`);
+      await audit('guardiansChanged', {
+        childUid: targetUid, childName: targetMember.displayName ?? targetUid, guardianUids,
+      });
       return res.json({ ok: true });
     }
 
@@ -262,6 +286,9 @@ module.exports = async ({ req, res, log, error }) => {
       await removeMembership(db, targetUid, orgId, memberRole, log);
 
       log(`removeMember: ${targetUid} removed from ${orgId} by ${callerId}`);
+      await audit('memberRemoved', {
+        targetUid, targetName: memberDoc.displayName ?? targetUid, role: memberRole ?? '',
+      });
       return res.json({ ok: true, removedRole: memberRole });
     }
 
@@ -351,6 +378,10 @@ module.exports = async ({ req, res, log, error }) => {
         ]);
 
         await db.deleteDocument(DB_ID, COL_ORGS, orgId);
+        // Org-Teams entsorgen (Phase 2: org_ = Leserechte, sup_ = Audit/Detektor).
+        for (const t of [`org_${orgId}`, `sup_${orgId}`]) {
+          await teams.delete(t).catch(() => {});
+        }
       } catch (e) {
         error(`deleteOrg failed: ${e?.message}`);
         return res.json({ error: 'Internal server error' }, 500);
@@ -434,7 +465,7 @@ module.exports = async ({ req, res, log, error }) => {
  * jemanden direkt als Admin anlegen) — nur role/guardianUids als Wunsch, der
  * Rest kommt aus dem users-Doc des Ziels.
  */
-async function addMemberCore(db, { orgId, targetUid, requested, isAdmin, log, error }) {
+async function addMemberCore(db, { teams, orgId, targetUid, requested, isAdmin, log, error }) {
   if (!targetUid) return [{ error: 'targetUid required' }, 400];
   const memberId = `${orgId}_${targetUid}`;
 
@@ -497,9 +528,8 @@ async function addMemberCore(db, { orgId, targetUid, requested, isAdmin, log, er
   try {
     // Nur lesbar — Member-Docs schreiben ausschließlich Server-Functions
     // (Selbst-Eskalation über `role`, siehe self-service).
-    await db.createDocument(DB_ID, COL_MEMBERS, memberId, memberData, [
-      Permission.read(Role.users()),
-    ]);
+    await db.createDocument(DB_ID, COL_MEMBERS, memberId, memberData,
+      memberDocPerms(orgId, targetUid, guardianUids));
   } catch (e) {
     if ((e?.code ?? 0) === 409) return [{ error: 'already_member' }, 409];
     error(`addMember createDocument error: ${e?.message}`);
@@ -507,6 +537,8 @@ async function addMemberCore(db, { orgId, targetUid, requested, isAdmin, log, er
   }
 
   if (!isChild) {
+    // Sofort ins Org-Team (Leserecht auf Org, Mitglieder, Pinnwand).
+    await addToOrgTeam(teams, orgId, targetUid, error);
     // org.memberUids aktualisieren
     const orgDoc = await db.getDocument(DB_ID, COL_ORGS, orgId);
     const memberUids = [...(orgDoc.memberUids ?? [])];
@@ -531,7 +563,7 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
  * Der Client erfährt vom Ziel nur, was er bisher auch sah (Ergebnis + Name bei
  * 'added'); E-Mail-Lookup und users-Doc bleiben serverseitig.
  */
-async function inviteByEmail(db, { orgId, callerId, callerMember, payload, isAdmin, log, error }) {
+async function inviteByEmail(db, { teams, orgId, callerId, callerMember, payload, isAdmin, log, error }) {
   const email = String(payload.email ?? '').toLowerCase().trim();
   if (email.length > 254 || !EMAIL_RE.test(email)) return [{ error: 'invalid_email' }, 400];
 
@@ -651,6 +683,7 @@ async function inviteByEmail(db, { orgId, callerId, callerMember, payload, isAdm
   }
 
   const [result, status] = await addMemberCore(db, {
+    teams,
     orgId, targetUid, requested: { role, guardianUids }, isAdmin, log, error,
   });
   if (status !== 200) return [result, status];
@@ -659,6 +692,51 @@ async function inviteByEmail(db, { orgId, callerId, callerMember, payload, isAdm
 
 // Guardians eines Kindes: mindestens einer, alle aktive Nicht-Kind-Mitglieder
 // der Org (sonst könnte man beliebige Konten zu Mitlesern eines Kindes machen).
+// Member-Doc lesbar für die aktiven Mitglieder der Org (Team org_<orgId>), das
+// Mitglied selbst (auch solange es aussteht) und seine Guardians.
+function memberDocPerms(orgId, uid, guardianUids = []) {
+  return [
+    Permission.read(Role.team(`org_${orgId}`)),
+    Permission.read(Role.user(uid)),
+    ...[...new Set(guardianUids)].filter((g) => g && g !== uid).map((g) => Permission.read(Role.user(g))),
+  ];
+}
+
+async function addToOrgTeam(teams, orgId, uid, error) {
+  const teamId = `org_${orgId}`;
+  try {
+    try {
+      await teams.get(teamId);
+    } catch (e) {
+      if (e.code !== 404) throw e;
+      await teams.create(teamId, `Org ${orgId}`);
+    }
+    await teams.createMembership(teamId, ['member'], undefined, uid);
+  } catch (e) {
+    if (e.code === 409) return;
+    // Nicht fatal: sync-supervisor-team gleicht beim members-Event ab.
+    error(`addToOrgTeam ${teamId}/${uid}: ${e?.message}`);
+  }
+}
+
+async function writeAudit(db, orgId, actor, action, details, error) {
+  let detailsJson = '{}';
+  try { detailsJson = JSON.stringify(details ?? {}); } catch (_) { /* leer */ }
+  if (detailsJson.length > 4096) detailsJson = '{}';
+  try {
+    await db.createDocument(DB_ID, COL_AUDIT, ID.unique(), {
+      orgId,
+      actorUid: actor.uid,
+      actorName: (actor.displayName ?? '').slice(0, 100) || actor.uid,
+      action,
+      detailsJson,
+      timestamp: new Date().toISOString(),
+    }, [Permission.read(Role.team(`sup_${orgId}`))]);
+  } catch (e) {
+    error(`audit ${action} for ${orgId} failed: ${e?.message}`);
+  }
+}
+
 async function validGuardians(db, orgId, raw) {
   const guardianUids = [...new Set((Array.isArray(raw) ? raw : [])
     .filter((u) => typeof u === 'string' && u.length > 0))];

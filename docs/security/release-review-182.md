@@ -111,7 +111,7 @@ Tests: Nachricht melden (Moderator bekommt Push „Eine Nachricht von … wurde 
 
 Rollback-Deployments vor Paket 2: on-new-report `6af8715987d1c3b38b71`, on-new-invitation `6b07f90139a6c79df2c0`, self-service `6b08020119d8af2c0fb6`, mark-as-read `6b0705a63a875f092b78`, delete-account `6b08080347e7e83c9c1c`. Collection: `fix-permissions.js --only=claim_requests --rollback --confirm=<projectId>`.
 
-**Live seit 2026-12-01:** on-new-report `6b0ea8ddb7c930d9fe96`, on-new-invitation `6b0ea8e8e4e81a08b1b8`, self-service `6b0ea8f40233b3908546`, mark-as-read `6b0ea8f9d4cbd368ba9d`, delete-account `6b0ea8ffb2cf85920df7` (Schedule-Läufe danach 200); `claim_requests` → `[]`, `fix-permissions.js`-Dry-Run: 0 Abweichungen. Gerätetests offen.
+**Live seit 2026-12-01:** on-new-report `6b0ea8ddb7c930d9fe96`, on-new-invitation `6b0ea8e8e4e81a08b1b8`, self-service `6b0ea8f40233b3908546`, mark-as-read `6b0ea8f9d4cbd368ba9d`, delete-account `6b0ea8ffb2cf85920df7` (Schedule-Läufe danach 200); `claim_requests` → `[]`, `fix-permissions.js`-Dry-Run: 0 Abweichungen. Gerätetests vom User bestanden (2026-12-01).
 
 ## Paket 3: H4 vollständig (nicht genehmigte Chats, 2026-12-01)
 
@@ -148,4 +148,6 @@ Tests (Gerät + Wegwerf-Konto):
 
 Rollback-Deployments vor Paket 3: sync-conversation-permissions `6b0821d20de84c38100d`, sync-supervisor-team `6b0821d7d7410a52c739`.
 
-**Live seit 2026-12-01:** sync-conversation-permissions `6b0eb94a910fa8648601`, sync-supervisor-team `6b0eb955afc7411d7c77` (beide `ready`, Spezifikation `s-8vcpu-8gb` unverändert). `restrict-pending-chats.js`-Dry-Run nach dem Deploy: 0 nicht genehmigte Chats → kein `--confirm`-Lauf nötig. Gerätetests R9–R12 offen; App-Teil kommt mit dem nächsten Release.
+**Live seit 2026-12-01:** sync-conversation-permissions `6b0eb94a910fa8648601`, sync-supervisor-team `6b0eb955afc7411d7c77` (beide `ready`, Spezifikation `s-8vcpu-8gb` unverändert). `restrict-pending-chats.js`-Dry-Run nach dem Deploy: 0 nicht genehmigte Chats → kein `--confirm`-Lauf nötig. App-Teil kommt mit dem nächsten Release.
+
+Tests 2026-12-01 (Web 197 aus main, also **ohne** App-Teil, gegen ältere Android-Apps): Senden in einer offenen Anfrage → `user_unauthorized (401)`, Rechteliste ohne `team(convId)` (R10 ✓); nach der Genehmigung Senden ohne Fehler (R11 ✓). Das Eingabefeld ist in dieser Version noch sichtbar — erwartet, verschwindet mit dem App-Teil. R9 (Team-Inhalt) und R12 offen.

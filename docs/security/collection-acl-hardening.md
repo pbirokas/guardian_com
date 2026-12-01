@@ -59,7 +59,7 @@ Legende: ✅ durch Doc-ACL abgedeckt · 🔧 auf diesem Branch geschlossen · �
 | | `watchConversationReadReceipts` (Lesestatus-Häkchen, 2026-11-25) | andere Teilnehmer | 🔧 `read team(convId)` — nur auf Receipts von **Teilnehmern** (§7) |
 | claim_requests | anlegen / ausgehende / eingehende / bestätigen / ablehnen / abbrechen | Eltern bzw. Kind | ✅ Collection `create`; `on-claim-request` setzt from/to-Rechte |
 
-### Phase 2 – Org-Daten (⏳ geplant, Client-Teile schon auf diesem Branch)
+### Phase 2 – Org-Daten (vorbereitet, siehe §9 — die Tabelle hier ist der ursprüngliche Plan)
 
 | Collection | Problem ohne Collection-Rechte | Lösung |
 |---|---|---|
@@ -250,3 +250,90 @@ Konten wie §6: A (Admin), M (Moderator), B (registriert, noch nicht in der Org)
 | U8 | N | Android: Bild in einen Direktchat teilen | Share-Picker zeigt den Namen des Gegenübers (nicht die UID) |
 
 Schlagen U4–U8 nach P3-3 fehl: sofort Collection-Rollback (oben), dann Function-Logs prüfen.
+
+## 9. Phase 2 – Org-Daten (vorbereitet 2026-12-01, Branch `security/phase2-org-data`)
+
+**Live-Stand vor Phase 2** (geprüft 2026-12-01):
+
+| Collection | Collection-Rechte | Doc-ACLs | Folge |
+|---|---|---|---|
+| organizations | `read`, `update` (users) | 7 ohne, 5 `read users` + Ersteller rw | jedes Konto liest jede Org und ändert Name, Keywords, `memberUids`, `adminUid` |
+| members | `read` (users) | 38 `read users` | E-Mail-Adressen aller Mitglieder für jedes Konto lesbar |
+| announcements | `read/create/update/delete` (users) | `read users` | Ankündigungen in fremden Orgs anlegen/ändern/löschen; Push an alle Mitglieder (`on-new-announcement`) |
+| audit_log | `read/create/delete` (users), `documentSecurity=false` | egal | alle Protokolle lesbar, Einträge fälschbar |
+
+Daten: 12 Orgs, 39 Mitglieder (alle aktiv), jeder Guardian ist selbst Mitglied der Org seines Kindes, `sup_<orgId>` für alle 12 Orgs vorhanden.
+
+### Soll
+
+| Was | Wer liest | Wer schreibt |
+|---|---|---|
+| Team `org_<orgId>` | — | aktive Mitglieder; `sync-supervisor-team` (members-Events), Anleger (`self-service/createOrganization`, `admin-member-action` addMember/approveChild, `process-my-invitations`, `on-parent-consent`) sofort |
+| Team `sup_<orgId>` | — | aktive Admins/Mods; `sync-supervisor-team` (jetzt auch ACL-Team) |
+| organizations | `read team(org_…)` | `org-action` (updateSettings/setKeywords/archive/unarchive: Admin), `admin-member-action`, `self-service`, `on-new-report` |
+| members | `read team(org_…)` + `read user(uid)` + `read user(guardian)` | nur Functions (wie bisher) |
+| announcements | `read team(org_…)` | `org-action` (Admin/Mod; Autor + Name vom Server), Reaktion/RSVP `set-reaction` |
+| audit_log | `read team(sup_…)` | `org-action`, `admin-member-action` (`audit: true`) |
+
+Weitere Server-Fixes:
+- `on-new-announcement`: Autor muss aktiver Admin/Mod der Org sein (sonst Doc gelöscht, kein Push); ACL älterer Apps → `read team(org_…)`, `authorName` aus dem Member-Doc.
+- `on-org-admin-transferred`: übernimmt `adminUid` nur, wenn das Member-Doc den Nutzer als aktiven Admin ausweist (`adminUid` ist bis Stufe 3 client-beschreibbar).
+- `admin-member-action/deleteOrg` entsorgt `org_`/`sup_`; `sync-supervisor-team` legt beim Löschen kein leeres Team neu an.
+
+Bekannte Lücke: Ein Guardian, der **nicht** Mitglied der Org seines Kindes ist, kann das Org-Doc nicht lesen (Member-Doc des Kindes schon). Live gibt es keinen solchen Fall.
+
+### Rollout
+
+| Stufe | Schritt | App-Release? |
+|---|---|---|
+| **0** | Functions deployen: `org-action` (neu), `sync-supervisor-team`, `admin-member-action`, `self-service`, `process-my-invitations`, `on-parent-consent`, `on-new-announcement`, `on-org-admin-transferred`; danach Variablen für `org-action` setzen | nein |
+| **1** | `restrict-org-data.js --confirm` (Teams + Doc-ACLs), dann `fix-permissions.js --phase2=read --confirm` → organizations `[update]`, members `[]`, announcements `[create, update, delete]` | nein — ältere Apps lesen über die Doc-ACLs und schreiben weiter über die verbliebenen Collection-Rechte |
+| **2** | App N (diese App-Änderungen) veröffentlichen, danach `minVersionCode` = N | ja |
+| **3** | `fix-permissions.js --phase2=write --confirm` → organizations/announcements/audit_log `[]`, audit_log `documentSecurity=true`; `restrict-org-data.js --only=audit_log` erneut (Einträge älterer Apps) | nach minVersionCode |
+
+audit_log bleibt bis Stufe 3 offen: ältere Apps legen Einträge ohne Doc-ACL an; mit `documentSecurity=true` sähe sie nur noch der Autor.
+
+```bash
+# Stufe 0
+node deploy-functions.js --only=org-action,sync-supervisor-team,admin-member-action,self-service,process-my-invitations,on-parent-consent,on-new-announcement,on-org-admin-transferred
+node deploy-functions.js --only=… --confirm=<projectId>
+# Variablen nur für org-action (wie bei self-service: von einer bestehenden Function übernehmen)
+# Stufe 1
+node restrict-org-data.js
+node restrict-org-data.js --confirm=<projectId>
+node fix-permissions.js --phase2=read
+node fix-permissions.js --phase2=read --confirm=<projectId>
+# Stufe 3 (nach minVersionCode)
+node fix-permissions.js --phase2=write
+node fix-permissions.js --phase2=write --confirm=<projectId>
+node restrict-org-data.js --only=audit_log --confirm=<projectId>
+```
+
+Dry-Run 2026-12-01: 12 `org_`-Teams anzulegen, `sup_`-Teams aktuell; ACL neu für 12 Orgs, 39 Member-Docs, 1 Ankündigung, 19 Audit-Einträge; 0 Auffälligkeiten (`memberUids` = aktive Member-Docs).
+
+Rollback:
+- Collections: `fix-permissions.js --rollback --only=organizations,members,announcements[,audit_log] --confirm=<projectId>` (LEGACY_BEFORE = Stand 2026-11-14; danach organizations auf `[read, update]` zurückstellen).
+- Functions: vorige Deployments (`deploy-functions.js` gibt sie aus) aktivieren.
+- Doc-ACLs müssen nicht zurück: mit Collection-read sind sie wirkungslos.
+
+### Tests
+
+| # | Stufe | Test | erwartet |
+|---|---|---|---|
+| O1 | 1 | Mitglied öffnet seine Org: Mitglieder, Pinnwand, Chats | wie vorher |
+| O2 | 1 | Guardian sieht ausstehende Kind-Einladung | wie vorher |
+| O3 | 1 | Neues Konto gründet eine Org; lädt jemanden ein, der annimmt | beide sehen die Org sofort |
+| O4 | 1 | Wegwerf-Konto ohne Org: `list members`, `list organizations`, `list announcements`, `get organizations/<fremd>` | 0 Treffer / 404 |
+| O5 | 1 | Wegwerf-Konto legt per API eine Ankündigung in fremder Org an | Doc gelöscht, kein Push |
+| O6 | N | Admin ändert Einstellungen/Keywords, archiviert; Mod versucht Einstellungen | ok / 403 |
+| O7 | N | Mod erstellt, bearbeitet, löscht Ankündigung und Termin | ok; Autor = Mod |
+| O8 | N | Rolle ändern, Mitglied entfernen, Guardians ändern → Änderungsprotokoll | genau ein Eintrag je Aktion |
+| O9 | 3 | Wegwerf-Konto: `update organizations/<fremd>`, `create announcements`, `list audit_log` | 401 / 401 / 0 |
+
+### Live-Stand Phase 2
+
+| Datum | Stufe | Ergebnis |
+|---|---|---|
+| 2026-12-01 | 0 | Deployt und aktiv: org-action `6b0ed01fb2d28fda8e65` (neu, Spezifikation `s-8vcpu-8gb`, Variablen von self-service übernommen; anonym → 401), sync-supervisor-team `6b0ecfdf3a7154b9fc4b` (vorher `6b0eb955afc7411d7c77`), admin-member-action `6b0ecfe51a4c1b1dfe20` (vorher `6b0821bb59685d942e95`), self-service `6b0ecfeae89fd9f511e5` (vorher `6b0ea8f40233b3908546`), process-my-invitations `6b0ecff0c81617c28e66` (vorher `6b08240018842ca6aae8`), on-parent-consent `6b0ecff6a73590410ff3` (vorher `6b0821b052e7000bf67a`), on-new-announcement `6b0ed001afb7e25f2ee0` (vorher `6a61cdb35ba74baa86ce`), on-org-admin-transferred `6b0ed00cb90e142170d1` (vorher `6a61cdb3a3984bd657bb`). |
+| 2026-12-01 | 1 | `restrict-org-data.js --confirm`: 12 `org_`-Teams angelegt, ACL neu für 12 Orgs, 39 Member-Docs, 1 Ankündigung, 19 Audit-Einträge; Kontroll-Dry-Run 0 Abweichungen. Die 39 Member-Updates lösten sync-supervisor-team (neuer Code) und on-member-guardians-changed aus: 39/39 bzw. 39/39 `completed`, keine Fehler. `fix-permissions.js --phase2=read --confirm` → organizations `[update]`, members `[]`, announcements `[create, update, delete]`; Gesamt-Dry-Run 0 Abweichungen. |
+| 2026-12-01 | Tests | O1–O3 auf Geräten vom User bestanden. O4/O5 mit Wegwerf-Konto ohne Org (Server-API + `users.createJWT`, danach gelöscht), 9/9: `list` members/organizations/announcements → 0, fremde Org und fremdes Member-Doc → 404, members per `orgId`-Query → 0; Ankündigung in fremder Org per API angelegt → von on-new-announcement sofort gelöscht („no active supervisor“), kein Push; `org-action/createAnnouncement` für fremde Org → 403. Bis Stufe 3 weiter offen (bewusst nicht getestet, würde Live-Daten ändern): `update organizations` per API, `audit_log` lesbar. |

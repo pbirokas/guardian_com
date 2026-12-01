@@ -1985,6 +1985,23 @@
             "vars": {}
         },
         {
+            "$id": "org-action",
+            "name": "org-action",
+            "runtime": "node-16.0",
+            "execute": [
+                "users"
+            ],
+            "events": [],
+            "schedule": "",
+            "timeout": 15,
+            "enabled": true,
+            "logging": true,
+            "entrypoint": "src/main.js",
+            "commands": "npm install",
+            "path": "functions/org-action",
+            "vars": {}
+        },
+        {
             "$id": "set-reaction",
             "name": "set-reaction",
             "runtime": "node-16.0",

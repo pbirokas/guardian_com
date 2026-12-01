@@ -32,7 +32,7 @@
  * des Aufrufers (bzw. Claims, an denen er beteiligt ist).
  */
 
-const { Client, Databases, Users, Query, ID, Permission, Role } = require('node-appwrite');
+const { Client, Databases, Users, Teams, Query, ID, Permission, Role } = require('node-appwrite');
 
 const DB_ID = 'guardian';
 const COL_USERS = 'users';
@@ -67,7 +67,7 @@ module.exports = async ({ req, res, log, error }) => {
     .setEndpoint(process.env.APPWRITE_ENDPOINT)
     .setProject(process.env.APPWRITE_FUNCTION_PROJECT_ID)
     .setKey(process.env.APPWRITE_API_KEY);
-  const ctx = { db: new Databases(client), users: new Users(client), callerId, body, log };
+  const ctx = { db: new Databases(client), users: new Users(client), teams: new Teams(client), callerId, body, log, error };
 
   const handler = ACTIONS[body.action];
   if (!handler) return res.json({ error: `Unknown action: ${body.action}` }, 400);
@@ -176,7 +176,7 @@ const ACTIONS = {
     return {};
   },
 
-  async createOrganization({ db, callerId, body, log }) {
+  async createOrganization({ db, teams, callerId, body, log, error }) {
     const name = cleanName(body.name);
     if (!ORG_TAGS.has(body.tag)) throw new HttpError(400, 'Invalid tag');
 
@@ -196,12 +196,13 @@ const ACTIONS = {
       keywords: [],
       messageRetentionDays: RETENTION_DEFAULT,
     }, [
-      // Wie bisher beim Client-Anlegen (Phase 2 der Collection-Härtung
-      // stellt Org-Docs auf ein Org-Team um).
-      Permission.read(Role.users()),
-      Permission.update(Role.user(callerId)),
-      Permission.delete(Role.user(callerId)),
+      // Lesbar für die aktiven Mitglieder (Team org_<orgId>); schreiben nur
+      // über org-action / admin-member-action (Phase 2).
+      Permission.read(Role.team(`org_${orgId}`)),
     ]);
+    // Gründer sofort ins Org-Team — sonst sieht er die eigene Org erst, wenn
+    // sync-supervisor-team gelaufen ist.
+    await addToOrgTeam(teams, orgId, callerId, error);
 
     await db.createDocument(DB_ID, COL_MEMBERS, `${orgId}_${callerId}`, {
       orgId,
@@ -218,7 +219,7 @@ const ACTIONS = {
       messageAlertInterval: 'always',
       hideEmail: user.hideEmail ?? false,
       lastChildAlertAtJson: '{}',
-    }, memberDocPerms());
+    }, memberDocPerms(orgId, callerId));
 
     const memberships = parseJsonArray(user.membershipsJson);
     if (!memberships.some((m) => m.orgId === orgId)) memberships.push({ orgId, role: 'admin' });
@@ -340,8 +341,31 @@ function userDocPerms(uid) {
  * Member-Doc: org-weit lesbar wie bisher (Phase 2 der Collection-Härtung
  * engt das auf ein Org-Team ein); schreiben nur Server-Functions.
  */
-function memberDocPerms() {
-  return [Permission.read(Role.users())];
+// ── Phase 2: Org-Team + Member-Doc-Rechte (gleich in admin-member-action,
+// process-my-invitations, on-parent-consent, self-service, sync-supervisor-team)
+function memberDocPerms(orgId, uid, guardianUids = []) {
+  return [
+    Permission.read(Role.team(`org_${orgId}`)),
+    Permission.read(Role.user(uid)),
+    ...[...new Set(guardianUids)].filter((g) => g && g !== uid).map((g) => Permission.read(Role.user(g))),
+  ];
+}
+
+async function addToOrgTeam(teams, orgId, uid, logError) {
+  const teamId = `org_${orgId}`;
+  try {
+    try {
+      await teams.get(teamId);
+    } catch (e) {
+      if (e.code !== 404) throw e;
+      await teams.create(teamId, `Org ${orgId}`);
+    }
+    await teams.createMembership(teamId, ['member'], undefined, uid);
+  } catch (e) {
+    if (e.code === 409) return;
+    // Nicht fatal: sync-supervisor-team gleicht beim members-Event ab.
+    logError(`addToOrgTeam ${teamId}/${uid}: ${e?.message}`);
+  }
 }
 
 /** Wie on-claim-request: Anfragender liest/zieht zurück, Ziel liest/antwortet. */

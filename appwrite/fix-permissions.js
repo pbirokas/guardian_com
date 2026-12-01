@@ -25,6 +25,11 @@
  *   node fix-permissions.js --only=polls --rollback --confirm=<projectId>
  *        → Notfall: alte (breite) Rechte aus LEGACY_BEFORE wiederherstellen
  *   (--after-app-n / --phase3: seit 2026-11-26 immer aktiv, Flags ohne Wirkung)
+ *   --phase2=read   Phase 2 Stufe 1: Collection-read auf organizations, members,
+ *                   announcements weg (vorher restrict-org-data.js --confirm)
+ *   --phase2=write  Phase 2 Stufe 3 (nach App N + minVersionCode): zusätzlich
+ *                   alle Schreibrechte auf organizations/announcements/audit_log
+ *                   weg, audit_log documentSecurity=true
  *   Ohne --rollback fügt das Skript nie Rechte hinzu (sonst --allow-widen).
  *   node fix-permissions.js --bootstrap --confirm=<projectId>
  *        → einmalige Alt-Schritte (Media-Bucket, pendingReportsCount-Attribut)
@@ -136,6 +141,35 @@ if (PHASE3) {
   TARGET.users = { name: 'Users', permissions: [] };
 }
 
+// ── Phase 2 (Org-Daten, docs/security/collection-acl-hardening.md §9) ──────
+// Stufe 1 (`--phase2=read`, ohne App-Release): Lesen nur noch über Doc-ACLs
+// (team(org_<orgId>) / user(self) / user(guardian), gesetzt von
+// restrict-org-data.js und sync-supervisor-team). Ältere Apps schreiben Org-
+// Einstellungen und Pinnwand noch direkt → update/create/delete bleiben.
+// audit_log bleibt bis Stufe 3 unverändert: ältere Apps legen Einträge ohne
+// Doc-ACL an; mit documentSecurity=true sähe sie nur noch der Autor.
+// Stufe 3 (`--phase2=write`, nach App N + minVersionCode): Schreiben nur über
+// org-action / admin-member-action.
+const PHASE2 = argValue('phase2');
+if (PHASE2 && !['read', 'write'].includes(PHASE2)) {
+  console.error('✗ --phase2=read oder --phase2=write');
+  process.exit(1);
+}
+if (PHASE2 === 'read' || PHASE2 === 'write') {
+  Object.assign(TARGET, {
+    organizations: { name: 'Organizations', permissions: [U] },
+    members: { name: 'Members', permissions: [] },
+    announcements: { name: 'Announcements', permissions: [C, U, D] },
+  });
+}
+if (PHASE2 === 'write') {
+  Object.assign(TARGET, {
+    organizations: { name: 'Organizations', permissions: [] },
+    announcements: { name: 'Announcements', permissions: [] },
+    audit_log: { name: 'AuditLog', permissions: [] },
+  });
+}
+
 // ── Noch NICHT gehärtet (Phase 2/3) — wird von diesem Skript nicht angefasst ──
 // Werte = Live-Stand 2026-11-14 (auch Rollback-Ziel für TARGET-Collections).
 const LEGACY_BEFORE = {
@@ -211,7 +245,8 @@ async function applyCollections() {
   console.log(`\n${changes} Collection(s) ${DRY ? 'würden geändert' : 'geändert'}.`);
   if (DRY && changes) {
     const only = ONLY ? ` --only=${ONLY.join(',')}` : '';
-    console.log(`Ausführen: node fix-permissions.js${only}${ROLLBACK ? ' --rollback' : ''} --confirm=${projectId}`);
+    const phase2 = PHASE2 ? ` --phase2=${PHASE2}` : '';
+    console.log(`Ausführen: node fix-permissions.js${only}${phase2}${ROLLBACK ? ' --rollback' : ''} --confirm=${projectId}`);
   }
 }
 

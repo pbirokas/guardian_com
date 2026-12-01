@@ -557,6 +557,7 @@ Alle Functions laufen in Appwrite (Node.js 16). Event-getriggerte Functions reag
 | `on-parent-consent` | DB Update `org_invite_consents` | Bei Genehmigung: Kind als `pending`-Mitglied hinzufügen; Push an Admin |
 | `self-service` | Callable | Eigene Daten ändern (Profil, Benachrichtigungen, FCM-Token, Intervalle, Org gründen, users-Doc anlegen, Eltern-Anfrage senden/beantworten) und verifizierte Verwandte abrufen (`listRelatives`) — users-/Member-Docs sind für Clients nur lesbar, fremde users-Docs gar nicht |
 | `conversation-action` | Callable | Alle Chat-Schreibaktionen (anlegen, genehmigen/ablehnen, archivieren, Gruppe bearbeiten, Mitglieder, Pin) mit Rollenprüfung — Conversations sind für Clients nur lesbar |
+| `org-action` | Callable | Org-Einstellungen, Schlüsselwörter, Archivieren (Admin) und Pinnwand (Admin/Mod) mit Rollenprüfung; schreibt das Änderungsprotokoll selbst |
 | `set-reaction` | Callable | Eigene Reaktion auf Nachricht/Ankündigung bzw. Termin-Zusage setzen (keine Feld-Rechte in Appwrite) |
 | `moderate-message` | Callable | Admin/Mod archiviert oder löscht eine fremde Nachricht |
 | `admin-member-action` | Callable | Privilegierte Mitglieds-/Org-Aktionen inkl. Einladen per E-Mail (`inviteByEmail`, Lookup serverseitig), Chat löschen und Kind-Einladung ablehnen |

@@ -110,3 +110,5 @@ node fix-permissions.js --only=claim_requests --confirm=<projectId>
 Tests: Nachricht melden (Moderator bekommt Push „Eine Nachricht von … wurde gemeldet“, Meldungs-Tab zeigt den echten Text); Eltern-Anfrage senden und als Kind bestätigen; Anfrage an ein Admin-Konto → Bestätigen zeigt einen Fehler; neuer Moderator öffnet einen alten Chat → Ungelesen-Zähler verschwindet.
 
 Rollback-Deployments vor Paket 2: on-new-report `6af8715987d1c3b38b71`, on-new-invitation `6b07f90139a6c79df2c0`, self-service `6b08020119d8af2c0fb6`, mark-as-read `6b0705a63a875f092b78`, delete-account `6b08080347e7e83c9c1c`. Collection: `fix-permissions.js --only=claim_requests --rollback --confirm=<projectId>`.
+
+**Live seit 2026-12-01:** on-new-report `6b0ea8ddb7c930d9fe96`, on-new-invitation `6b0ea8e8e4e81a08b1b8`, self-service `6b0ea8f40233b3908546`, mark-as-read `6b0ea8f9d4cbd368ba9d`, delete-account `6b0ea8ffb2cf85920df7` (Schedule-Läufe danach 200); `claim_requests` → `[]`, `fix-permissions.js`-Dry-Run: 0 Abweichungen. Gerätetests offen.

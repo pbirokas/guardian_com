@@ -329,3 +329,10 @@ Rollback:
 | O7 | N | Mod erstellt, bearbeitet, löscht Ankündigung und Termin | ok; Autor = Mod |
 | O8 | N | Rolle ändern, Mitglied entfernen, Guardians ändern → Änderungsprotokoll | genau ein Eintrag je Aktion |
 | O9 | 3 | Wegwerf-Konto: `update organizations/<fremd>`, `create announcements`, `list audit_log` | 401 / 401 / 0 |
+
+### Live-Stand Phase 2
+
+| Datum | Stufe | Ergebnis |
+|---|---|---|
+| 2026-12-01 | 0 | Deployt und aktiv: org-action `6b0ed01fb2d28fda8e65` (neu, Spezifikation `s-8vcpu-8gb`, Variablen von self-service übernommen; anonym → 401), sync-supervisor-team `6b0ecfdf3a7154b9fc4b` (vorher `6b0eb955afc7411d7c77`), admin-member-action `6b0ecfe51a4c1b1dfe20` (vorher `6b0821bb59685d942e95`), self-service `6b0ecfeae89fd9f511e5` (vorher `6b0ea8f40233b3908546`), process-my-invitations `6b0ecff0c81617c28e66` (vorher `6b08240018842ca6aae8`), on-parent-consent `6b0ecff6a73590410ff3` (vorher `6b0821b052e7000bf67a`), on-new-announcement `6b0ed001afb7e25f2ee0` (vorher `6a61cdb35ba74baa86ce`), on-org-admin-transferred `6b0ed00cb90e142170d1` (vorher `6a61cdb3a3984bd657bb`). |
+| 2026-12-01 | 1 | `restrict-org-data.js --confirm`: 12 `org_`-Teams angelegt, ACL neu für 12 Orgs, 39 Member-Docs, 1 Ankündigung, 19 Audit-Einträge; Kontroll-Dry-Run 0 Abweichungen. Die 39 Member-Updates lösten sync-supervisor-team (neuer Code) und on-member-guardians-changed aus: 39/39 bzw. 39/39 `completed`, keine Fehler. `fix-permissions.js --phase2=read --confirm` → organizations `[update]`, members `[]`, announcements `[create, update, delete]`; Gesamt-Dry-Run 0 Abweichungen. Gerätetests O1–O3 und Negativtests O4/O5 offen. |

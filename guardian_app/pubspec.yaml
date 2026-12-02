@@ -82,6 +82,9 @@ dependencies:
 
   # UI
   cached_network_image: ^3.3.1
+  # Medien-Cache mit eigenem (authentifiziertem) HTTP-Client, siehe core/media
+  flutter_cache_manager: ^3.3.1
+  cached_network_image_platform_interface: ^4.0.0  # ImageRenderMethodForWeb
   timeago: ^3.7.0
   url_launcher: ^6.3.1
   add_2_calendar: ^3.0.1

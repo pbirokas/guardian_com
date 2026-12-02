@@ -58,10 +58,13 @@ class AuthService {
   }
 
   /// Lädt ein Profilbild in den Appwrite-Media-Bucket hoch und gibt dessen
-  /// öffentliche View-URL zurück. Das Bild wird auf 400×400 JPEG komprimiert
-  /// (analog zu Gruppenbildern, siehe [uploadMediaImage]).
+  /// View-URL zurück. Das Bild wird auf 400×400 JPEG komprimiert (analog zu
+  /// Gruppenbildern, siehe [uploadMediaImage]). Lesbar zunächst nur für den
+  /// Nutzer selbst; Org-Teams/Guardians/Verwandte ergänzt `sync-media-acl`,
+  /// sobald [updateProfile] die URL gespeichert hat.
   Future<String> uploadProfileImage(String uid, Uint8List bytes) =>
-      uploadMediaImage(_storage, bytes: bytes, ownerUid: uid,
+      uploadMediaImage(_storage, bytes: bytes,
+          permissions: profilePhotoUploadPerms(uid),
           filename: 'profile.jpg');
 
   Future<AppUser> updateProfile(String uid, String displayName,

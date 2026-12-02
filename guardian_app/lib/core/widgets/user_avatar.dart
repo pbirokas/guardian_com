@@ -1,4 +1,4 @@
-import 'package:cached_network_image/cached_network_image.dart';
+import '../media/media_access.dart';
 import 'package:flutter/material.dart';
 
 /// Avatar für einen Nutzer mit robustem Fehler-Fallback.
@@ -46,7 +46,7 @@ class UserAvatar extends StatelessWidget {
   Widget build(BuildContext context) {
     final hasUrl = photoUrl != null && photoUrl!.isNotEmpty;
     final ImageProvider? image = overrideImage ??
-        (hasUrl ? CachedNetworkImageProvider(photoUrl!) : null);
+        (hasUrl ? mediaImageProvider(photoUrl!) : null);
     return CircleAvatar(
       radius: radius,
       backgroundColor: backgroundColor,

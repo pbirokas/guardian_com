@@ -1,6 +1,7 @@
-﻿const { Client, Databases, Query } = require('node-appwrite');
+﻿const { Client, Databases, Storage, Query } = require('node-appwrite');
 
 const DB_ID = 'guardian';
+const BUCKET_MEDIA = '6a02e524000954c9f1de';
 const COL_ORGANIZATIONS = 'organizations';
 const COL_MESSAGES = 'chat_messages';
 const COL_POLLS = 'polls';
@@ -16,8 +17,10 @@ module.exports = async ({ req, res, log, error }) => {
     .setKey(process.env.APPWRITE_API_KEY);
 
   const db = new Databases(client);
+  const storage = new Storage(client);
   const now = Date.now();
   let totalMessages = 0;
+  const fileStats = { deleted: 0, skipped: 0 };
   let totalPolls = 0;
 
   // Alle Orgs laden (paginiert)
@@ -49,6 +52,10 @@ module.exports = async ({ req, res, log, error }) => {
         let deletedInPage = 0;
         for (const msg of msgs.documents) {
           try {
+            // Anhänge zuerst: scheitert danach das Löschen des Dokuments, holt
+            // der nächste Lauf es nach (Dateien sind dann schon weg = 404, ok).
+            // Umgekehrt blieben die Dateien als Waisen ohne Referenz zurück.
+            await deleteMessageFiles(storage, msg, fileStats, error);
             await db.deleteDocument(DB_ID, COL_MESSAGES, msg.$id);
             totalMessages++;
             deletedInPage++;
@@ -56,9 +63,6 @@ module.exports = async ({ req, res, log, error }) => {
             error(`Failed to delete message ${msg.$id}: ${err.message}`);
           }
         }
-
-        // TODO (Phase 3): Storage-Anhänge löschen wenn Flutter-Migration abgeschlossen
-        // msg.imageUrl / msg.audioUrl / msg.fileUrl werden dann Appwrite File-IDs sein
 
         // Guard: schlagen alle Löschungen einer Seite fehl, sonst Endlosschleife.
         if (deletedInPage === 0) {
@@ -99,6 +103,60 @@ module.exports = async ({ req, res, log, error }) => {
       : null;
   } while (orgCursor);
 
-  log(`cleanupOldMessages: ${totalMessages} message(s) and ${totalPolls} poll(s) deleted.`);
+  log(`cleanupOldMessages: ${totalMessages} message(s), ${fileStats.deleted} file(s) and ${totalPolls} poll(s) deleted` +
+    (fileStats.skipped ? `, ${fileStats.skipped} foreign file reference(s) skipped.` : '.'));
   return res.empty();
 };
+
+// Extrahiert die Appwrite-File-ID aus einer Storage-View-URL.
+// Format: .../storage/buckets/<bucketId>/files/<fileId>/view?...
+function extractStorageFileId(url) {
+  const m = typeof url === 'string' && url.match(/\/files\/([^/?]+)\/view/);
+  return m ? m[1] : null;
+}
+
+/**
+ * Mediendateien einer Nachricht löschen (imageUrl, imageUrls, audioUrl, fileUrl)
+ * — wie `deleteMessageFiles` in admin-member-action/delete-account nur Dateien,
+ * die der Autor selbst hochgeladen hat: Autor aus der Nachrichten-ACL (ein
+ * Client kann dort nur seine eigene `user:`-Rolle setzen), nicht aus dem frei
+ * beschreibbaren `senderUid`; Upload erkennbar an `delete("user:<autor>")` in
+ * der Datei-ACL. Sonst könnte jemand eine fremde File-ID in eine eigene
+ * Nachricht schreiben und sie mit Ablauf der Frist löschen lassen.
+ *
+ * Mehrfach-Referenzen werden bewusst NICHT gesucht: Die App lädt jeden Anhang,
+ * jedes Gruppen- und Profilbild als eigene Datei hoch (keine Weiterleiten-
+ * Funktion, keine Wiederverwendung von URLs). Dieselbe Datei in einer zweiten
+ * Nachricht/als Bild gibt es nur mit manipuliertem Client, und auch dann nur
+ * mit einer eigenen Datei des Autors (Eigentümerprüfung oben) — der Schaden
+ * bleibt beim Manipulierenden. Eine Prüfung bräuchte Indexe auf vier 512-Zeichen-
+ * URL-Feldern in chat_messages (Schreibkosten für jede Nachricht) und würde eine
+ * abgelaufene Datei über eine Kopie-Referenz am Leben halten.
+ */
+async function deleteMessageFiles(storage, msg, stats, error) {
+  const authorPerms = (msg.$permissions ?? [])
+    .map((p) => p.match(/^(?:update|delete)\("user:([^"/]+)/)?.[1])
+    .filter(Boolean)
+    .map((uid) => `delete("user:${uid}")`);
+  const fileIds = [...new Set(
+    [msg.imageUrl, ...(msg.imageUrls ?? []), msg.audioUrl, msg.fileUrl]
+      .map(extractStorageFileId)
+      .filter(Boolean),
+  )];
+  for (const id of fileIds) {
+    try {
+      const file = await storage.getFile(BUCKET_MEDIA, id);
+      if (authorPerms.length === 0 || !(file.$permissions ?? []).some((p) => authorPerms.includes(p))) {
+        stats.skipped++;
+        continue;
+      }
+      await storage.deleteFile(BUCKET_MEDIA, id);
+      stats.deleted++;
+    } catch (e) {
+      // 404: Datei schon weg (früherer Lauf, Autor gelöscht) — kein Fehler.
+      if (e?.code !== 404) error(`cleanup: Datei ${id} von Nachricht ${msg.$id}: ${e?.message}`);
+    }
+  }
+}
+
+module.exports.deleteMessageFiles = deleteMessageFiles;

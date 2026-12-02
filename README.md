@@ -230,7 +230,8 @@ Erreichbar über **Profil → Meine Verknüpfungen**. Der Screen vereint alle As
 - Admin legt pro Organisation fest, wie lange Nachrichten aufbewahrt werden (30–365 Tage, Standard 90 Tage)
 - Einstellung im `⋮`-Menü unter „Organisation bearbeiten"
 - Der Aufbewahrungszeitraum ist für alle Mitglieder im Kopfbereich der Org-Ansicht sichtbar
-- Nachrichten, Umfragen und Anhänge die älter als der eingestellte Zeitraum sind werden täglich automatisch gelöscht
+- Nachrichten, Umfragen und Anhänge (Bilder, Sprachnachrichten, Dateien), die älter als der eingestellte Zeitraum sind, werden täglich automatisch gelöscht (`cleanup-old-messages`; Anhänge nur, wenn der Nachrichtenautor sie selbst hochgeladen hat)
+- Altbestand an unreferenzierten Mediendateien: `appwrite/cleanup-orphaned-media.js` (Dry-Run default, siehe `docs/security/media-retention.md`)
 
 ### Guardian-Aktivitäts-Benachrichtigungen
 - Guardian wird benachrichtigt, wenn sein Kind eine Nachricht sendet oder empfängt
@@ -565,7 +566,7 @@ Alle Functions laufen in Appwrite (Node.js 16). Event-getriggerte Functions reag
 | `process-my-invitations` | Callable | Verarbeitet ausstehende Einladungen beim Login |
 | `get-child-summary` | Callable | Gibt Aktivitätszusammenfassung eines Kindes zurück (24 h / 7 Tage) |
 | `revoke-connection` | Callable | Trennt eine verifizierte Eltern-Kind-Verbindung |
-| `cleanup-old-messages` | Cron `30 3 * * *` | Löscht Nachrichten älter als `messageRetentionDays` |
+| `cleanup-old-messages` | Cron `30 3 * * *` | Löscht Nachrichten (samt Anhängen im Media-Bucket) und Umfragen älter als `messageRetentionDays` |
 | `cleanup-expired-polls` | Cron `5 3 * * *` | Schließt abgelaufene Abstimmungen |
 | `cleanup-expired-announcements` | Cron `0 3 * * *` | Entfernt abgelaufene Ankündigungen |
 

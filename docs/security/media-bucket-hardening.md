@@ -150,6 +150,8 @@ Die Waisen stammen zu 92 % aus Mai/Juni 2026 (1898 Stück, Migration und Testpha
 
 **Bewertung:** Die Waisen auf „nur Uploader“ zu setzen bricht keine Anzeige. Sie zu löschen ist ein eigener Schritt (Datenschutz: Aufbewahrungsfrist) und gehört nicht zu dieser Härtung.
 
+**Nachtrag 2026-12-02:** Die 2055 Waisen wurden inzwischen live gelöscht (`cleanup-orphaned-media.js`, PR #20, siehe `docs/security/media-retention.md`). `cleanup-old-messages` löscht Anhänge jetzt mit. Vor Stufe 3a den Dry-Run deshalb neu laufen lassen; zu erwarten sind etwa 513 Dateien und kaum noch Waisen.
+
 Hinweise für den Rollout:
 
 - **API-Key der Functions** (`APPWRITE_API_KEY`) braucht `files.read` + `files.write` (hatte er für `delete-account` schon). Das Skript braucht zusätzlich `buckets.read/write` und `teams.read`.

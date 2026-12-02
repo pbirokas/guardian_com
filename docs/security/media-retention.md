@@ -1,6 +1,8 @@
 # Medien-Löschung: Aufbewahrungsfrist und Waisen
 
-Stand: 2026-12-02 · Branch `fix/retention-media-cleanup` · **nichts live**
+Stand: 2026-12-02 · Branch `fix/retention-media-cleanup`
+
+**Live-Status:** Waisen-Bereinigung (Rollout 4–6) am 2026-12-02 durchgeführt: Probelauf 50 Dateien, dann 2005, 0 Fehler; Bucket danach 513 Dateien (359 MB), alle referenziert, Dry-Run meldet 0. Metadaten-Backups: `appwrite/backups/orphaned-media-2026-12-02T10-32-*.json` (Hauptcheckout, nicht im Git). **Function `cleanup-old-messages` noch nicht deployt** (Rollout 2–3), Datenschutzerklärung erst danach veröffentlichen.
 
 ## 1. Problem
 

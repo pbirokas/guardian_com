@@ -550,6 +550,16 @@ const call = async (fn, caller, body, event) => {
   assert.ok(pr && !pr.body.includes('echter Text') && !pr.uids.includes('X1') && pr.uids.includes('A9'));
   console.log('on-new-report OK');
 
+  // ── setFcmToken: ein Token gehört nur einem Konto ─────────────────────────
+  const ss2 = load('self-service');
+  store.users.T1 = { $id: 'T1', fcmToken: 'tok-A' };
+  store.users.T2 = { $id: 'T2', fcmToken: null };
+  assert.equal((await call(ss2, 'T2', { action: 'setFcmToken', token: 'tok-A' })).s, 200);
+  assert.equal(store.users.T2.fcmToken, 'tok-A'); assert.equal(store.users.T1.fcmToken, null);
+  assert.equal((await call(ss2, 'T2', { action: 'setFcmToken', token: null })).s, 200);
+  assert.equal(store.users.T2.fcmToken, null);
+  console.log('setFcmToken OK');
+
   // ── Phase 2: Org-Daten ────────────────────────────────────────────────────
   store.organizations.p2 = { $id: 'p2', adminUid: 'PA', memberUids: ['PA', 'PM', 'PU', 'PK'], keywords: [], $permissions: ['read("users")'] };
   const pmem = (uid, role, extra = {}) => ({ $id: `p2_${uid}`, orgId: 'p2', uid, role, status: 'active', guardianUids: [], displayName: `Name ${uid}`, $permissions: ['read("users")'], ...extra });

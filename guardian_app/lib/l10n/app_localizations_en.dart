@@ -1931,4 +1931,33 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get webInstallHintDismiss => 'Got it';
+
+  @override
+  String get relationsLoadError => 'Could not be loaded.';
+
+  @override
+  String get relationsRetry => 'Try again';
+
+  @override
+  String get claimErrorCannotClaimSelf =>
+      'You can\'t link yourself or your own parent.';
+
+  @override
+  String get claimErrorChildCannotClaim =>
+      'Child accounts can\'t send parent requests.';
+
+  @override
+  String get claimErrorHasSupervisorRole =>
+      'You are an admin or moderator in an organization and therefore can\'t become a child account. Hand over the role first or decline the request.';
+
+  @override
+  String get claimErrorIsParent =>
+      'You are linked as a parent yourself and therefore can\'t become a child account.';
+
+  @override
+  String get claimErrorRequesterIsChild =>
+      'This request comes from a child account and can\'t be confirmed.';
+
+  @override
+  String get claimErrorExpired => 'This request has expired.';
 }

@@ -147,6 +147,8 @@ async function setupUsers() {
   await idx(COL.USERS, 'isChild_idx',    'key',      ['isChild']);
   // Nötig für delete-account (Schedule): listDocuments(deletionStatus = 'deleting')
   await idx(COL.USERS, 'deletionStatus_idx', 'key',  ['deletionStatus']);
+  // self-service/setFcmToken entfernt einen Token bei anderen Konten (ein Gerät = ein Konto)
+  await idx(COL.USERS, 'fcmToken_idx',   'key',      ['fcmToken']);
 }
 
 async function setupOrganizations() {

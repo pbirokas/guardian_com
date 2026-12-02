@@ -10,6 +10,7 @@ import '../../../core/models/claim_request.dart';
 import '../../../core/models/org_invite_consent.dart';
 import '../../../core/services/parent_claim_service.dart';
 import '../providers/relationships_provider.dart';
+import '../widgets/load_error_tile.dart';
 import '../../organizations/providers/organizations_provider.dart';
 import '../../../core/widgets/help_sheet.dart';
 import '../../../core/widgets/user_avatar.dart';
@@ -51,17 +52,8 @@ class _RelationshipsScreenState extends ConsumerState<RelationshipsScreen> {
       }
     } on Exception catch (e) {
       if (!mounted) return;
-      final code = e.claimCode;
-      String msg;
-      if (code == 'user_not_found') {
-        msg = l.claimRequestNotFound;
-      } else if (code == 'already_exists') {
-        msg = l.claimRequestAlreadyExists;
-      } else {
-        msg = l.errorMessage(e.toString());
-      }
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(msg)),
+        SnackBar(content: Text(claimErrorText(l, e))),
       );
     } finally {
       if (mounted) setState(() => _sending = false);
@@ -120,10 +112,10 @@ class _RelationshipsScreenState extends ConsumerState<RelationshipsScreen> {
           SnackBar(content: Text(l.claimConfirmed)),
         );
       }
-    } catch (e) {
+    } on Exception catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(l.errorMessage(e.toString()))),
+          SnackBar(content: Text(claimErrorText(l, e))),
         );
       }
     }
@@ -142,10 +134,10 @@ class _RelationshipsScreenState extends ConsumerState<RelationshipsScreen> {
           SnackBar(content: Text(l.claimRejected)),
         );
       }
-    } catch (e) {
+    } on Exception catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(l.errorMessage(e.toString()))),
+          SnackBar(content: Text(claimErrorText(l, e))),
         );
       }
     }
@@ -441,7 +433,10 @@ class _RelationshipsScreenState extends ConsumerState<RelationshipsScreen> {
               ];
             },
             loading: () => const [],
-            error: (_, _) => const [],
+            error: (_, _) => [
+              LoadErrorTile(
+                  onRetry: () => ref.invalidate(incomingClaimRequestsProvider)),
+            ],
           ),
 
           // ── Pending org invite consents (parent approves/vetoes child org invite)
@@ -459,7 +454,10 @@ class _RelationshipsScreenState extends ConsumerState<RelationshipsScreen> {
               ];
             },
             loading: () => const [],
-            error: (_, _) => const [],
+            error: (_, _) => [
+              LoadErrorTile(
+                  onRetry: () => ref.invalidate(pendingOrgConsentsProvider)),
+            ],
           ),
 
           // ── Connect a child (parent initiates) ──
@@ -509,7 +507,10 @@ class _RelationshipsScreenState extends ConsumerState<RelationshipsScreen> {
                     .toList();
               },
               loading: () => const [],
-              error: (_, _) => const [],
+              error: (_, _) => [
+                LoadErrorTile(
+                    onRetry: () => ref.invalidate(outgoingClaimRequestsProvider)),
+              ],
             ),
             const Divider(),
           ],
@@ -569,7 +570,9 @@ class _RelationshipsScreenState extends ConsumerState<RelationshipsScreen> {
                         padding: EdgeInsets.all(16),
                         child: CircularProgressIndicator()))
               ],
-              error: (_, _) => const [],
+              error: (_, _) => [
+                LoadErrorTile(onRetry: () => ref.invalidate(myChildrenProvider)),
+              ],
             ),
             const Divider(),
           ],
@@ -591,7 +594,10 @@ class _RelationshipsScreenState extends ConsumerState<RelationshipsScreen> {
               ];
             },
             loading: () => const [],
-            error: (_, _) => const [],
+            error: (_, _) => [
+              _SectionHeader(l.myParents),
+              LoadErrorTile(onRetry: () => ref.invalidate(myParentsProvider)),
+            ],
           ),
         ],
       ),
@@ -929,4 +935,28 @@ class _ChildDeletionProgressDialogState
       ),
     );
   }
+}
+
+/// Verständlicher Text für Fehler beim Senden/Beantworten einer
+/// Eltern-Kind-Anfrage (Server-Codes aus self-service).
+String claimErrorText(AppLocalizations l, Exception e) {
+  switch (e.claimCode) {
+    case 'user_not_found':
+      return l.claimRequestNotFound;
+    case 'already_exists':
+      return l.claimRequestAlreadyExists;
+    case 'cannot_claim_self':
+      return l.claimErrorCannotClaimSelf;
+    case 'child_cannot_claim':
+      return l.claimErrorChildCannotClaim;
+    case 'has_supervisor_role':
+      return l.claimErrorHasSupervisorRole;
+    case 'is_parent':
+      return l.claimErrorIsParent;
+    case 'requester_is_child':
+      return l.claimErrorRequesterIsChild;
+    case 'expired':
+      return l.claimErrorExpired;
+  }
+  return l.errorMessage(e.toString());
 }

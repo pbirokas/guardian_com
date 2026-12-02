@@ -817,5 +817,13 @@
   "privacySettings": "Datenschutz-Einstellungen",
   "webInstallHintTitle": "Guardian Com als App installieren",
   "webInstallHintBody": "Tippe in Safari auf „Teilen“ (Quadrat mit Pfeil) und dann auf „Zum Home-Bildschirm“. Danach startet Guardian Com wie eine App – im Vollbild und mit eigenem Symbol.",
-  "webInstallHintDismiss": "Verstanden"
+  "webInstallHintDismiss": "Verstanden",
+  "relationsLoadError": "Konnte nicht geladen werden.",
+  "relationsRetry": "Erneut versuchen",
+  "claimErrorCannotClaimSelf": "Du kannst dich nicht mit dir selbst oder deinem eigenen Elternteil verknüpfen.",
+  "claimErrorChildCannotClaim": "Kinder-Konten können keine Eltern-Anfragen senden.",
+  "claimErrorHasSupervisorRole": "Du bist in einer Organisation Admin oder Moderator und kannst deshalb kein Kind-Konto werden. Gib die Rolle zuerst ab oder lehne die Anfrage ab.",
+  "claimErrorIsParent": "Du bist selbst als Elternteil verknüpft und kannst deshalb kein Kind-Konto werden.",
+  "claimErrorRequesterIsChild": "Diese Anfrage kommt von einem Kind-Konto und kann nicht bestätigt werden.",
+  "claimErrorExpired": "Diese Anfrage ist abgelaufen."
 }

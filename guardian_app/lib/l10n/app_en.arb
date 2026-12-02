@@ -817,5 +817,13 @@
   "privacySettings": "Privacy settings",
   "webInstallHintTitle": "Install Guardian Com as an app",
   "webInstallHintBody": "In Safari, tap “Share” (the square with an arrow), then “Add to Home Screen”. Guardian Com will then open like an app – full screen and with its own icon.",
-  "webInstallHintDismiss": "Got it"
+  "webInstallHintDismiss": "Got it",
+  "relationsLoadError": "Could not be loaded.",
+  "relationsRetry": "Try again",
+  "claimErrorCannotClaimSelf": "You can't link yourself or your own parent.",
+  "claimErrorChildCannotClaim": "Child accounts can't send parent requests.",
+  "claimErrorHasSupervisorRole": "You are an admin or moderator in an organization and therefore can't become a child account. Hand over the role first or decline the request.",
+  "claimErrorIsParent": "You are linked as a parent yourself and therefore can't become a child account.",
+  "claimErrorRequesterIsChild": "This request comes from a child account and can't be confirmed.",
+  "claimErrorExpired": "This request has expired."
 }

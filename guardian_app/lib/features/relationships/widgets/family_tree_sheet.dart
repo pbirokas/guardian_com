@@ -7,6 +7,7 @@ import '../../../l10n/app_localizations.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../../organizations/providers/organizations_provider.dart';
 import '../providers/relationships_provider.dart';
+import 'load_error_tile.dart';
 
 /// Modal bottom sheet that gives a quick overview of the user's verified
 /// family connections:
@@ -100,7 +101,10 @@ class FamilyTreeSheet extends ConsumerWidget {
                             .toList();
                       },
                       loading: () => [const _LoadingTile()],
-                      error: (_, _) => const [],
+                      error: (_, _) => [
+                        LoadErrorTile(
+                            onRetry: () => ref.invalidate(myParentsProvider)),
+                      ],
                     ),
                   ] else ...[
                     // ── Parent: show children with co-parents ──
@@ -118,7 +122,10 @@ class FamilyTreeSheet extends ConsumerWidget {
                             .toList();
                       },
                       loading: () => [const _LoadingTile()],
-                      error: (_, _) => const [],
+                      error: (_, _) => [
+                        LoadErrorTile(
+                            onRetry: () => ref.invalidate(myChildrenProvider)),
+                      ],
                     ),
                   ],
                 ],

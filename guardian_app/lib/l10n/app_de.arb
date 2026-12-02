@@ -368,6 +368,7 @@
   "eventDeleteConfirm": "Diesen Termin wirklich löschen?",
   "eventDate": "Datum",
   "eventTime": "Uhrzeit",
+  "eventIncomplete": "Bitte Titel, Datum und Uhrzeit angeben.",
   "eventEndTime": "Endzeit (optional)",
   "eventLocation": "Ort (optional)",
   "eventDescription": "Beschreibung (optional)",

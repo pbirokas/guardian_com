@@ -4224,6 +4224,9 @@ Future<void> _showEventDialog(BuildContext context, WidgetRef ref,
       ? TimeOfDay.fromDateTime(existing!.eventEndDate!)
       : null;
   bool rsvpPublic = existing?.rsvpPublic ?? false;
+  // Nach dem ersten Klick auf „Erstellen“ fehlende Pflichtfelder markieren,
+  // statt den Dialog still zu schließen.
+  bool showErrors = false;
   try {
 
   final confirmed = await showDialog<bool>(
@@ -4241,6 +4244,15 @@ Future<void> _showEventDialog(BuildContext context, WidgetRef ref,
             eventTime == null ? ld.eventTime : eventTime!.format(ctx);
         String endTimeLine =
             endTime == null ? ld.eventEndTime : endTime!.format(ctx);
+        final errorColor = Theme.of(ctx).colorScheme.error;
+        final dateMissing = showErrors && eventDate == null;
+        final timeMissing = showErrors && eventTime == null;
+        final titleMissing = showErrors && titleCtrl.text.trim().isEmpty;
+        ButtonStyle? missingStyle(bool missing) => missing
+            ? OutlinedButton.styleFrom(
+                foregroundColor: errorColor,
+                side: BorderSide(color: errorColor))
+            : null;
 
         return AlertDialog(
           title: Text(existing == null ? ld.eventCreate : ld.eventEdit),
@@ -4252,9 +4264,13 @@ Future<void> _showEventDialog(BuildContext context, WidgetRef ref,
                   controller: titleCtrl,
                   autofocus: true,
                   maxLength: 120,
+                  onChanged: (_) {
+                    if (showErrors) setS(() {});
+                  },
                   decoration: InputDecoration(
                     labelText: ld.announcementTitleLabel,
                     border: const OutlineInputBorder(),
+                    errorText: titleMissing ? '' : null,
                   ),
                 ),
                 const SizedBox(height: 12),
@@ -4262,6 +4278,7 @@ Future<void> _showEventDialog(BuildContext context, WidgetRef ref,
                   children: [
                     Expanded(
                       child: OutlinedButton.icon(
+                        style: missingStyle(dateMissing),
                         icon: const Icon(Icons.calendar_today_outlined,
                             size: 16),
                         label: Text(dateLine,
@@ -4283,6 +4300,7 @@ Future<void> _showEventDialog(BuildContext context, WidgetRef ref,
                     const SizedBox(width: 8),
                     Expanded(
                       child: OutlinedButton.icon(
+                        style: missingStyle(timeMissing),
                         icon: const Icon(Icons.access_time_outlined,
                             size: 16),
                         label: Text(timeLine,
@@ -4314,7 +4332,7 @@ Future<void> _showEventDialog(BuildContext context, WidgetRef ref,
                                   minute: eventTime!.minute)
                               : TimeOfDay.now()),
                     );
-                    setS(() => endTime = picked);
+                    if (picked != null) setS(() => endTime = picked);
                   },
                 ),
                 if (endTime != null)
@@ -4357,6 +4375,12 @@ Future<void> _showEventDialog(BuildContext context, WidgetRef ref,
                   dense: true,
                   contentPadding: EdgeInsets.zero,
                 ),
+                if (titleMissing || dateMissing || timeMissing)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: Text(ld.eventIncomplete,
+                        style: TextStyle(color: errorColor, fontSize: 13)),
+                  ),
               ],
             ),
           ),
@@ -4366,7 +4390,15 @@ Future<void> _showEventDialog(BuildContext context, WidgetRef ref,
               child: Text(ld.cancel),
             ),
             FilledButton(
-              onPressed: () => Navigator.pop(ctx, true),
+              onPressed: () {
+                if (titleCtrl.text.trim().isEmpty ||
+                    eventDate == null ||
+                    eventTime == null) {
+                  setS(() => showErrors = true);
+                  return;
+                }
+                Navigator.pop(ctx, true);
+              },
               child: Text(existing == null ? ld.create : ld.save),
             ),
           ],

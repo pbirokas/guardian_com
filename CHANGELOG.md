@@ -4,6 +4,10 @@ Alle nennenswerten Änderungen an diesem Projekt werden hier dokumentiert.
 
 ---
 
+## 2026-12-02
+
+- **Termin ohne Uhrzeit: Hinweis statt Stillstand.** Fehlten beim Anlegen oder Bearbeiten eines Termins Titel, Datum oder Uhrzeit, schloss sich der Dialog ohne Meldung und der Termin wurde nicht angelegt. Jetzt bleibt der Dialog offen, die fehlenden Angaben werden rot markiert und ein Hinweis erscheint. Außerdem löscht das Abbrechen der Endzeit-Auswahl keine bereits gewählte Endzeit mehr.
+
 ## 2026-12-01
 
 - **Sicherheit: Organisationsdaten nur noch für Mitglieder (komplett live seit 02.12., App ab Build 205).** Bisher konnte jedes angemeldete Konto die Daten aller Organisationen lesen – darunter die E-Mail-Adressen aller Mitglieder – und Einstellungen, Schlüsselwörter und Pinnwand fremder Organisationen ändern. Künftig sehen nur Mitglieder ihre Organisation, Mitgliederliste und Pinnwand; das Änderungsprotokoll nur Admins und Moderatoren. Einstellungen, Schlüsselwörter, Archivieren und die Pinnwand ändert die App über den Server, der die Rolle prüft und das Protokoll selbst schreibt (ab dem nächsten App-Update).

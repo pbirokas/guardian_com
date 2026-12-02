@@ -1778,6 +1778,12 @@ abstract class AppLocalizations {
   /// **'Uhrzeit'**
   String get eventTime;
 
+  /// No description provided for @eventIncomplete.
+  ///
+  /// In de, this message translates to:
+  /// **'Bitte Titel, Datum und Uhrzeit angeben.'**
+  String get eventIncomplete;
+
   /// No description provided for @eventEndTime.
   ///
   /// In de, this message translates to:

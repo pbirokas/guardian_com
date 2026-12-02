@@ -14,11 +14,12 @@ const match = (doc, q) => {
   if (q.t === 'equal') { const v = doc[q.a]; return q.v.some((x) => (Array.isArray(v) ? v.includes(x) : v === x)); }
   if (q.t === 'contains') return (doc[q.a] ?? []).some((x) => q.v.includes(x));
   if (q.t === 'notEqual') return doc[q.a] !== q.v[0];
+  if (q.t === 'lessThan') return doc[q.a] < q.v[0];
   return true;
 };
 class Databases {
   async getDocument(_d, c, id) { const d = col(c)[id]; if (!d) { const e = new Error('nf'); e.code = 404; throw e; } return JSON.parse(JSON.stringify(d)); }
-  async listDocuments(_d, c, qs = []) { const f = qs.filter((q) => ['equal', 'contains', 'notEqual'].includes(q.t)); const docs = Object.values(col(c)).filter((d) => f.every((q) => match(d, q))); return { total: docs.length, documents: JSON.parse(JSON.stringify(docs)) }; }
+  async listDocuments(_d, c, qs = []) { const f = qs.filter((q) => ['equal', 'contains', 'notEqual', 'lessThan'].includes(q.t)); const docs = Object.values(col(c)).filter((d) => f.every((q) => match(d, q))); return { total: docs.length, documents: JSON.parse(JSON.stringify(docs)) }; }
   async createDocument(_d, c, id, data, perms = []) { if (col(c)[id]) { const e = new Error('dup'); e.code = 409; throw e; } col(c)[id] = { $id: id, ...data, $permissions: perms }; return { ...col(c)[id] }; }
   async updateDocument(_d, c, id, data, perms) { const d = col(c)[id]; if (!d) { const e = new Error('nf'); e.code = 404; throw e; } Object.assign(d, data); if (perms) d.$permissions = perms; return { ...d }; }
   async deleteDocument(_d, c, id) { delete col(c)[id]; }
@@ -34,7 +35,7 @@ class Teams {
 const deletedAuth = [];
 class Users { async get(id) { return { email: `${id}@X.de`, name: `Name ${id}` }; } async delete(id) { deletedAuth.push(id); } }
 class Client { setEndpoint() { return this; } setProject() { return this; } setKey() { return this; } }
-const Query = { equal: (a, v) => ({ t: 'equal', a, v: [].concat(v) }), contains: (a, v) => ({ t: 'contains', a, v: [].concat(v) }), notEqual: (a, v) => ({ t: 'notEqual', a, v: [].concat(v) }), limit: () => ({ t: 'limit' }), cursorAfter: () => ({ t: 'c' }) };
+const Query = { equal: (a, v) => ({ t: 'equal', a, v: [].concat(v) }), contains: (a, v) => ({ t: 'contains', a, v: [].concat(v) }), notEqual: (a, v) => ({ t: 'notEqual', a, v: [].concat(v) }), lessThan: (a, v) => ({ t: 'lessThan', a, v: [v] }), limit: () => ({ t: 'limit' }), cursorAfter: () => ({ t: 'c' }) };
 const Role = { user: (u) => `user:${u}`, team: (t) => `team:${t}`, users: () => 'users' };
 const Permission = { read: (r) => `read("${r}")`, update: (r) => `update("${r}")`, delete: (r) => `delete("${r}")` };
 const ID = { unique: () => `id${++idc}` };
@@ -668,4 +669,71 @@ const call = async (fn, caller, body, event) => {
   assert.deepEqual(store.announcements.ok.$permissions, ['read("team:org_p2")']);
   assert.equal(store.announcements.ok.authorName, 'Name PM');
   console.log('on-new-announcement OK');
+
+  // cleanup-old-messages: Aufbewahrungsfrist löscht Nachrichten MIT Anhängen,
+  // aber nur Dateien, die der Autor (laut Nachrichten-ACL) selbst hochgeladen hat
+  const com = load('cleanup-old-messages');
+  const url = (id) => `https://a.x/v1/storage/buckets/6a02e524000954c9f1de/files/${id}/view?project=p`;
+  const ownFile = (u) => ({ $permissions: [`read("team:rc")`, `read("user:${u}")`, `delete("user:${u}")`] });
+  const old = new Date(Date.now() - 40 * 86400000).toISOString();
+  const recent = new Date(Date.now() - 5 * 86400000).toISOString();
+  const authorAcl = (u) => ['read("team:rc")', `read("user:${u}")`, `update("user:${u}")`, `delete("user:${u}")`];
+  for (const k of Object.keys(store.organizations)) delete store.organizations[k];
+  store.organizations.r1 = { $id: 'r1', messageRetentionDays: 30 };
+  store.organizations.r2 = { $id: 'r2' }; // Default 90 Tage
+  Object.assign(files, { fA: ownFile('RU'), fB: ownFile('RU'), fV: ownFile('RU'), fF: ownFile('RU'), fX: ownFile('RO'), fN: ownFile('RU'), fK: ownFile('RU'), fR: ownFile('RU') });
+  store.chat_messages = {
+    // Mehrfachbild (imageUrl = erstes Bild, doppelt) + Voice + Datei, alles eigenes
+    mo: { $id: 'mo', orgId: 'r1', convId: 'rc', sentAt: old, imageUrl: url('fA'), imageUrls: [url('fA'), url('fB')], audioUrl: url('fV'), fileUrl: url('fF'), $permissions: authorAcl('RU') },
+    // fremde Datei (RO) in eigener Nachricht + fehlende Datei (404) + keine Storage-URL
+    mx: { $id: 'mx', orgId: 'r1', convId: 'rc', sentAt: old, imageUrl: url('fX'), fileUrl: url('gone'), audioUrl: 'https://media.tenor.com/x.gif', $permissions: authorAcl('RU') },
+    // Nachricht ohne Autor in der ACL (Alt-Migration): Datei bleibt
+    mn: { $id: 'mn', orgId: 'r1', convId: 'rc', sentAt: old, imageUrl: url('fN'), $permissions: ['read("team:rc")'] },
+    // innerhalb der Frist: bleibt samt Datei
+    mk: { $id: 'mk', orgId: 'r1', convId: 'rc', sentAt: recent, imageUrl: url('fK'), $permissions: authorAcl('RU') },
+    // andere Org mit 90 Tagen: 40 Tage alt bleibt
+    mr: { $id: 'mr', orgId: 'r2', convId: 'rc2', sentAt: old, imageUrl: url('fR'), $permissions: authorAcl('RU') },
+  };
+  store.polls = { po: { $id: 'po', orgId: 'r1', createdAt: old }, pk: { $id: 'pk', orgId: 'r1', createdAt: recent } };
+  r = await call(com, null, {});
+  assert.equal(r.s, 204);
+  assert.deepEqual(Object.keys(store.chat_messages).sort(), ['mk', 'mr']);
+  assert.deepEqual(Object.keys(store.polls), ['pk']);
+  for (const id of ['fA', 'fB', 'fV', 'fF']) assert.equal(files[id], undefined, `${id} gelöscht`);
+  for (const id of ['fX', 'fN', 'fK', 'fR']) assert.ok(files[id], `${id} bleibt`);
+  // Funktion direkt: Zähler
+  const st = { deleted: 0, skipped: 0 };
+  await com.deleteMessageFiles(new (fake.Storage)(), { $id: 'z', imageUrl: url('fX'), $permissions: authorAcl('RU') }, st, () => {});
+  assert.deepEqual(st, { deleted: 0, skipped: 1 });
+  console.log('cleanup-old-messages OK');
+
+  // cleanup-orphaned-media.js: Referenzen aus beliebigen Feldern, Mindestalter, --before, --max
+  const orph = await import(require('url').pathToFileURL(path.join(__dirname, 'cleanup-orphaned-media.js')).href);
+  const refs = new Set();
+  for (const d of [
+    { $id: 'm', imageUrl: url('i1'), imageUrls: [url('i1'), url('i2')], audioUrl: url('a1'), fileUrl: url('d1').replace('/view', '/download'), text: 'x' },
+    { $id: 'c', imageUrl: url('g1') },
+    { $id: 'u', photoUrl: url('p1'), fcmToken: 'tok' },
+    { $id: 'k', someFutureField: { nested: [url('n1')] } },
+    { $id: 't', imageUrl: 'https://media.tenor.com/abc/view.gif' },
+  ]) for (const id of orph.extractFileIds(d)) refs.add(id);
+  assert.deepEqual([...refs].sort(), ['a1', 'd1', 'g1', 'i1', 'i2', 'n1', 'p1']);
+  const nowMs = Date.parse('2026-12-02T12:00:00Z');
+  const f = (id, created) => ({ $id: id, $createdAt: created, $permissions: ['delete("user:U")'] });
+  const bucket = [
+    f('i1', '2026-05-10T00:00:00Z'), f('p1', '2026-05-10T00:00:00Z'),
+    f('o1', '2026-05-10T00:00:00Z'), f('o2', '2026-06-20T00:00:00Z'), f('o3', '2026-09-01T00:00:00Z'),
+    f('young', '2026-12-02T01:00:00Z'), f('fresh', '2026-12-02T11:40:00Z'), f('nodate', undefined),
+  ];
+  let plan = orph.planOrphans(bucket, refs, { now: nowMs });
+  assert.deepEqual(plan.orphans.map((x) => x.$id), ['o1', 'o2', 'o3']);
+  assert.equal(plan.stats.referenced, 2); assert.equal(plan.stats.tooYoung, 3);
+  plan = orph.planOrphans(bucket, refs, { now: nowMs, minAgeHours: 0 }); // Minimum 1 h greift
+  assert.ok(!plan.orphans.some((x) => x.$id === 'fresh') && plan.orphans.some((x) => x.$id === 'young'));
+  plan = orph.planOrphans(bucket, refs, { now: nowMs, before: '2026-07-01' });
+  assert.deepEqual(plan.orphans.map((x) => x.$id), ['o1', 'o2']); assert.equal(plan.stats.afterBefore, 1);
+  plan = orph.planOrphans(bucket, refs, { now: nowMs, max: 1 });
+  assert.deepEqual(plan.orphans.map((x) => x.$id), ['o1']); assert.equal(plan.stats.overMax, 2);
+  assert.deepEqual(orph.uploadersOf(f('x', '')), ['U']);
+  console.log('cleanup-orphaned-media OK');
 })().catch((e) => { console.error('FAIL', e); process.exit(1); });

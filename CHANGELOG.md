@@ -6,6 +6,10 @@ Alle nennenswerten Änderungen an diesem Projekt werden hier dokumentiert.
 
 ## 2026-12-02
 
+- **Sicherheit: Eltern-Verknüpfungen, Eltern-Zustimmungen und entfernte Mitglieder abgesichert (Server, kein App-Update nötig).** Eine Prüfung aller Änderungen seit Build 182 hat Lücken gefunden:
+  - **Eltern-Verknüpfungen:** Wer eine Eltern-Anfrage erhielt, konnte sie auf ein fremdes Konto umschreiben und dieses so zum Kind-Konto machen. Anfragen kann jetzt niemand mehr nachträglich ändern; der Server prüft jede Bestätigung erneut und verarbeitet sie nur einmal.
+  - **Eltern-Zustimmungen:** Zustimmungen zu Einladungen sind jetzt fälschungssicher signiert und lassen sich nicht auf eine andere Organisation umlenken.
+  - **Entfernte Mitglieder:** Wer aus einer Organisation entfernt wird oder austritt, verliert sofort den Zugriff auf deren Chats, auch auf die Chats der Kinder, deren Guardian er war.
 
 - **Sicherheit: Bilder, Sprachnachrichten und Dateien nur noch für Berechtigte (vorbereitet, noch nicht live).** Bisher konnte jeder, der den Link zu einem Chat-Bild, einer Sprachnachricht, einer Datei oder einem Profilbild kannte, sie ohne Anmeldung abrufen – auch Personen, die längst aus dem Chat entfernt wurden. Künftig sehen Chat-Anhänge nur die Mitglieder des Chats (inklusive Eltern und Moderation), Profilbilder nur Mitglieder derselben Organisationen und verknüpfte Eltern/Kinder. Die App lädt Medien dafür angemeldet; Dateien öffnen sich in der passenden App bzw. im Web als Download statt im Browser. Beim Abmelden wird der Bild-Zwischenspeicher geleert. Wird aktiv, sobald alle das App-Update haben.
 - **Abmelden beendet Push-Benachrichtigungen für dieses Gerät.** Bisher bekam ein Gerät nach dem Abmelden weiter die Benachrichtigungen des abgemeldeten Kontos – auf gemeinsam genutzten Geräten z. B. die Guardian-Hinweise der Eltern, während das Kind angemeldet war. Jetzt wird das Gerät beim Abmelden abgemeldet, und ein Gerät gehört immer nur zu einem Konto.

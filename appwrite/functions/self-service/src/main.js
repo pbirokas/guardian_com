@@ -406,12 +406,15 @@ async function assertCanBecomeChild(db, uid) {
   }
 }
 
+// Kein `update` für irgendwen: Status ändert nur respondClaim (API-Key).
+// Ein `update` für das Ziel erlaubte, `toUid` auf ein beliebiges Opfer
+// umzuschreiben und es per `status: confirmed` zum Kind-Konto zu machen
+// (Release-Review 224, K-A).
 function claimPerms(fromUid, toUid) {
   return [
     Permission.read(Role.user(fromUid)),
     Permission.delete(Role.user(fromUid)),
     Permission.read(Role.user(toUid)),
-    Permission.update(Role.user(toUid)),
   ];
 }
 

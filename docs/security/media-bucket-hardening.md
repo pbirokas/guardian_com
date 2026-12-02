@@ -134,6 +134,22 @@ Abgestimmt am 2026-12-02 mit dem Owner:
 | Bucket-Defaults | `fix-permissions.js --bootstrap`, `setup.js`: kein Bucket-read mehr | – |
 | Migration | `appwrite/harden-media.js` | `node --check` ✓. Die Plan-Logik ist nur über den Dry-Run gegen echte Daten prüfbar (nur lesend) |
 
+### Dry-Run gegen Live (2026-12-02, nur lesend)
+
+| | Anzahl |
+|---|---|
+| Dateien im Bucket | 2568, **alle** mit `read(any)`/`read(users)`; Bucket `read("any") create("users")`, `fileSecurity=true` |
+| referenziert | 507 Chat-Anhänge (506 Nachrichten), 5 Gruppenbilder, 1 Profilbild, zusammen 377 MB |
+| unreferenziert | **2055 (803 MB)**, Ziel „nur Uploader“ |
+| ohne Uploader-ACL | 33 (Alt-Avatare vom 15.05. mit `read("users")`), davon 2 referenziert |
+| fremde Referenzen | 0 |
+
+Gegenprobe der Waisen: Eine Suche über alle Felder aller Collections (auch announcements, polls, reports, scheduled_messages, audit_log) findet Storage-URLs nur in `chat_messages.imageUrl/imageUrls/audioUrl/fileUrl`, `conversations.imageUrl`, `users.photoUrl` und `members.photoUrl`, ausschließlich im `/view`-Format des Media-Buckets. Das Skript übersieht also keine Referenz.
+
+Die Waisen stammen zu 92 % aus Mai/Juni 2026 (1898 Stück, Migration und Testphase). Der Rest (157 Stück, Juli bis November) passt zu Nachrichten, die gelöscht wurden, ohne dass ihre Anhänge mitgingen. `cleanup-old-messages` löscht Anhänge noch nicht (TODO im Code).
+
+**Bewertung:** Die Waisen auf „nur Uploader“ zu setzen bricht keine Anzeige. Sie zu löschen ist ein eigener Schritt (Datenschutz: Aufbewahrungsfrist) und gehört nicht zu dieser Härtung.
+
 Hinweise für den Rollout:
 
 - **API-Key der Functions** (`APPWRITE_API_KEY`) braucht `files.read` + `files.write` (hatte er für `delete-account` schon). Das Skript braucht zusätzlich `buckets.read/write` und `teams.read`.

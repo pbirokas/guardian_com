@@ -52,6 +52,7 @@ const FUNCTION_IDS = [
   'on-org-admin-transferred',
   'sync-conversation-permissions',
   'sync-supervisor-team',
+  'sync-media-acl',
   'moderate-message',
   'set-reaction',
   'self-service',

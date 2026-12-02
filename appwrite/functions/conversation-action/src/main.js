@@ -34,7 +34,7 @@
  *    Member-/Org-Docs berechnet, nie vom Client übernommen
  */
 
-const { Client, Databases, Query, ID, Permission, Role } = require('node-appwrite');
+const { Client, Databases, Storage, Query, ID, Permission, Role } = require('node-appwrite');
 
 const DB_ID = 'guardian';
 const COL_CONVS = 'conversations';
@@ -42,6 +42,7 @@ const COL_MEMBERS = 'members';
 const COL_ORGS = 'organizations';
 const COL_MESSAGES = 'chat_messages';
 
+const BUCKET_MEDIA = '6a02e524000954c9f1de';
 const MAX_NAME = 100;
 const MAX_GROUP_MEMBERS = 256;
 const IMAGE_URL_RE = /^https:\/\/[^\s"]+\/storage\/buckets\/[^/\s]+\/files\/[^/\s]+\/view(\?[^\s"]*)?$/;
@@ -67,12 +68,13 @@ module.exports = async ({ req, res, log, error }) => {
     .setProject(process.env.APPWRITE_FUNCTION_PROJECT_ID)
     .setKey(process.env.APPWRITE_API_KEY);
   const db = new Databases(client);
+  const storage = new Storage(client);
 
   const handler = ACTIONS[body.action];
   if (!handler) return res.json({ error: `Unknown action: ${body.action}` }, 400);
 
   try {
-    const result = await handler({ db, callerId, body, log });
+    const result = await handler({ db, storage, callerId, body, log });
     return res.json({ ok: true, ...result });
   } catch (e) {
     if (e instanceof HttpError) return res.json({ error: e.message }, e.status);
@@ -200,7 +202,7 @@ const ACTIONS = {
     return {};
   },
 
-  async updateGroupInfo({ db, callerId, body }) {
+  async updateGroupInfo({ db, storage, callerId, body }) {
     const conv = await loadConv(db, body.convId);
     if (!conv.isGroup) throw new HttpError(400, 'Not a group');
     await requireSupervisor(db, conv.orgId, callerId);
@@ -213,6 +215,9 @@ const ACTIONS = {
           !IMAGE_URL_RE.test(body.imageUrl)) {
         throw new HttpError(400, 'Invalid imageUrl');
       }
+      // Media-Bucket-Härtung: nur ein selbst hochgeladenes Bild, lesbar genau
+      // für team(convId) (alte Apps laden noch mit read(any) hoch).
+      await secureGroupImage(storage, body.imageUrl, conv.$id, callerId);
       updates.imageUrl = body.imageUrl;
     }
     if (Object.keys(updates).length > 0) {
@@ -433,4 +438,32 @@ async function createConv(db, { orgId, callerId, participantUids, status, name, 
     Permission.read(Role.user(callerId)),
   ]);
   return doc;
+}
+
+/**
+ * Gruppenbild absichern (docs/security/media-bucket-hardening.md §3): Die Datei
+ * muss im Media-Bucket liegen und vom Aufrufer hochgeladen sein
+ * (`delete("user:<caller>")`), sonst könnte ein Admin ein fremdes Bild (z. B.
+ * aus einem anderen Chat) für diese Gruppe öffnen. Danach lesen genau
+ * `team(convId)` und der Uploader; Nicht-read-Rechte bleiben.
+ */
+async function secureGroupImage(storage, url, convId, callerId) {
+  const m = String(url).match(/\/storage\/buckets\/([^/?\s]+)\/files\/([^/?\s]+)\/view(?:\?|$)/);
+  if (!m || m[1] !== BUCKET_MEDIA) throw new HttpError(400, 'Invalid imageUrl');
+  let file;
+  try {
+    file = await storage.getFile(BUCKET_MEDIA, m[2]);
+  } catch (e) {
+    if (e?.code === 404) throw new HttpError(400, 'Invalid imageUrl');
+    throw e;
+  }
+  const perms = file.$permissions ?? [];
+  if (!perms.includes(`delete("user:${callerId}")`)) throw new HttpError(403, 'Not your image');
+  const next = [
+    `read("team:${convId}")`,
+    `read("user:${callerId}")`,
+    ...perms.filter((p) => !p.startsWith('read(')),
+  ];
+  const key = (a) => [...new Set(a)].sort().join('|');
+  if (key(next) !== key(perms)) await storage.updateFile(BUCKET_MEDIA, file.$id, undefined, next);
 }

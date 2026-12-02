@@ -32,7 +32,7 @@
  * des Aufrufers (bzw. Claims, an denen er beteiligt ist).
  */
 
-const { Client, Databases, Users, Teams, Query, ID, Permission, Role } = require('node-appwrite');
+const { Client, Databases, Users, Teams, Storage, Query, ID, Permission, Role } = require('node-appwrite');
 
 const DB_ID = 'guardian';
 const COL_USERS = 'users';
@@ -67,7 +67,7 @@ module.exports = async ({ req, res, log, error }) => {
     .setEndpoint(process.env.APPWRITE_ENDPOINT)
     .setProject(process.env.APPWRITE_FUNCTION_PROJECT_ID)
     .setKey(process.env.APPWRITE_API_KEY);
-  const ctx = { db: new Databases(client), users: new Users(client), teams: new Teams(client), callerId, body, log, error };
+  const ctx = { db: new Databases(client), users: new Users(client), teams: new Teams(client), storage: new Storage(client), callerId, body, log, error };
 
   const handler = ACTIONS[body.action];
   if (!handler) return res.json({ error: `Unknown action: ${body.action}` }, 400);
@@ -114,13 +114,22 @@ const ACTIONS = {
     }
   },
 
-  async updateProfile({ db, callerId, body }) {
+  async updateProfile({ db, storage, callerId, body }) {
     const displayName = cleanName(body.displayName);
     const updates = { displayName };
     if (body.photoUrl !== undefined && body.photoUrl !== null) {
       if (typeof body.photoUrl !== 'string' || body.photoUrl.length > 512 ||
           !PHOTO_URL_RE.test(body.photoUrl)) {
         throw new HttpError(400, 'Invalid photoUrl');
+      }
+      // Media-Bucket-Härtung: Die Leserechte des Profilbilds setzt danach
+      // sync-media-acl (users.update-Event) für alle Org-Teams des Nutzers.
+      // Deshalb nur eine selbst hochgeladene Datei zulassen — sonst ließe sich
+      // ein fremdes Bild (z. B. aus einem Chat) für ganze Orgs öffnen.
+      // Unverändert gespeicherte URL (Name ändern) wird nicht erneut geprüft.
+      const current = await db.getDocument(DB_ID, COL_USERS, callerId).catch(() => null);
+      if (current?.photoUrl !== body.photoUrl) {
+        await requireOwnMediaFile(storage, body.photoUrl, callerId);
       }
       updates.photoUrl = body.photoUrl;
     }
@@ -474,5 +483,23 @@ function parseJsonArray(raw) {
     return Array.isArray(v) ? v : [];
   } catch (_) {
     return [];
+  }
+}
+
+const BUCKET_MEDIA = '6a02e524000954c9f1de';
+
+/** Datei muss im Media-Bucket liegen und vom Aufrufer hochgeladen sein. */
+async function requireOwnMediaFile(storage, url, callerId) {
+  const m = String(url).match(/\/storage\/buckets\/([^/?\s]+)\/files\/([^/?\s]+)\/view(?:\?|$)/);
+  if (!m || m[1] !== BUCKET_MEDIA) throw new HttpError(400, 'Invalid photoUrl');
+  let file;
+  try {
+    file = await storage.getFile(BUCKET_MEDIA, m[2]);
+  } catch (e) {
+    if (e?.code === 404) throw new HttpError(400, 'Invalid photoUrl');
+    throw e;
+  }
+  if (!(file.$permissions ?? []).includes(`delete("user:${callerId}")`)) {
+    throw new HttpError(403, 'Not your image');
   }
 }

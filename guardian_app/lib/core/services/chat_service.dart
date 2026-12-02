@@ -559,8 +559,11 @@ class ChatService {
     }
   }
 
+  /// Gruppenbild: lesbar für `team(convId)`; `conversation-action/
+  /// updateGroupInfo` setzt dieselbe ACL serverseitig verbindlich.
   Future<String> uploadGroupImage(String convId, Uint8List bytes) =>
-      uploadMediaImage(_storage, bytes: bytes, ownerUid: _uid,
+      uploadMediaImage(_storage, bytes: bytes,
+          permissions: mediaFilePerms(convId, _uid),
           filename: 'avatar.jpg');
 
   Future<void> updateGroupInfo(
@@ -762,10 +765,7 @@ class ChatService {
           bytes: audioBytes,
           filename: '${_uid}_$msgId.$ext',
           contentType: contentType),
-      permissions: [
-        Permission.read(Role.any()),
-        Permission.delete(Role.user(_uid)),
-      ],
+      permissions: mediaFilePerms(convId, _uid),
     );
     final audioUrl = appwriteFileViewUrl(file.$id);
 
@@ -817,7 +817,7 @@ class ChatService {
       final msgId = ID.unique();
       final urls = <String>[];
       for (var i = start; i < end; i++) {
-        urls.add(await _uploadImage(images[i], isGif, '${_uid}_${msgId}_$i'));
+        urls.add(await _uploadImage(convId, images[i], isGif, '${_uid}_${msgId}_$i'));
       }
 
       final msg = Message(
@@ -843,7 +843,7 @@ class ChatService {
   }
 
   /// Lädt ein Bild in den Media-Bucket und liefert die View-URL.
-  Future<String> _uploadImage(
+  Future<String> _uploadImage(String convId,
       Uint8List imageBytes, bool isGif, String baseName) async {
     final Uint8List uploadBytes;
     final String ext;
@@ -875,10 +875,7 @@ class ChatService {
           bytes: uploadBytes,
           filename: '$baseName.$ext',
           contentType: uploadContentType),
-      permissions: [
-        Permission.read(Role.any()),
-        Permission.delete(Role.user(_uid)),
-      ],
+      permissions: mediaFilePerms(convId, _uid),
     );
     return appwriteFileViewUrl(file.$id);
   }
@@ -897,10 +894,7 @@ class ChatService {
       file: InputFile.fromBytes(
           bytes: fileBytes,
           filename: fileName),
-      permissions: [
-        Permission.read(Role.any()),
-        Permission.delete(Role.user(_uid)),
-      ],
+      permissions: mediaFilePerms(convId, _uid),
     );
     final fileUrl = appwriteFileViewUrl(awFile.$id);
 

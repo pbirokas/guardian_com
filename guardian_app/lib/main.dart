@@ -4,10 +4,12 @@ import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
-import 'package:appwrite/appwrite.dart' show Databases;
+import 'package:appwrite/appwrite.dart' show Account, Databases;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'core/appwrite_client.dart';
+import 'core/media/media_access.dart';
+import 'core/media/media_http_client.dart' show MediaAuth;
 import 'core/utils/launch_url.dart';
 import 'core/providers/app_update_provider.dart';
 import 'core/services/app_update_service.dart';
@@ -197,6 +199,13 @@ class _GuardianAppState extends ConsumerState<GuardianApp>
         // bliebe sonst unauthentifiziert und lieferte keine Events.
         final broadcaster = ref.read(appwriteRealtimeBroadcasterProvider);
         if (prev?.value?.uid != user.uid) broadcaster.reconnect();
+        // Medien (Bilder, Voice, Dateien) sind nicht öffentlich: JWT-Quelle an
+        // die aktuelle Session binden, ein JWT des Vorgängers verwerfen.
+        if (prev?.value?.uid != user.uid) {
+          configureMediaAuth(() async => (await Account(client)
+                  .createJWT(duration: MediaAuth.jwtDuration))
+              .jwt);
+        }
         NotificationService().initialize(Databases(client), user.uid);
         if (_isDesktop) DesktopNotificationService().startListening(client, broadcaster, user.uid);
         // Cold-Start via Share: wenn die App über "Teilen" gestartet wurde,
@@ -211,6 +220,9 @@ class _GuardianAppState extends ConsumerState<GuardianApp>
         // ref.invalidate während eines Provider-Flush würde eine Rebuild-Kaskade
         // auslösen → Bad state / _skippedNotification assertion.
         if (_isDesktop) DesktopNotificationService().stopListening();
+        // Geteilte Geräte: der nächste Nutzer soll keine Medien des Vorgängers
+        // aus dem Cache sehen.
+        resetMediaAccess(clearCache: true);
         WidgetsBinding.instance.addPostFrameCallback((_) {
           ref.invalidate(appwriteRealtimeBroadcasterProvider);
           ref.invalidate(chatServiceProvider);

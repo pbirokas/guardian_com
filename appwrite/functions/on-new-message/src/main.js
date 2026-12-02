@@ -1,4 +1,4 @@
-﻿const { Client, Databases, Query } = require('node-appwrite');
+﻿const { Client, Databases, Storage, Query } = require('node-appwrite');
 const { sendToUsers } = require('./fcm');
 
 const DB_ID = 'guardian';
@@ -82,6 +82,10 @@ module.exports = async ({ req, res, log, error }) => {
     error(`Message ${message.$id}: sender ${senderUid} not verified for conv ${convId} — ignored`);
     return res.empty();
   }
+
+  // Media-Bucket-Härtung: Anhänge alter Apps (read(any)) auf team(convId)
+  // umstellen. Neue Apps setzen das schon beim Upload → meist kein Schreibzugriff.
+  await secureMessageMedia(new Storage(client), message, convId, author, log, error);
 
   // Nachrichten in nicht genehmigten (pending/abgelehnten/archivierten) Chats:
   // keine Vorschau, keine Pushes — die Genehmigung durch Guardian/Aufsicht
@@ -319,3 +323,43 @@ module.exports = async ({ req, res, log, error }) => {
   log(`Block3: sent ${alertUids.length} keyword alert(s) for "${matchedKeyword}"`);
   return res.empty();
 };
+
+const BUCKET_MEDIA = '6a02e524000954c9f1de';
+
+/**
+ * Datei-ACLs der Anhänge einer Nachricht auf Soll bringen
+ * (docs/security/media-bucket-hardening.md §3): lesen dürfen team(convId) und
+ * der Uploader. Nur Dateien, die der verifizierte Autor selbst hochgeladen hat
+ * (`delete("user:<autor>")`) — eine fremde File-ID in einer Nachricht öffnet
+ * nie eine fremde Datei für diesen Chat. Weitere read-Rollen (z. B. ein
+ * zweiter Chat, in dem der Autor dieselbe Datei gepostet hat) bleiben, nur
+ * `any`/`users` fallen weg.
+ */
+async function secureMessageMedia(storage, message, convId, author, log, error) {
+  const urls = [message.imageUrl, ...(message.imageUrls ?? []), message.audioUrl, message.fileUrl]
+    .filter(Boolean);
+  const ids = [...new Set(urls
+    .map((u) => String(u).match(/\/storage\/buckets\/([^/?\s]+)\/files\/([^/?\s]+)\/view(?:\?|$)/))
+    .filter((m) => m && m[1] === BUCKET_MEDIA)
+    .map((m) => m[2]))];
+  for (const id of ids) {
+    try {
+      const file = await storage.getFile(BUCKET_MEDIA, id);
+      const perms = file.$permissions ?? [];
+      if (!perms.includes(`delete("user:${author}")`)) {
+        log(`Anhang ${id} in ${message.$id} stammt nicht vom Autor — ACL unverändert`);
+        continue;
+      }
+      const wanted = [`read("team:${convId}")`, `read("user:${author}")`];
+      const next = [...new Set([
+        ...perms.filter((p) => p !== 'read("any")' && p !== 'read("users")'),
+        ...wanted,
+      ])];
+      if (next.length === perms.length && next.every((p) => perms.includes(p))) continue;
+      await storage.updateFile(BUCKET_MEDIA, id, undefined, next);
+      log(`Anhang ${id}: ACL auf team(${convId}) gesetzt`);
+    } catch (e) {
+      if (e?.code !== 404) error(`secureMessageMedia ${id}: ${e?.message}`);
+    }
+  }
+}

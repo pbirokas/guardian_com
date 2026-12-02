@@ -3,7 +3,7 @@ import 'dart:typed_data';
 
 import 'package:audioplayers/audioplayers.dart';
 import 'package:emoji_picker_flutter/emoji_picker_flutter.dart';
-import 'package:cached_network_image/cached_network_image.dart';
+import '../../../core/media/media_access.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import '../../auth/providers/auth_provider.dart';
 import 'package:flutter/gestures.dart';
@@ -13,7 +13,7 @@ import 'package:flutter/services.dart' show Clipboard, ClipboardData, KeyboardIn
 import 'package:guardian_app/l10n/app_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:http/http.dart' as http;
+import '../../../core/utils/export_file.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:file_picker/file_picker.dart';
@@ -1706,7 +1706,7 @@ Widget _buildGifImage(String url, {Widget Function(BuildContext)? errorChild}) {
   if (!_isAllowedGifHost(url)) {
     return const SizedBox(width: 220, height: 160, child: Icon(Icons.broken_image));
   }
-  return CachedNetworkImage(
+  return MediaNetworkImage(
     imageUrl: url,
     width: 220,
     fit: BoxFit.fitWidth,
@@ -1782,7 +1782,7 @@ class _ImageGrid extends StatelessWidget {
         child: Stack(
           fit: StackFit.expand,
           children: [
-            CachedNetworkImage(
+            MediaNetworkImage(
               imageUrl: imageUrls[index],
               fit: BoxFit.cover,
               // Kachelgröße statt Originalauflösung dekodieren (Speicher).
@@ -2162,7 +2162,7 @@ class _MessageBubble extends ConsumerWidget {
                   borderRadius: BorderRadius.circular(8),
                   child: message.isGif
                       ? _buildGifImage(message.imageUrl!)
-                      : CachedNetworkImage(
+                      : MediaNetworkImage(
                           imageUrl: message.imageUrl!,
                           width: 220,
                           height: 160,
@@ -3049,11 +3049,46 @@ class _InputBarState extends State<_InputBar> {
 
 // ── Datei-Bubble ──────────────────────────────────────────────────────────────
 
-class _FileBubble extends StatelessWidget {
+class _FileBubble extends StatefulWidget {
   final Message message;
   final bool isMe;
 
   const _FileBubble({required this.message, required this.isMe});
+
+  @override
+  State<_FileBubble> createState() => _FileBubbleState();
+}
+
+class _FileBubbleState extends State<_FileBubble> {
+  bool _opening = false;
+
+  Message get message => widget.message;
+  bool get isMe => widget.isMe;
+
+  /// Anhänge liegen im (nicht öffentlichen) Media-Bucket: ein externer
+  /// Browser hätte keine Session. Deshalb authentifiziert laden und nativ mit
+  /// der Standard-App öffnen bzw. im Web als Download anbieten.
+  Future<void> _open() async {
+    final url = message.fileUrl!;
+    if (!isTrustedStorageHost(url)) {
+      await openExternalUrl(url);
+      return;
+    }
+    if (_opening) return;
+    setState(() => _opening = true);
+    try {
+      final bytes = await loadMediaBytes(url);
+      await openBytesFile(message.fileName ?? 'datei', bytes);
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text(
+                AppLocalizations.of(context).errorMessage(e.toString()))));
+      }
+    } finally {
+      if (mounted) setState(() => _opening = false);
+    }
+  }
 
   String _formatSize(int bytes) {
     if (bytes < 1024) return '$bytes B';
@@ -3072,11 +3107,21 @@ class _FileBubble extends StatelessWidget {
         : colorScheme.onSecondaryContainer.withAlpha(180);
 
     return GestureDetector(
-      onTap: () => openExternalUrl(message.fileUrl!),
+      onTap: _open,
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(Icons.insert_drive_file_outlined, color: nameColor, size: 32),
+          _opening
+              ? SizedBox(
+                  width: 32,
+                  height: 32,
+                  child: Padding(
+                    padding: const EdgeInsets.all(6),
+                    child: CircularProgressIndicator(
+                        strokeWidth: 2, color: nameColor),
+                  ))
+              : Icon(Icons.insert_drive_file_outlined,
+                  color: nameColor, size: 32),
           const SizedBox(width: 8),
           Flexible(
             child: Column(
@@ -3505,11 +3550,51 @@ class _VoicePlayerState extends State<_VoicePlayer> {
     super.dispose();
   }
 
+  Source? _source;
+  bool _loading = false;
+
+  /// Medien-Bucket-Dateien brauchen Auth, die `UrlSource` nicht mitsenden
+  /// kann → über den Medien-Cache laden: nativ als Datei, im Web als Bytes
+  /// (audioplayers_web macht daraus eine Data-URI).
+  Future<Source> _loadSource() async {
+    final url = widget.audioUrl;
+    if (!isTrustedStorageHost(url)) return UrlSource(url);
+    final file = await loadMediaFile(url);
+    final path = file.path;
+    if (path != null) return DeviceFileSource(path);
+    // Die View-URL hat keine Endung → Format an der Signatur erkennen
+    // (Web nimmt WebM auf, Android/Windows M4A).
+    final bytes = await file.readBytes();
+    final isWebm = bytes.length > 4 &&
+        bytes[0] == 0x1A && bytes[1] == 0x45 &&
+        bytes[2] == 0xDF && bytes[3] == 0xA3;
+    return BytesSource(bytes, mimeType: isWebm ? 'audio/webm' : 'audio/mp4');
+  }
+
   Future<void> _togglePlay() async {
+    if (_loading) return;
     if (_state == PlayerState.playing) {
       await _player.pause();
-    } else {
-      await _player.play(UrlSource(widget.audioUrl));
+      return;
+    }
+    if (_state == PlayerState.paused) {
+      await _player.resume();
+      return;
+    }
+    try {
+      if (_source == null) {
+        setState(() => _loading = true);
+        _source = await _loadSource();
+      }
+      await _player.play(_source!);
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text(
+                AppLocalizations.of(context).errorMessage(e.toString()))));
+      }
+    } finally {
+      if (mounted && _loading) setState(() => _loading = false);
     }
   }
 
@@ -3533,8 +3618,14 @@ class _VoicePlayerState extends State<_VoicePlayer> {
       child: Row(
         children: [
           IconButton(
-            icon: Icon(isPlaying ? Icons.pause : Icons.play_arrow,
-                color: onColor),
+            icon: _loading
+                ? SizedBox(
+                    width: 20,
+                    height: 20,
+                    child: CircularProgressIndicator(
+                        strokeWidth: 2, color: onColor))
+                : Icon(isPlaying ? Icons.pause : Icons.play_arrow,
+                    color: onColor),
             onPressed: _togglePlay,
             padding: EdgeInsets.zero,
             constraints: const BoxConstraints(),
@@ -3603,14 +3694,12 @@ class _FullscreenImageDialogState extends State<_FullscreenImageDialog> {
         fileName = 'image_${DateTime.now().millisecondsSinceEpoch}.jpg';
       }
 
-      final response = await http.get(uri);
-      if (response.statusCode != 200) {
-        throw Exception('HTTP ${response.statusCode}');
-      }
+      // Über den Medien-Cache: authentifiziert und meist ohne erneuten Download.
+      final bytes = await loadMediaBytes(widget.imageUrls[_index]);
 
       final savedPath = await FilePicker.saveFile(
         fileName: fileName,
-        bytes: response.bodyBytes,
+        bytes: bytes,
       );
 
       if (savedPath != null && mounted) {
@@ -3642,7 +3731,7 @@ class _FullscreenImageDialogState extends State<_FullscreenImageDialog> {
               child: InteractiveViewer(
                 minScale: 0.5,
                 maxScale: 5.0,
-                child: CachedNetworkImage(
+                child: MediaNetworkImage(
                   imageUrl: widget.imageUrls[i],
                   fit: BoxFit.contain,
                   placeholder: (_, _) => const Center(

@@ -1616,6 +1616,26 @@
             "vars": {}
         },
         {
+            "$id": "sync-media-acl",
+            "name": "sync-media-acl",
+            "runtime": "node-16.0",
+            "execute": [],
+            "events": [
+                "databases.guardian.collections.users.documents.*.update",
+                "databases.guardian.collections.members.documents.*.create",
+                "databases.guardian.collections.members.documents.*.update",
+                "databases.guardian.collections.members.documents.*.delete"
+            ],
+            "schedule": "",
+            "timeout": 30,
+            "enabled": true,
+            "logging": true,
+            "entrypoint": "src/main.js",
+            "commands": "npm install",
+            "path": "functions/sync-media-acl",
+            "vars": {}
+        },
+        {
             "$id": "sync-supervisor-team",
             "name": "sync-supervisor-team",
             "runtime": "node-16.0",

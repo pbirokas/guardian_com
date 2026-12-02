@@ -102,17 +102,37 @@ class FunctionCallException implements Exception {
   String toString() => message;
 }
 
-/// Öffentliche View-URL einer Datei im Media-Bucket (Profil-/Gruppen-/Chatbilder).
+/// View-URL einer Datei im Media-Bucket (Profil-/Gruppen-/Chatbilder). Nicht
+/// öffentlich: laden nur über `core/media/media_access.dart` (Auth).
 String appwriteFileViewUrl(String fileId) =>
     '$appwriteEndpoint/storage/buckets/$appwriteMediaBucketId/files/$fileId/view?project=$appwriteProjectId';
 
+/// Datei-ACL für Chat-Medien (Bild, GIF, Voice, Datei, Gruppenbild): lesen
+/// darf genau, wer die Nachrichten des Chats liest (`team(convId)` =
+/// Teilnehmer + Guardians + Aufsicht), löschen nur der Uploader (darauf
+/// verlassen sich `delete-account`/`admin-member-action`). Nie `Role.any()`/
+/// `Role.users()` — siehe docs/security/media-bucket-hardening.md.
+List<String> mediaFilePerms(String convId, String uploaderUid) => [
+      Permission.read(Role.team(convId)),
+      Permission.read(Role.user(uploaderUid)),
+      Permission.delete(Role.user(uploaderUid)),
+    ];
+
+/// Datei-ACL für ein Profilbild beim Upload: zunächst nur der Nutzer selbst.
+/// Die Leser (Org-Teams, Guardians, Verwandte) setzt die Function
+/// `sync-media-acl`, sobald `photoUrl` gespeichert ist.
+List<String> profilePhotoUploadPerms(String uid) => [
+      Permission.read(Role.user(uid)),
+      Permission.delete(Role.user(uid)),
+    ];
+
 /// Komprimiert [bytes] auf 400×400 JPEG (q80) und lädt sie in den Media-Bucket.
-/// Rückgabe: öffentliche View-URL. Gemeinsame Basis für Profil- und Gruppenbilder
-/// (ACL: `read any`, `delete` nur durch [ownerUid]).
+/// Rückgabe: View-URL. Gemeinsame Basis für Profil- und Gruppenbilder; die
+/// ACL kommt vom Aufrufer ([mediaFilePerms] bzw. [profilePhotoUploadPerms]).
 Future<String> uploadMediaImage(
   Storage storage, {
   required Uint8List bytes,
-  required String ownerUid,
+  required List<String> permissions,
   String filename = 'image.jpg',
 }) async {
   final compressed = await FlutterImageCompress.compressWithList(
@@ -127,10 +147,7 @@ Future<String> uploadMediaImage(
     fileId: ID.unique(),
     file: InputFile.fromBytes(
         bytes: compressed, filename: filename, contentType: 'image/jpeg'),
-    permissions: [
-      Permission.read(Role.any()),
-      Permission.delete(Role.user(ownerUid)),
-    ],
+    permissions: permissions,
   );
   return appwriteFileViewUrl(file.$id);
 }

@@ -1,4 +1,4 @@
-import 'package:cached_network_image/cached_network_image.dart';
+import '../media/media_access.dart';
 import 'package:flutter/material.dart';
 import '../appwrite_client.dart';
 
@@ -17,7 +17,7 @@ class GroupAvatar extends StatelessWidget {
   Widget build(BuildContext context) {
     final trusted = imageUrl != null && isTrustedStorageHost(imageUrl!);
     final image =
-        overrideImage ?? (trusted ? CachedNetworkImageProvider(imageUrl!) : null);
+        overrideImage ?? (trusted ? mediaImageProvider(imageUrl!) : null);
     return CircleAvatar(
       radius: radius,
       backgroundColor: Theme.of(context).colorScheme.secondaryContainer,

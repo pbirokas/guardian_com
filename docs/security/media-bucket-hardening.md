@@ -93,7 +93,9 @@ Serverseitig lesen nur API-Key-Functions (`delete-account`, `admin-member-action
 
 Automatisch: `flutter test test/media_http_client_test.dart` (Auth nur für den Appwrite-Host, 401-Retry, JWT-Dedupe/Cache, Logout-Reset); `node appwrite/test-functions-mock.cjs` (Profil-ACL-Berechnung, Eigentümerprüfung in `updateProfile`/`updateGroupInfo`/`on-new-message`, `harden-media` Plan-Logik).
 
-Manuell (Android, Windows, Web/iPhone). M1–M9 nach Stufe 1 (Bucket noch offen), alle nach 3b:
+Manuell (Android, Windows, Web/iPhone). M1–M9 nach Stufe 1 (Bucket noch offen), alle nach 3b.
+
+**Stand 2026-12-02:** M1–M9 vom Owner mit dem Branch-Build bestanden (Bucket noch offen). M10–M14 folgen nach Stufe 3b. M8 im Web prüft nur das Cookie; die JWT-Erneuerung betrifft nur Android und Windows.
 
 | # | Test | Erwartung |
 |---|---|---|

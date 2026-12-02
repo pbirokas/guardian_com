@@ -89,8 +89,7 @@ class ParentClaimService {
         'email': childEmail.toLowerCase().trim(),
       });
     } on FunctionCallException catch (e) {
-      if (const {'user_not_found', 'cannot_claim_self', 'already_exists'}
-          .contains(e.message)) {
+      if (_knownClaimCodes.contains(e.message)) {
         throw _ClaimException(e.message);
       }
       rethrow;
@@ -105,12 +104,25 @@ class ParentClaimService {
   /// (die Claim-ACL gibt dem Anfragenden kein `update`, sonst könnte er sich
   /// selbst bestätigen).
   Future<void> _respondClaim(String requestId, String response) async {
-    await _functions.callJson('self-service', {
-      'action': 'respondClaim',
-      'requestId': requestId,
-      'response': response,
-    });
+    try {
+      await _functions.callJson('self-service', {
+        'action': 'respondClaim',
+        'requestId': requestId,
+        'response': response,
+      });
+    } on FunctionCallException catch (e) {
+      if (_knownClaimCodes.contains(e.message)) throw _ClaimException(e.message);
+      rethrow;
+    }
   }
+
+  /// Fehlercodes von self-service/sendClaim + respondClaim, die die App
+  /// verständlich anzeigt (siehe `claimErrorText`).
+  static const _knownClaimCodes = {
+    'user_not_found', 'cannot_claim_self', 'already_exists',
+    'child_cannot_claim', 'has_supervisor_role', 'is_parent',
+    'requester_is_child', 'expired',
+  };
 
   Stream<List<ClaimRequest>> watchOutgoingClaims() {
     return _watchQuery<ClaimRequest>(
@@ -304,7 +316,7 @@ class ParentClaimService {
 }
 
 /// Internal exception type for claim operations.
-/// [code] values: 'user_not_found' | 'cannot_claim_self' | 'already_exists'
+/// [code]: siehe `ParentClaimService._knownClaimCodes`.
 class _ClaimException implements Exception {
   final String code;
   const _ClaimException(this.code);

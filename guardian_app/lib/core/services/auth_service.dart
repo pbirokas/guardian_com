@@ -103,6 +103,8 @@ class AuthService {
   }
 
   Future<void> signOut() async {
+    // Zuerst den Push-Token abmelden — braucht noch die Session.
+    await NotificationService().unregisterDevice(_functions);
     clearRealtimeSessionCookie();
     await _resetSession();
   }

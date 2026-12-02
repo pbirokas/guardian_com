@@ -94,12 +94,19 @@ if (SKIP_BUILD) {
   if (!existsSync(BUILD_DIR)) fail(`--skip-build, aber ${BUILD_DIR} existiert nicht.`);
   console.log('\n→ Build übersprungen (vorhandenes build/web).');
 } else {
+  // Schriften selbst hosten (web/fonts/, gitignored): lädt nur fehlende
+  // Dateien nach — sonst holt die Web-App Roboto/Noto von fonts.gstatic.com.
+  console.log('\n→ Web-Schriften prüfen …');
+  const fonts = spawnSync(process.execPath, ['tool/fetch_web_fonts.mjs'], { cwd: APP_DIR, stdio: 'inherit' });
+  if (fonts.status !== 0) fail('tool/fetch_web_fonts.mjs ist fehlgeschlagen.');
+
   console.log('\n→ flutter build web …');
   rmSync(BUILD_DIR, { recursive: true, force: true });
   // Unter Windows ist `flutter` eine .bat-Datei und braucht eine Shell; als
   // ein String übergeben (feste Argumente, keine Nutzereingaben).
   const flutterCmd =
-    `flutter build web --release --no-wasm-dry-run --build-number=${buildNumber}`;
+    // --no-web-resources-cdn: CanvasKit aus dem eigenen Build statt von gstatic.
+    `flutter build web --release --no-wasm-dry-run --no-web-resources-cdn --build-number=${buildNumber}`;
   const res = process.platform === 'win32'
     ? spawnSync(flutterCmd, { cwd: APP_DIR, stdio: 'inherit', shell: true })
     : spawnSync('flutter', flutterCmd.split(' ').slice(1), { cwd: APP_DIR, stdio: 'inherit' });
@@ -110,7 +117,9 @@ const builtVersion = JSON.parse(readFileSync(join(BUILD_DIR, 'version.json'), 'u
 if (String(builtVersion.build_number) !== buildNumber && !SKIP_BUILD) {
   fail(`build/web/version.json meldet Build ${builtVersion.build_number}, erwartet ${buildNumber}.`);
 }
-for (const required of ['index.html', 'main.dart.js', 'pica.min.js', 'manifest.json']) {
+// Keine Google-Ressourcen: CanvasKit und die Standardschrift müssen im Build liegen.
+for (const required of ['index.html', 'main.dart.js', 'pica.min.js', 'manifest.json',
+  'canvaskit/canvaskit.wasm', 'fonts/roboto']) {
   if (!existsSync(join(BUILD_DIR, required))) fail(`build/web/${required} fehlt.`);
 }
 

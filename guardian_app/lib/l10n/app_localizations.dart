@@ -3505,6 +3505,54 @@ abstract class AppLocalizations {
   /// In de, this message translates to:
   /// **'Verstanden'**
   String get webInstallHintDismiss;
+
+  /// No description provided for @relationsLoadError.
+  ///
+  /// In de, this message translates to:
+  /// **'Konnte nicht geladen werden.'**
+  String get relationsLoadError;
+
+  /// No description provided for @relationsRetry.
+  ///
+  /// In de, this message translates to:
+  /// **'Erneut versuchen'**
+  String get relationsRetry;
+
+  /// No description provided for @claimErrorCannotClaimSelf.
+  ///
+  /// In de, this message translates to:
+  /// **'Du kannst dich nicht mit dir selbst oder deinem eigenen Elternteil verknüpfen.'**
+  String get claimErrorCannotClaimSelf;
+
+  /// No description provided for @claimErrorChildCannotClaim.
+  ///
+  /// In de, this message translates to:
+  /// **'Kinder-Konten können keine Eltern-Anfragen senden.'**
+  String get claimErrorChildCannotClaim;
+
+  /// No description provided for @claimErrorHasSupervisorRole.
+  ///
+  /// In de, this message translates to:
+  /// **'Du bist in einer Organisation Admin oder Moderator und kannst deshalb kein Kind-Konto werden. Gib die Rolle zuerst ab oder lehne die Anfrage ab.'**
+  String get claimErrorHasSupervisorRole;
+
+  /// No description provided for @claimErrorIsParent.
+  ///
+  /// In de, this message translates to:
+  /// **'Du bist selbst als Elternteil verknüpft und kannst deshalb kein Kind-Konto werden.'**
+  String get claimErrorIsParent;
+
+  /// No description provided for @claimErrorRequesterIsChild.
+  ///
+  /// In de, this message translates to:
+  /// **'Diese Anfrage kommt von einem Kind-Konto und kann nicht bestätigt werden.'**
+  String get claimErrorRequesterIsChild;
+
+  /// No description provided for @claimErrorExpired.
+  ///
+  /// In de, this message translates to:
+  /// **'Diese Anfrage ist abgelaufen.'**
+  String get claimErrorExpired;
 }
 
 class _AppLocalizationsDelegate

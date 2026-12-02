@@ -61,6 +61,16 @@ module.exports = async ({ req, res, log, error }) => {
     if (verdict === 'deleted') return res.empty();
   }
 
+  // Org wird gerade gelöscht (admin-member-action/deleteOrg setzt
+  // deletionStatus und entfernt danach Member-Docs und die Teams org_/sup_)
+  // oder ist schon weg → nichts abzugleichen; sonst Rennen mit dem
+  // Team-Löschen („Team … could not be found“).
+  const org = await db.getDocument(DB_ID, COL_ORGS, orgId).catch(() => null);
+  if (!org || org.deletionStatus === 'deleting') {
+    log(`Org ${orgId} deleted or being deleted — skipping`);
+    return res.empty();
+  }
+
   await syncOrgAccess(db, teams, member, event, log, error);
 
   // Früh-Ausstieg: ein NEU erstelltes Mitglied ohne Aufsichtsrolle ändert den

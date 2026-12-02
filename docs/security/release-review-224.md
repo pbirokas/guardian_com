@@ -11,11 +11,9 @@ Befundliste und Bewertung: Memory `release_review_224.md`; hier nur Fix, Rollout
 | 🔴 K-B | Bei `org_invite_consents` waren `orgId`, `invitedByUid` und Rollen nicht gebunden. Die Eltern (mit `update`) oder eine Fälschung konnten die Zustimmung auf eine andere Org umlenken. | `admin-member-action/inviteByEmail` signiert die Zustimmung per HMAC (`sig`, Schlüssel `CONSENT_SIGNING_KEY` oder sonst `APPWRITE_API_KEY`) über Kind, Org, Einladenden, Guardians, Eltern und Ablauf. `on-parent-consent` verarbeitet nur gültig signierte Docs, deren Einladender in der ACL steht. Nach Zustimmung oder Veto entzieht die Function den Eltern das `update`. Namen für Pushes kommen live aus den Docs. |
 | 🟠 H-1 | Aus der Org entfernte oder ausgetretene Mitglieder blieben in den Conv-Teams und lasen weiter mit. Das gilt auch für sie als Guardian eines Kindes. | `admin-member-action` (`removeMember`, `leaveOrg`) ruft `detachFromOrg` auf: Die uid wird aus `guardianUids` aller Member-Docs der Org entfernt, und ihre Memberships in allen Conv-Teams, in denen sie Teilnehmer oder Guardian ist, werden gelöscht. `sync-conversation-permissions` und `sync-supervisor-team` nehmen nur noch **aktive** Teilnehmer und Guardians ins Team auf. |
 
-Neue Attribute und Indexe in `setup.js`:
+Neue Attribute in `setup.js` (Array-Felder wie `guardianUids` lassen sich auf 1.9.x nicht indexieren; die Abfragen in `detachFromOrg` grenzen über den `orgId`-Index ein):
 - `org_invite_consents.sig`
 - `claim_requests.linkedAt`
-- `members.guardianUids_idx`
-- `conversations.guardianUids_idx`
 
 Mock-Tests: `node appwrite/test-functions-mock.cjs`, Blöcke „on-claim-confirmed K-A“, „removeMember H-1“ und die Consent-Signatur-Tests.
 
@@ -27,7 +25,7 @@ Alle Befehle laufen aus `appwrite/`.
    ```
    node setup.js
    ```
-   Danach in der Console prüfen, dass `sig`, `linkedAt` und die beiden `guardianUids_idx` den Status **available** haben. Die Functions schreiben `sig`/`linkedAt`; ohne die Attribute schlagen Einladungen fehl.
+   Danach in der Console prüfen, dass `sig`, `linkedAt` den Status **available** haben. Die Functions schreiben `sig`/`linkedAt`; ohne die Attribute schlagen Einladungen fehl.
 2. **Functions deployen.** Erst den Dry-Run, danach `--confirm`:
    ```
    node deploy-functions.js --only=self-service,on-claim-request,on-claim-confirmed,admin-member-action,on-parent-consent,sync-conversation-permissions,sync-supervisor-team

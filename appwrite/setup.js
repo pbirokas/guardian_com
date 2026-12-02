@@ -197,7 +197,6 @@ async function setupMembers() {
   await idx(COL.MEMBERS, 'orgId_idx',        'key',      ['orgId']);
   await idx(COL.MEMBERS, 'uid_idx',          'key',      ['uid']);
   // admin-member-action räumt beim Entfernen/Verlassen Guardian-Einträge ab (Release-Review 224)
-  await idx(COL.MEMBERS, 'guardianUids_idx', 'key',      ['guardianUids']);
   await idx(COL.MEMBERS, 'orgId_uid_idx',    'unique',   ['orgId', 'uid']);
   await idx(COL.MEMBERS, 'orgId_role_idx',   'key',      ['orgId', 'role']);
   // Nötig für on-new-announcement: listDocuments(orgId, notificationsEnabled)
@@ -240,7 +239,6 @@ async function setupConversations() {
   // on-member-guardians-changed. Array-Attribut → key-Index auf dem Array.
   await idx(COL.CONVERSATIONS, 'participantUids_idx', 'key', ['participantUids']);
   // admin-member-action/detachFromOrg (entfernte Guardians aus Chat-Teams)
-  await idx(COL.CONVERSATIONS, 'guardianUids_idx',    'key', ['guardianUids']);
 }
 
 async function setupMessages() {

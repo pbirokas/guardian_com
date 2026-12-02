@@ -6,6 +6,7 @@ Alle nennenswerten Änderungen an diesem Projekt werden hier dokumentiert.
 
 ## 2026-12-02
 
+- **Datenschutz: Bilder, Sprachnachrichten und Dateien werden mit der Aufbewahrungsfrist gelöscht.** Die automatische Löschung alter Nachrichten nach dem Aufbewahrungszeitraum der Organisation ließ die Anhänge bisher in der Ablage liegen. Jetzt werden sie zusammen mit der Nachricht gelöscht. Ein einmaliges Aufräumskript entfernt außerdem rund 2000 übrig gebliebene Dateien (überwiegend aus der Test- und Umstellungsphase im Mai/Juni 2026), die zu keiner Nachricht und keinem Profil- oder Gruppenbild mehr gehören. Kein App-Update nötig.
 - **Termin ohne Uhrzeit: Hinweis statt Stillstand.** Fehlten beim Anlegen oder Bearbeiten eines Termins Titel, Datum oder Uhrzeit, schloss sich der Dialog ohne Meldung und der Termin wurde nicht angelegt. Jetzt bleibt der Dialog offen, die fehlenden Angaben werden rot markiert und ein Hinweis erscheint. Außerdem löscht das Abbrechen der Endzeit-Auswahl keine bereits gewählte Endzeit mehr.
 
 ## 2026-12-01

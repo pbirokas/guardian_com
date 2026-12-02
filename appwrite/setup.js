@@ -485,8 +485,8 @@ export const BUCKET_MEDIA = 'media';
 async function setupMediaBucket() {
   if (DRY_RUN) { console.log('[DRY] setupMediaBucket'); return; }
   const permissions = [
-    // All authenticated users can read (view images/files/voice in chat).
-    Permission.read(Role.users()),
+    // Kein Bucket-read: Leserechte nur pro Datei (team(convId) / Org-Teams),
+    // siehe docs/security/media-bucket-hardening.md. Bucket-Rechte gelten additiv.
     // All authenticated users can upload.
     Permission.create(Role.users()),
     // Deletion is controlled per-file via document security (uploader sets own delete permission).

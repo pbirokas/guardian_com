@@ -119,3 +119,25 @@ Abgestimmt am 2026-12-02 mit dem Owner:
 - Option A wird umgesetzt (JWT nativ, Cookie mit JWT-Fallback im Web).
 - Profilbilder: Org-Teams + Guardians + verifizierte Verwandte, gepflegt durch `sync-media-acl`. Nicht `read(users)`.
 - Umsetzung auf dem Branch `security/media-bucket`. Server-Schritte erst nach erneutem OK.
+
+## 8. Umsetzungsstand (Branch `security/media-bucket`)
+
+| Teil | Dateien | Getestet |
+|---|---|---|
+| Medien-Modul | `guardian_app/lib/core/media/` (`media_access.dart`, `media_http_client.dart`, `media_platform_{io,web}.dart`) | `flutter test test/media_http_client_test.dart` ✓ (10 Fälle), `flutter analyze` ohne neue Befunde |
+| Anzeige | `user_avatar.dart`, `group_avatar.dart`, `chat_screen.dart` (Bild, Raster, Vollbild + Speichern, GIF, `_VoicePlayer`, `_FileBubble`), `export_file_{io,web}.dart` (`openBytesFile`) | manuell offen (M1–M9) |
+| Uploads | `appwrite_client.dart` (`mediaFilePerms`, `profilePhotoUploadPerms`), `chat_service.dart`, `auth_service.dart` | manuell offen |
+| Login/Logout | `main.dart` (`configureMediaAuth` bei Nutzerwechsel, `resetMediaAccess(clearCache: true)` beim Logout) | manuell offen (M9) |
+| `sync-media-acl` (neu) | `appwrite/functions/sync-media-acl/` (+ `appwrite.config.json`, `set-function-vars.js`) | Mock ✓ |
+| Eigentümerprüfung | `self-service/updateProfile`, `conversation-action/updateGroupInfo` | Mock ✓ |
+| Legacy-Guard | `on-new-message` (`secureMessageMedia`) | Mock ✓ |
+| Bucket-Defaults | `fix-permissions.js --bootstrap`, `setup.js`: kein Bucket-read mehr | – |
+| Migration | `appwrite/harden-media.js` | `node --check` ✓. Die Plan-Logik ist nur über den Dry-Run gegen echte Daten prüfbar (nur lesend) |
+
+Hinweise für den Rollout:
+
+- **API-Key der Functions** (`APPWRITE_API_KEY`) braucht `files.read` + `files.write` (hatte er für `delete-account` schon). Das Skript braucht zusätzlich `buckets.read/write` und `teams.read`.
+- **`fix-permissions.js --bootstrap` schließt jetzt auch den Bucket.** Vor Stufe 3b also nicht ausführen.
+- Ein ersetztes Profilbild behält seine alte ACL (Org-Teams), bis `harden-media.js` es als unreferenziert auf „nur Uploader“ setzt (Stufe 4).
+- Windows hat keine Update-Prüfung: Installationen vor 3b von Hand aktualisieren.
+- Web vor dem Deploy einmal lokal bauen (`flutter build web --build-number …`) und M1–M5 im Browser prüfen (Netzwerk-Tab: Appwrite-Requests mit Cookie, Tenor ohne).

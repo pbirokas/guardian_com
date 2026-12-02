@@ -163,9 +163,9 @@ Erreichbar über **Profil → Meine Verknüpfungen**. Der Screen vereint alle As
 - Bilder senden (JPEG, max. 2 MB, automatisch komprimiert)
 - **Mehrere Bilder in einer Nachricht** (bis zu 10) — eine Benachrichtigung statt einer pro Bild; Anzeige als Raster, Vollbild-Ansicht zum Durchblättern
 - **Bild antippen** öffnet Vollbild-Ansicht mit Pinch-to-Zoom und Speicher-Button (lokale Ordnerauswahl)
-- Bilder im Chat werden zwischengespeichert (keine Laderuckler beim Scrollen)
+- Bilder im Chat werden zwischengespeichert (keine Laderuckler beim Scrollen); Medien sind nicht öffentlich — nur Chat-Mitglieder (bzw. bei Profilbildern Org-Mitglieder und verknüpfte Eltern/Kinder) können sie laden, der Zwischenspeicher wird beim Abmelden geleert
 - Sprachnachrichten aufnehmen und abspielen (AAC/Opus, max. 10 MB)
-- **Dateien senden** (max. 5 MB, beliebige Dateitypen) — per „+"-Menü im Chat
+- **Dateien senden** (max. 5 MB, beliebige Dateitypen) — per „+"-Menü im Chat; Antippen öffnet die Datei in der Standard-App (Web: Download)
 - **Abstimmungen** in Gruppen-Chats erstellen und abstimmen
 - **Tipp-Indikator** — „schreibt gerade…" in Echtzeit über der Eingabeleiste, mit animierten Punkten
 - **Nachrichten-Reaktionen** — per langem Druck Emoji-Reaktion wählen (👍❤️😂😮😢😡👎), Reaktionen erscheinen als Chips unter der Nachricht; erneutes Antippen entfernt die eigene Reaktion

@@ -260,7 +260,9 @@ async function bootstrap() {
   }
   try {
     await storage.updateBucket(BUCKET_MEDIA, 'Media', [
-      Permission.read(Role.any()), // CachedNetworkImage braucht keine Auth-Header
+      // Kein read: Media-Bucket-Härtung (docs/security/media-bucket-hardening.md).
+      // Leserechte nur auf Datei-Ebene; Bucket-Rechte gelten additiv. Rollback
+      // des Bucket-read über harden-media.js --step=bucket --rollback.
       Permission.create(Role.users()),
     ], true);
     console.log('  ✓ media bucket');

@@ -6,6 +6,7 @@ Alle nennenswerten Änderungen an diesem Projekt werden hier dokumentiert.
 
 ## 2026-12-02
 
+- **Sicherheit: Bilder, Sprachnachrichten und Dateien nur noch für Berechtigte (vorbereitet, noch nicht live).** Bisher konnte jeder, der den Link zu einem Chat-Bild, einer Sprachnachricht, einer Datei oder einem Profilbild kannte, sie ohne Anmeldung abrufen – auch Personen, die längst aus dem Chat entfernt wurden. Künftig sehen Chat-Anhänge nur die Mitglieder des Chats (inklusive Eltern und Moderation), Profilbilder nur Mitglieder derselben Organisationen und verknüpfte Eltern/Kinder. Die App lädt Medien dafür angemeldet; Dateien öffnen sich in der passenden App bzw. im Web als Download statt im Browser. Beim Abmelden wird der Bild-Zwischenspeicher geleert. Wird aktiv, sobald alle das App-Update haben.
 - **Termin ohne Uhrzeit: Hinweis statt Stillstand.** Fehlten beim Anlegen oder Bearbeiten eines Termins Titel, Datum oder Uhrzeit, schloss sich der Dialog ohne Meldung und der Termin wurde nicht angelegt. Jetzt bleibt der Dialog offen, die fehlenden Angaben werden rot markiert und ein Hinweis erscheint. Außerdem löscht das Abbrechen der Endzeit-Auswahl keine bereits gewählte Endzeit mehr.
 
 ## 2026-12-01

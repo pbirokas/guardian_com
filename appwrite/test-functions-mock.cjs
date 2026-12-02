@@ -39,7 +39,7 @@ const Role = { user: (u) => `user:${u}`, team: (t) => `team:${t}`, users: () => 
 const Permission = { read: (r) => `read("${r}")`, update: (r) => `update("${r}")`, delete: (r) => `delete("${r}")` };
 const ID = { unique: () => `id${++idc}` };
 const files = {}; // fileId -> { $permissions }
-class Storage { async getFile(_b, id) { if (!files[id]) { const e = new Error('nf'); e.code = 404; throw e; } return { $id: id, ...files[id] }; } async deleteFile(_b, id) { delete files[id]; } }
+class Storage { async getFile(_b, id) { if (!files[id]) { const e = new Error('nf'); e.code = 404; throw e; } return { $id: id, ...files[id] }; } async deleteFile(_b, id) { delete files[id]; } async updateFile(_b, id, _name, perms) { if (!files[id]) { const e = new Error("nf"); e.code = 404; throw e; } if (perms) files[id].$permissions = perms; return { $id: id, ...files[id] }; } }
 const executions = [];
 const pushes = [];
 class Functions { async createExecution(id, body, async) { executions.push({ id, body: JSON.parse(body), async }); return {}; } }
@@ -668,4 +668,91 @@ const call = async (fn, caller, body, event) => {
   assert.deepEqual(store.announcements.ok.$permissions, ['read("team:org_p2")']);
   assert.equal(store.announcements.ok.authorName, 'Name PM');
   console.log('on-new-announcement OK');
+  // ── Media-Bucket-Härtung (docs/security/media-bucket-hardening.md) ──
+  const B = '6a02e524000954c9f1de';
+  const furl = (id, b = B) => `https://appwrite.x/v1/storage/buckets/${b}/files/${id}/view?project=p`;
+  const macl = require(path.join(FN, 'sync-media-acl', 'src', 'media-acl.js'));
+  assert.equal(macl.fileIdFromUrl(furl('f1')), 'f1');
+  assert.equal(macl.fileIdFromUrl(furl('f1', 'otherBucket')), null);
+  assert.equal(macl.fileIdFromUrl('https://media.tenor.com/x.gif'), null);
+  assert.deepEqual(
+    macl.withReads(['read("any")', 'delete("user:U")'], ['user:U', 'team:c1']).sort(),
+    ['delete("user:U")', 'read("team:c1")', 'read("user:U")']);
+  assert.deepEqual(
+    macl.profilePhotoReadRoles('K', { verifiedParentUids: ['V'] }, [
+      { uid: 'K', orgId: 'm1', status: 'active', guardianUids: ['V', 'G'] },
+      { uid: 'K', orgId: 'm2', status: 'pending', guardianUids: ['X'] },
+      { uid: 'K', orgId: 'm3', status: 'removed' },
+    ]).sort(),
+    ['team:org_m1', 'user:G', 'user:K', 'user:V']);
+
+  // sync-media-acl: Profilbild bekommt Org-Teams + Guardians + Verwandte
+  const sma = load('sync-media-acl');
+  store.users.MK = { $id: 'MK', displayName: 'MK', photoUrl: furl('pk'), verifiedParentUids: ['MV'] };
+  store.members.m1_MK = { $id: 'm1_MK', orgId: 'm1', uid: 'MK', role: 'child', status: 'active', guardianUids: ['MV'], photoUrl: furl('pk') };
+  files.pk = { $permissions: ['read("user:MK")', 'delete("user:MK")'] };
+  await call(sma, null, { ...store.users.MK }, 'databases.guardian.collections.users.documents.MK.update');
+  assert.deepEqual([...files.pk.$permissions].sort(),
+    ['delete("user:MK")', 'read("team:org_m1")', 'read("user:MK")', 'read("user:MV")']);
+  // Austritt (Member-Event) → Org-Team fällt weg, ein altes read(any) ebenso
+  files.pk.$permissions.push('read("any")');
+  store.members.m1_MK.status = 'removed';
+  await call(sma, null, { ...store.members.m1_MK }, 'databases.guardian.collections.members.documents.m1_MK.update');
+  assert.deepEqual([...files.pk.$permissions].sort(), ['delete("user:MK")', 'read("user:MK")', 'read("user:MV")']);
+  // fremde Datei als photoUrl (Altbestand) → nie öffnen
+  store.users.MX = { $id: 'MX', photoUrl: furl('chatImgOfOther') };
+  store.members.m1_MX = { $id: 'm1_MX', orgId: 'm1', uid: 'MX', role: 'member', status: 'active' };
+  files.chatImgOfOther = { $permissions: ['read("team:cX")', 'delete("user:OTHER")'] };
+  await call(sma, null, { ...store.users.MX }, 'databases.guardian.collections.users.documents.MX.update');
+  assert.deepEqual(files.chatImgOfOther.$permissions, ['read("team:cX")', 'delete("user:OTHER")']);
+  // gelöschtes Konto / fehlende Datei → kein Fehler
+  r = await call(sma, null, { $id: 'GONE', photoUrl: furl('nope') }, 'databases.guardian.collections.users.documents.GONE.update');
+  assert.equal(r.s, 204);
+  console.log('sync-media-acl OK');
+
+  // self-service/updateProfile: nur eigene Datei als Profilbild
+  const ssM = load('self-service');
+  r = await call(ssM, 'MX', { action: 'updateProfile', displayName: 'MX', photoUrl: furl('chatImgOfOther2') });
+  assert.equal(r.s, 400, JSON.stringify(r)); // existiert nicht
+  files.chatImgOfOther2 = { $permissions: ['read("team:cX")', 'delete("user:OTHER")'] };
+  r = await call(ssM, 'MX', { action: 'updateProfile', displayName: 'MX', photoUrl: furl('chatImgOfOther2') });
+  assert.equal(r.s, 403);
+  r = await call(ssM, 'MX', { action: 'updateProfile', displayName: 'MX', photoUrl: furl('x', 'otherBucket') });
+  assert.equal(r.s, 400);
+  // unveränderte Alt-URL (nur Name ändern) bleibt erlaubt
+  r = await call(ssM, 'MX', { action: 'updateProfile', displayName: 'MX neu', photoUrl: furl('chatImgOfOther') });
+  assert.equal(r.s, 200, JSON.stringify(r));
+  files.myPhoto = { $permissions: ['read("user:MX")', 'delete("user:MX")'] };
+  r = await call(ssM, 'MX', { action: 'updateProfile', displayName: 'MX', photoUrl: furl('myPhoto') });
+  assert.equal(r.s, 200, JSON.stringify(r));
+  assert.equal(store.users.MX.photoUrl, furl('myPhoto'));
+  console.log('self-service updateProfile Media OK');
+
+  // conversation-action/updateGroupInfo: eigenes Bild → team(convId); fremdes → 403
+  const caM = load('conversation-action');
+  store.conversations.gm1 = { $id: 'gm1', orgId: 'o1', isGroup: true, status: 'approved', participantUids: ['A', 'F'] };
+  files.grpOwn = { $permissions: ['read("any")', 'delete("user:A")'] };
+  r = await call(caM, 'A', { action: 'updateGroupInfo', convId: 'gm1', imageUrl: furl('grpOwn') });
+  assert.equal(r.s, 200, JSON.stringify(r));
+  assert.deepEqual([...files.grpOwn.$permissions].sort(), ['delete("user:A")', 'read("team:gm1")', 'read("user:A")']);
+  assert.equal(store.conversations.gm1.imageUrl, furl('grpOwn'));
+  files.grpForeign = { $permissions: ['read("team:other")', 'delete("user:F")'] };
+  r = await call(caM, 'A', { action: 'updateGroupInfo', convId: 'gm1', imageUrl: furl('grpForeign') });
+  assert.equal(r.s, 403);
+  assert.deepEqual(files.grpForeign.$permissions, ['read("team:other")', 'delete("user:F")']);
+  assert.equal(store.conversations.gm1.imageUrl, furl('grpOwn'));
+  console.log('conversation-action updateGroupInfo Media OK');
+
+  // on-new-message: Anhänge alter Apps (read any) → team(convId); fremde Datei bleibt
+  const onm = load('on-new-message');
+  files.oldApp = { $permissions: ['read("any")', 'delete("user:F")'] };
+  files.stolen = { $permissions: ['read("team:secret")', 'delete("user:A")'] };
+  const msgPerms = ['read("team:gm1")', 'read("user:F")', 'update("user:F")', 'delete("user:F")'];
+  await call(onm, null, { $id: 'mm1', convId: 'gm1', senderUid: 'F', senderName: 'F', text: '',
+    imageUrl: furl('oldApp'), imageUrls: [furl('oldApp'), furl('stolen')], $permissions: msgPerms,
+    $createdAt: new Date().toISOString() }, 'x.create');
+  assert.deepEqual([...files.oldApp.$permissions].sort(), ['delete("user:F")', 'read("team:gm1")', 'read("user:F")']);
+  assert.deepEqual(files.stolen.$permissions, ['read("team:secret")', 'delete("user:A")']);
+  console.log('on-new-message Media OK');
+
 })().catch((e) => { console.error('FAIL', e); process.exit(1); });

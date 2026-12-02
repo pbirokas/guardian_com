@@ -95,7 +95,7 @@ Automatisch: `flutter test test/media_http_client_test.dart` (Auth nur für den 
 
 Manuell (Android, Windows, Web/iPhone). M1–M9 nach Stufe 1 (Bucket noch offen), alle nach 3b.
 
-**Stand 2026-12-02:** M1–M9 vom Owner mit dem Branch-Build bestanden (Bucket noch offen). M10–M14 folgen nach Stufe 3b. M8 im Web prüft nur das Cookie; die JWT-Erneuerung betrifft nur Android und Windows.
+**Stand 2026-12-02:** M1–M9 vom Owner mit dem Branch-Build bestanden (Bucket noch offen). M8 im Web prüft nur das Cookie; die JWT-Erneuerung betrifft nur Android und Windows. **M10–M14 nach Stufe 3b live bestanden (19/19 Prüfungen)**, siehe §9.
 
 | # | Test | Erwartung |
 |---|---|---|
@@ -161,3 +161,26 @@ Hinweise für den Rollout:
 - Ein ersetztes Profilbild behält seine alte ACL (Org-Teams), bis `harden-media.js` es als unreferenziert auf „nur Uploader“ setzt (Stufe 4).
 - Windows hat keine Update-Prüfung: Installationen vor 3b von Hand aktualisieren.
 - Web vor dem Deploy einmal lokal bauen (`flutter build web --build-number …`) und M1–M5 im Browser prüfen (Netzwerk-Tab: Appwrite-Requests mit Cookie, Tenor ohne).
+
+## 9. Live-Rollout und Abnahme (2026-12-02)
+
+| Stufe | Stand |
+|---|---|
+| 0 | Functions live (`deploy-functions.js`, explizit aktiviert): `sync-media-acl` `6b103060bf0dcdc6ff1f` (neu), `self-service` `6b103066c4552657ed62` (vorher `6b0ecfeae89fd9f511e5`), `conversation-action` `6b10306cbdaafbe1d411` (vorher `6b0821cc37bb7b73ce4b`), `on-new-message` `6b103072a38d4e63ec51` (vorher `6b0821c132dd3ec23281`) |
+| 1 + 2 | Build 224 (Android + Web) mit dem Medien-Modul ausgeliefert, `minVersionCode` 224 |
+| 3a | alle Dateien auf Soll-ACL, Backup `appwrite/backups/media-acl-2026-12-02T14-52-05-659Z.json` (Rollback: `--rollback=<backup> --confirm=…`) |
+| 3b | Bucket nur noch `create("users")`. Rollback: `node harden-media.js --step=bucket --rollback --confirm=<projectId>` |
+| 4 | offen: in ~1 Woche `harden-media.js` erneut im Dry-Run (soll 0 Abweichungen melden) |
+
+**M10–M14 mit Wegwerfkonten** (per API-Key angelegt, Domain `.invalid`, JWTs über `Users.createJWT`; Org mit Admin A, Gruppe A + Teilnehmer I + Kind K, Guardian G und Org-Mitglied O außerhalb des Chats, Fremder S). Die Medien wurden wie von der App hochgeladen (`mediaFilePerms`, Profilbild nur self + `updateProfile`):
+
+| Test | Ergebnis |
+|---|---|
+| M10 | Chat-Bild und Profilbild ohne Login → 404 ✓ |
+| M11 | Chat-Bild: A, I, K → 200; O (Org, nicht im Chat) und S → 404 ✓ |
+| M12 | I nach `removeMember` → 404 auf fremdes Bild (sofort), eigenes Bild bleibt für I lesbar ✓ |
+| M13 | Guardian G (nicht im Chat) → 200 ✓ |
+| Profilbild K | K, O (Org-Team), G (Guardian) → 200; S → 404 (`sync-media-acl`) ✓ |
+| M14 | `delete-account` für I: Konto, Profilbild und Chat-Bild von I gelöscht, Bild von A bleibt ✓ |
+
+Danach aufgeräumt: `deleteOrg` und `delete-account` für alle sechs Konten. Geprüft, dass keine Konten, users-Docs, Org, Members, Conversation, Nachrichten, Teams (`<convId>`, `org_`, `sup_`) oder Testdateien übrig sind.

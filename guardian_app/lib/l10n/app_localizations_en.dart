@@ -944,6 +944,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get eventTime => 'Time';
 
   @override
+  String get eventIncomplete => 'Please enter a title, date and time.';
+
+  @override
   String get eventEndTime => 'End time (optional)';
 
   @override

@@ -628,6 +628,11 @@ const call = async (fn, caller, body, event) => {
   await call(sst, 'FZ', { ...store.members.p3_FZ }, 'x.create');
   assert.deepEqual(store.members.p3_FZ.$permissions, ['read("team:org_p3")', 'read("user:FZ")']);
   assert.ok(teamsStore.org_p3.has('FZ'));
+  // Org wird gelöscht: kein Abgleich, kein neues Team (Rennen mit deleteOrg)
+  store.organizations.p4 = { $id: 'p4', adminUid: 'QA', deletionStatus: 'deleting' };
+  delete teamsStore.org_p4; delete teamsStore.sup_p4;
+  r = await call(sst, 'QA', { $id: 'p4_QA', orgId: 'p4', uid: 'QA', role: 'admin', status: 'active' }, 'x.delete');
+  assert.equal(r.s, 204); assert.equal(teamsStore.org_p4, undefined); assert.equal(teamsStore.sup_p4, undefined);
   console.log('sync-supervisor-team Phase 2 OK');
 
   // Anlegen: self-service createOrganization, admin-member-action addMember + Audit

@@ -368,6 +368,7 @@
   "eventDeleteConfirm": "Really delete this event?",
   "eventDate": "Date",
   "eventTime": "Time",
+  "eventIncomplete": "Please enter a title, date and time.",
   "eventEndTime": "End time (optional)",
   "eventLocation": "Location (optional)",
   "eventDescription": "Description (optional)",

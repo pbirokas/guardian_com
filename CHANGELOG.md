@@ -4,9 +4,13 @@ Alle nennenswerten Änderungen an diesem Projekt werden hier dokumentiert.
 
 ---
 
+## 2026-12-02
+
+- **Termin ohne Uhrzeit: Hinweis statt Stillstand.** Fehlten beim Anlegen oder Bearbeiten eines Termins Titel, Datum oder Uhrzeit, schloss sich der Dialog ohne Meldung und der Termin wurde nicht angelegt. Jetzt bleibt der Dialog offen, die fehlenden Angaben werden rot markiert und ein Hinweis erscheint. Außerdem löscht das Abbrechen der Endzeit-Auswahl keine bereits gewählte Endzeit mehr.
+
 ## 2026-12-01
 
-- **Sicherheit: Organisationsdaten nur noch für Mitglieder (Lesen live seit 01.12., Schreiben mit dem nächsten App-Update).** Bisher konnte jedes angemeldete Konto die Daten aller Organisationen lesen – darunter die E-Mail-Adressen aller Mitglieder – und Einstellungen, Schlüsselwörter und Pinnwand fremder Organisationen ändern. Künftig sehen nur Mitglieder ihre Organisation, Mitgliederliste und Pinnwand; das Änderungsprotokoll nur Admins und Moderatoren. Einstellungen, Schlüsselwörter, Archivieren und die Pinnwand ändert die App über den Server, der die Rolle prüft und das Protokoll selbst schreibt (ab dem nächsten App-Update).
+- **Sicherheit: Organisationsdaten nur noch für Mitglieder (komplett live seit 02.12., App ab Build 205).** Bisher konnte jedes angemeldete Konto die Daten aller Organisationen lesen – darunter die E-Mail-Adressen aller Mitglieder – und Einstellungen, Schlüsselwörter und Pinnwand fremder Organisationen ändern. Künftig sehen nur Mitglieder ihre Organisation, Mitgliederliste und Pinnwand; das Änderungsprotokoll nur Admins und Moderatoren. Einstellungen, Schlüsselwörter, Archivieren und die Pinnwand ändert die App über den Server, der die Rolle prüft und das Protokoll selbst schreibt (ab dem nächsten App-Update).
 - **Sicherheit: Chat-Anfragen erst nach der Genehmigung nutzbar.** Wer an einer noch nicht genehmigten Chat-Anfrage beteiligt war, konnte darin schon Nachrichten schreiben und lesen – auch an der Genehmigung durch Eltern oder Moderatoren vorbei. Jetzt kommen die Beteiligten erst mit der Genehmigung in den Chat; bis dahin zeigt die App „Wartet auf Genehmigung“ und kein Eingabefeld (ab dem nächsten App-Update; mit App 2.1.0 schlägt Senden in einer offenen Anfrage mit einer Fehlermeldung fehl).
 - **Sicherheit: Meldungen, Einladungsmails und Eltern-Anfragen abgesichert.** Gemeldete Nachrichten werden jetzt gegen den echten Chat geprüft (keine gefälschten Meldungen an fremde Organisationen mehr), und die Push-Benachrichtigung zu einer Meldung enthält keinen Nachrichtentext mehr. Namen in Einladungsmails werden sicher dargestellt. Kinder können keine Eltern-Anfragen mehr senden, und ein Admin, Moderator oder Elternteil kann nicht mehr versehentlich durch Bestätigen einer Anfrage zum Kind-Konto werden.
 - **Ungelesen-Zähler für später ernannte Moderatoren.** Wer erst nach dem Anlegen eines Chats Moderator wurde, konnte ihn nicht als gelesen markieren; der Zähler blieb stehen. Behoben.

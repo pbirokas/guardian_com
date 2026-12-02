@@ -54,3 +54,24 @@ Alle Befehle laufen aus `appwrite/`.
   ```
   Das öffnet K-A wieder, also nur im Notfall.
 - Die Attribute `sig`/`linkedAt` sind harmlos und bleiben stehen.
+
+## Rollout-Protokoll 2026-12-02
+
+- `node setup.js`: `sig` und `linkedAt` sind **available**. Die geplanten `guardianUids`-Indexe hat der Server mit `index_invalid` abgelehnt (Array-Attribute), deshalb wurden sie aus `setup.js` entfernt. Nebeneffekt: setup.js hat den ungenutzten Bucket mit der ID `media` auf `create(users)` gesetzt. Der echte Media-Bucket `6a02e524…` ist davon nicht betroffen (wurde von der Media-Bucket-Härtung bereits um 14:54 geschlossen).
+- Functions deployt und aktiv. Rollback-IDs, jeweils vorher → neu:
+
+  | Function | vorher | neu |
+  |---|---|---|
+  | self-service | `6b103066c4552657ed62` | `6b1046c112ee6af5bc9e` |
+  | on-claim-request | `6af965bee66afd8ba251` | `6b1046cc451db372bf39` |
+  | on-claim-confirmed | `6af965bf72a523c34cd8` | `6b1046d756823d2f9d6c` |
+  | admin-member-action | `6b0ecfe51a4c1b1dfe20` | `6b1046e2674067f424c8` |
+  | on-parent-consent | `6b0ecff6a73590410ff3` | `6b1046e8481e9dd1342a` |
+  | sync-conversation-permissions | `6b0eb94a910fa8648601` | `6b1046f3564056c40ebc` |
+  | sync-supervisor-team | `6b0fe5ed24905a390417` | `6b1046f9361f5753a88e` |
+
+- `harden-claims.js --confirm`: 11/11 umgestellt, Backup `backups/claims-acl-2026-12-02T16-27-57-495Z.json`.
+  - Alle 11 ausgelösten `on-claim-confirmed`-Läufe wurden übersprungen (10× `linkedAt`, 1× cancelled).
+  - Die Eltern-Kind-Verknüpfungen aller 28 users-Docs sind vorher und nachher identisch.
+  - Ein erneuter Dry-Run findet 0 abweichende Claims.
+- **Offen:** Live-Tests T1–T4 mit echten Konten.

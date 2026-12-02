@@ -113,6 +113,30 @@ class NotificationService {
     }
   }
 
+  /// Beim Abmelden: FCM-Token aus dem eigenen users-Doc entfernen und auf dem
+  /// Gerät ungültig machen. Sonst landen Pushes des abgemeldeten Kontos
+  /// (z. B. Guardian-Alarme der Eltern) weiter auf diesem Gerät, auch wenn
+  /// danach jemand anderes (z. B. das Kind) angemeldet ist. Muss VOR dem
+  /// Löschen der Session laufen (self-service braucht den Aufrufer).
+  Future<void> unregisterDevice(Functions functions) async {
+    _awUid = null; // ab jetzt keine Token-Refreshs mehr für das alte Konto
+    if (_pushUnsupported) return;
+    try {
+      await functions
+          .callJson('self-service', {'action': 'setFcmToken', 'token': null})
+          .timeout(const Duration(seconds: 5));
+    } catch (e) {
+      if (kDebugMode) debugPrint('FCM token clear failed: $e');
+    }
+    try {
+      // Neuer Token beim nächsten Login → kein Gerät teilt sich einen Token
+      // mit einem früheren Konto.
+      await _fcm.deleteToken().timeout(const Duration(seconds: 5));
+    } catch (e) {
+      if (kDebugMode) debugPrint('FCM deleteToken failed: $e');
+    }
+  }
+
   Future<void> refreshToken() async {
     if (_pushUnsupported) return;
     final token = await _fcm.getToken();

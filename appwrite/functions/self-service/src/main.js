@@ -156,6 +156,18 @@ const ACTIONS = {
       throw new HttpError(400, 'Invalid token');
     }
     await db.updateDocument(DB_ID, COL_USERS, callerId, { fcmToken: token });
+    // Ein Gerät = ein Token = ein Konto: denselben Token bei anderen Konten
+    // entfernen (Gerät ohne Abmelden weitergegeben, Altlasten von vor dem
+    // Logout-Fix) — sonst bekommt das Gerät weiter fremde Pushes.
+    if (token) {
+      const { documents } = await db.listDocuments(DB_ID, COL_USERS, [
+        Query.equal('fcmToken', token),
+        Query.limit(25),
+      ]);
+      await Promise.all(documents
+        .filter((u) => u.$id !== callerId)
+        .map((u) => db.updateDocument(DB_ID, COL_USERS, u.$id, { fcmToken: null })));
+    }
     return {};
   },
 

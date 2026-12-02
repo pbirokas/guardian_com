@@ -1939,4 +1939,33 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get webInstallHintDismiss => 'Verstanden';
+
+  @override
+  String get relationsLoadError => 'Konnte nicht geladen werden.';
+
+  @override
+  String get relationsRetry => 'Erneut versuchen';
+
+  @override
+  String get claimErrorCannotClaimSelf =>
+      'Du kannst dich nicht mit dir selbst oder deinem eigenen Elternteil verknüpfen.';
+
+  @override
+  String get claimErrorChildCannotClaim =>
+      'Kinder-Konten können keine Eltern-Anfragen senden.';
+
+  @override
+  String get claimErrorHasSupervisorRole =>
+      'Du bist in einer Organisation Admin oder Moderator und kannst deshalb kein Kind-Konto werden. Gib die Rolle zuerst ab oder lehne die Anfrage ab.';
+
+  @override
+  String get claimErrorIsParent =>
+      'Du bist selbst als Elternteil verknüpft und kannst deshalb kein Kind-Konto werden.';
+
+  @override
+  String get claimErrorRequesterIsChild =>
+      'Diese Anfrage kommt von einem Kind-Konto und kann nicht bestätigt werden.';
+
+  @override
+  String get claimErrorExpired => 'Diese Anfrage ist abgelaufen.';
 }

@@ -95,6 +95,9 @@ module.exports = async ({ req, res, log, error }) => {
   await reconcileTeamMembers(teams, cacheTeam, supervisorUids, log, error);
 
   // … und den neuen Supervisor-Satz in ALLE Conv-Teams der Org einpflegen.
+  // Nur aktive Mitglieder (Teilnehmer/Guardians) — gleiche Regel wie
+  // sync-conversation-permissions (Release-Review 224, H-1).
+  const activeUids = await activeMemberUids(db, orgId);
   let cursor = null;
   let convCount = 0;
   do {
@@ -108,8 +111,8 @@ module.exports = async ({ req, res, log, error }) => {
       const restricted = conv.status === 'pending' || conv.status === 'rejected';
       const desired = [
         ...new Set([
-          ...(restricted ? [] : (conv.participantUids ?? [])),
-          ...(conv.guardianUids ?? []),
+          ...(restricted ? [] : (conv.participantUids ?? []).filter((u) => activeUids.has(u))),
+          ...(conv.guardianUids ?? []).filter((u) => activeUids.has(u)),
           ...supervisorUids,
         ]),
       ].filter(Boolean);
@@ -292,6 +295,22 @@ async function listAllMemberships(teams, teamId) {
     cursor = items[items.length - 1].$id;
   }
   return all;
+}
+
+/** UIDs aller aktiven Mitglieder einer Org (paginiert). */
+async function activeMemberUids(db, orgId) {
+  const out = new Set();
+  let cursor = null;
+  do {
+    const q = [Query.equal('orgId', orgId), Query.limit(100)];
+    if (cursor) q.push(Query.cursorAfter(cursor));
+    const page = await db.listDocuments(DB_ID, COL_MEMBERS, q);
+    for (const m of page.documents) {
+      if (m.uid && (m.status ?? 'active') === 'active') out.add(m.uid);
+    }
+    cursor = page.documents.length === 100 ? page.documents.at(-1).$id : null;
+  } while (cursor);
+  return out;
 }
 
 async function membershipUids(teams, teamId) {

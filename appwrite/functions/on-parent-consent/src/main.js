@@ -1,4 +1,5 @@
-﻿const { Client, Databases, Teams, Permission, Role } = require('node-appwrite');
+﻿const crypto = require('node:crypto');
+const { Client, Databases, Teams, Permission, Role } = require('node-appwrite');
 const { sendToUsers } = require('./fcm');
 
 const DB_ID = 'guardian';
@@ -39,8 +40,50 @@ async function activeMember(db, orgId, uid) {
  *  - Nicht abgelaufen.
  *  - Guardians: nur aktive Nicht-Kind-Mitglieder der Org, mindestens einer.
  */
+/**
+ * HMAC über die Felder, die Eltern nicht ändern dürfen — identisch zu
+ * admin-member-action/consentSignature (Release-Review 224, K-B): Eltern
+ * haben `update` auf das ganze Doc (für den Status) und könnten sonst
+ * orgId/invitedByUid/Guardians/Ablauf umschreiben.
+ */
+function consentSignature(c) {
+  const key = process.env.CONSENT_SIGNING_KEY || process.env.APPWRITE_API_KEY || '';
+  const payload = JSON.stringify([
+    c.childUid, c.orgId, c.invitedByUid,
+    [...(c.proposedGuardianUids ?? [])].sort(),
+    [...(c.parentUids ?? [])].sort(),
+    // Appwrite liefert Datumswerte als …+00:00, beim Anlegen steht …Z.
+    c.expiresAt ? new Date(c.expiresAt).toISOString() : null,
+  ]);
+  return crypto.createHmac('sha256', key).update(payload).digest('hex');
+}
+
+function signatureValid(c) {
+  if (typeof c.sig !== 'string' || c.sig.length !== 64) return false;
+  const want = Buffer.from(consentSignature(c), 'hex');
+  const got = Buffer.from(c.sig, 'hex');
+  return got.length === want.length && crypto.timingSafeEqual(got, want);
+}
+
+/**
+ * Gemeinsame Herkunftsprüfung für approved UND vetoed: Signatur gültig und
+ * der Einladende steht mit read+delete in der ACL (nur inviteByEmail kann ihm
+ * diese Rollen geben — Eltern können fremde Rollen nicht granten).
+ */
+function vetOrigin(consent) {
+  if (!signatureValid(consent)) return 'invalid or missing signature';
+  const acl = aclSet(consent.$permissions);
+  const inv = consent.invitedByUid;
+  if (!inv || !acl.has(`read:${inv}`) || !acl.has(`delete:${inv}`)) {
+    return 'inviter not bound in acl';
+  }
+  return null;
+}
+
 async function vetConsent(db, consent, childData) {
   const { childUid, orgId, invitedByUid } = consent;
+  const origin = vetOrigin(consent);
+  if (origin) return { reject: origin };
   if (!childData) return { reject: `child ${childUid} not found` };
   if (childData.isChild !== true) return { reject: 'target is not a child account' };
   const verified = new Set(childData.verifiedParentUids ?? []);
@@ -86,13 +129,30 @@ module.exports = async ({ req, res, log, error }) => {
     return res.empty();
   }
 
-  const { status, childUid, childName, orgId, orgName, invitedByUid } = consent;
+  const { status, childUid, orgId, invitedByUid } = consent;
 
   // Nur bei approved oder vetoed verarbeiten
   if (status !== 'approved' && status !== 'vetoed') {
     log(`Status is "${status}", skipping`);
     return res.empty();
   }
+
+  // Bereits verarbeitet: nach Zustimmung/Veto entzieht diese Function allen
+  // das update-Recht (unten). Unser eigenes ACL-Update löst ein weiteres
+  // Event aus → still überspringen; wiederholte Freigaben sind so unmöglich.
+  if (!(consent.$permissions ?? []).some((p) => /^update\("user:/.test(p))) {
+    log(`Consent ${consent.$id} already finalized, skipping`);
+    return res.empty();
+  }
+
+  // Namen für Pushes aus Live-Docs statt aus dem (eltern-beschreibbaren) Doc.
+  const liveNames = async () => {
+    const [child, org] = await Promise.all([
+      db.getDocument(DB_ID, COL_USERS, childUid).catch(() => null),
+      db.getDocument(DB_ID, COL_ORGS, orgId).catch(() => null),
+    ]);
+    return { childName: child?.displayName || 'dem Kind', orgName: org?.name || '' };
+  };
 
   if (status === 'approved') {
     const memberId = `${orgId}_${childUid}`;
@@ -115,7 +175,7 @@ module.exports = async ({ req, res, log, error }) => {
       await db.createDocument(DB_ID, COL_MEMBERS, memberId, {
         orgId,
         uid: childUid,
-        displayName: childData?.displayName ?? childName ?? '',
+        displayName: childData?.displayName ?? '',
         // Keine E-Mail von Kindern in Member-Docs (für alle lesbar, DSGVO).
         email: '',
         photoUrl: childData?.photoUrl ?? null,
@@ -162,35 +222,57 @@ module.exports = async ({ req, res, log, error }) => {
       error(`Failed to update membershipsJson: ${e.message}`);
     }
 
-    if (invitedByUid) {
-      await sendToUsers(
-        db,
-        [invitedByUid],
-        'Einladung genehmigt',
-        `Die Eltern von ${childName ?? 'dem Kind'} haben der Einladung in ${orgName ?? orgId} zugestimmt.`,
-        { type: 'consent_approved', orgId },
-        log,
-        error,
-      );
-    }
+    await finalize(db, consent, log, error);
+    const { childName, orgName } = await liveNames();
+    await sendToUsers(
+      db,
+      [invitedByUid],
+      'Einladung genehmigt',
+      `Die Eltern von ${childName} haben der Einladung in ${orgName || 'der Organisation'} zugestimmt.`,
+      { type: 'consent_approved', orgId },
+      log,
+      error,
+    );
   } else {
-    // vetoed
-    if (invitedByUid) {
-      await sendToUsers(
-        db,
-        [invitedByUid],
-        'Einladung abgelehnt',
-        `Die Eltern von ${childName ?? 'dem Kind'} haben die Einladung in ${orgName ?? orgId} abgelehnt.`,
-        { type: 'consent_vetoed', orgId },
-        log,
-        error,
-      );
+    // vetoed — auch hier Herkunft prüfen, sonst Push an beliebige uid mit
+    // frei gewähltem Text.
+    const origin = vetOrigin(consent);
+    if (origin) {
+      error(`Consent ${consent.$id} veto ignored: ${origin}`);
+      return res.empty();
     }
+    await finalize(db, consent, log, error);
+    const { childName, orgName } = await liveNames();
+    await sendToUsers(
+      db,
+      [invitedByUid],
+      'Einladung abgelehnt',
+      `Die Eltern von ${childName} haben die Einladung in ${orgName || 'der Organisation'} abgelehnt.`,
+      { type: 'consent_vetoed', orgId },
+      log,
+      error,
+    );
   }
 
   log(`on-parent-consent: status=${status} child=${childUid} org=${orgId}`);
   return res.empty();
 };
+
+// Nach Zustimmung/Veto: niemand darf das Doc mehr ändern (sonst erneute
+// Freigabe nach Entfernen des Kindes, verlängertes expiresAt …).
+async function finalize(db, consent, log, error) {
+  const perms = [
+    Permission.read(Role.user(consent.invitedByUid)),
+    Permission.delete(Role.user(consent.invitedByUid)),
+    ...[...new Set(consent.parentUids ?? [])].map((u) => Permission.read(Role.user(u))),
+  ];
+  try {
+    await db.updateDocument(DB_ID, 'org_invite_consents', consent.$id, {}, perms);
+    log(`Consent ${consent.$id} finalized (no update rights)`);
+  } catch (e) {
+    error(`Consent ${consent.$id}: finalize failed: ${e.message}`);
+  }
+}
 
 // ── Phase 2: Org-Team + Member-Doc-Rechte (gleich in admin-member-action,
 // process-my-invitations, on-parent-consent, self-service, sync-supervisor-team)

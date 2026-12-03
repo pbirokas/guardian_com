@@ -25,6 +25,11 @@ module.exports = async ({ req, res, log, error }) => {
     log(`Status is "${claimRequest.status}", skipping`);
     return res.empty();
   }
+  // Schon einmal verarbeitet → nie erneut verknüpfen (Release-Review 224).
+  if (claimRequest.linkedAt) {
+    log(`Claim ${claimRequest.$id} already processed (linkedAt), skipping`);
+    return res.empty();
+  }
 
   const parentUid = claimRequest.fromUid;
   const childUid = claimRequest.toUid;
@@ -39,14 +44,46 @@ module.exports = async ({ req, res, log, error }) => {
   // `update` (kann den Status also nicht selbst setzen). Trägt das Doc noch
   // die Default-ACL des Erstellers (update für den Anfragenden), stammt die
   // Bestätigung womöglich von ihm selbst → ignorieren.
+  // Seit Release-Review 224 (K-A) hat NIEMAND update auf Claims — den Status
+  // setzt nur self-service/respondClaim (API-Key). Jede `update("user:…")`-
+  // Rolle heißt: ein Client hätte toUid/status umschreiben können → ignorieren.
+  // Außerdem muss das Ziel in der Server-ACL stehen (read user(toUid)).
   const perms = claimRequest.$permissions ?? [];
   if (!perms.includes(`delete("user:${parentUid}")`) ||
-      perms.includes(`update("user:${parentUid}")`)) {
-    error(`Claim ${claimRequest.$id}: ACL not hardened (parent may have confirmed) → ignored`);
+      !perms.includes(`read("user:${childUid}")`) ||
+      perms.some((p) => /^update\("user:/.test(p))) {
+    error(`Claim ${claimRequest.$id}: ACL not hardened (client could have rewritten it) → ignored`);
+    return res.empty();
+  }
+  if (parentUid === childUid) {
+    error(`Claim ${claimRequest.$id}: fromUid == toUid → ignored`);
     return res.empty();
   }
   if (claimRequest.expiresAt && new Date(claimRequest.expiresAt) < new Date()) {
     log(`Claim ${claimRequest.$id} expired, skipping`);
+    return res.empty();
+  }
+
+  // Sperren aus self-service/respondClaim hier erneut prüfen (Verteidigung in
+  // der Tiefe): Anfragender ist kein Kind; Ziel hat keine eigenen Kinder und
+  // ist nirgends aktiv Admin/Moderator.
+  const parentUser = await db.getDocument(DB_ID, COL_USERS, parentUid).catch(() => null);
+  if (!parentUser || parentUser.isChild === true) {
+    error(`Claim ${claimRequest.$id}: requester ${parentUid} missing or a child → ignored`);
+    return res.empty();
+  }
+  const targetUser = await db.getDocument(DB_ID, COL_USERS, childUid).catch(() => null);
+  if (targetUser && (targetUser.verifiedChildUids ?? []).length > 0) {
+    error(`Claim ${claimRequest.$id}: target ${childUid} is a parent → ignored`);
+    return res.empty();
+  }
+  const { documents: supRoles } = await db.listDocuments(DB_ID, COL_MEMBERS, [
+    Query.equal('uid', childUid),
+    Query.equal('role', ['admin', 'moderator']),
+    Query.limit(5),
+  ]);
+  if (supRoles.some((m) => (m.status ?? 'active') === 'active')) {
+    error(`Claim ${claimRequest.$id}: target ${childUid} is admin/moderator → ignored`);
     return res.empty();
   }
 
@@ -61,6 +98,8 @@ module.exports = async ({ req, res, log, error }) => {
 
   if ((childUser.verifiedParentUids ?? []).includes(parentUid)) {
     log(`Link already exists for ${parentUid} → ${childUid}, skipping`);
+    await db.updateDocument(DB_ID, 'claim_requests', claimRequest.$id, { linkedAt: new Date().toISOString() })
+      .catch((e) => error(`Claim ${claimRequest.$id}: linkedAt not set: ${e.message}`));
     return res.empty();
   }
 
@@ -126,6 +165,14 @@ module.exports = async ({ req, res, log, error }) => {
     log,
     error,
   );
+
+  // Als verarbeitet markieren: spätere update-Events (z. B. ACL-Migration)
+  // dürfen eine inzwischen aufgehobene Verknüpfung nicht wiederherstellen.
+  try {
+    await db.updateDocument(DB_ID, 'claim_requests', claimRequest.$id, { linkedAt: new Date().toISOString() });
+  } catch (e) {
+    error(`Claim ${claimRequest.$id}: linkedAt not set: ${e.message}`);
+  }
 
   log(`onClaimConfirmed done: parent=${parentUid} child=${childUid}`);
   return res.empty();

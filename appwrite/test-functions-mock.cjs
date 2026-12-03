@@ -237,7 +237,8 @@ const call = async (fn, caller, body, event) => {
   r = await call(ss, 'P', { action: 'sendClaim', email: 'R@x.de ' }); assert.equal(r.s, 200);
   const cl = store.claim_requests[r.b.requestId];
   assert.equal(cl.toUid, 'R'); assert.equal(cl.fromName, 'Paula'); assert.equal(cl.status, 'pending');
-  assert.ok(!cl.$permissions.includes('update("user:P")') && cl.$permissions.includes('update("user:R")'));
+  // Release-Review 224 (K-A): niemand hat update — Status nur über respondClaim
+  assert.ok(!cl.$permissions.some((p) => p.startsWith('update(')) && cl.$permissions.includes('read("user:R")'));
   assert.equal(Object.keys(r.b).includes('toUid'), false);
   assert.equal((await call(ss, 'P', { action: 'sendClaim', email: 'r@x.de' })).b.error, 'already_exists');
   console.log('self-service Phase 3 OK');
@@ -504,8 +505,29 @@ const call = async (fn, caller, body, event) => {
   // alte ACL mit update für den Einladenden → abgelehnt
   await call(opc, null, consent('c3', [...serverAcl, 'update("user:M9")'], { approvedBy: 'P9' }));
   assert.equal(store.members.o9_K9, undefined);
+  // Release-Review 224 (K-B): Signatur über die unveränderlichen Felder
+  const signConsent = (c) => require('node:crypto')
+    .createHmac('sha256', process.env.CONSENT_SIGNING_KEY || process.env.APPWRITE_API_KEY || '')
+    .update(JSON.stringify([c.childUid, c.orgId, c.invitedByUid, [...(c.proposedGuardianUids ?? [])].sort(),
+      [...(c.parentUids ?? [])].sort(), c.expiresAt ? new Date(c.expiresAt).toISOString() : null]))
+    .digest('hex');
+  const signed = (id, perms, data) => { const c = consent(id, perms, data); c.sig = signConsent(c); return c; };
+  // ohne Signatur → abgelehnt
+  await call(opc, null, consent('c4a', serverAcl, { approvedBy: 'P9' }));
+  assert.equal(store.members.o9_K9, undefined);
+  // gültig signiert, dann von Eltern auf andere Org/Guardians umgeschrieben → abgelehnt
+  const forged = signed('c4b', serverAcl, { approvedBy: 'P9' });
+  forged.proposedGuardianUids = ['P9'];
+  await call(opc, null, forged);
+  assert.equal(store.members.o9_K9, undefined);
+  // Einladender nicht mit read+delete in der ACL gebunden → abgelehnt
+  await call(opc, null, signed('c4c', ['read("user:P9")', 'update("user:P9")'], { approvedBy: 'P9' }));
+  assert.equal(store.members.o9_K9, undefined);
   // echtes Elternteil stimmt zu → Kind-Mitglied ohne E-Mail, nur lesbar
-  await call(opc, null, consent('c4', serverAcl, { approvedBy: 'P9' }));
+  store.org_invite_consents.c4 = signed('c4', serverAcl, { approvedBy: 'P9' });
+  await call(opc, null, store.org_invite_consents.c4);
+  // danach niemand mehr mit update (keine erneute Freigabe möglich)
+  assert.ok(!store.org_invite_consents.c4.$permissions.some((p) => p.startsWith('update(')));
   assert.equal(store.members.o9_K9.role, 'child'); assert.equal(store.members.o9_K9.email, '');
   assert.deepEqual(store.members.o9_K9.guardianUids, ['G9']); assert.deepEqual(store.members.o9_K9.$permissions, ['read("team:org_o9")', 'read("user:K9")', 'read("user:G9")']);
   // inviteByEmail vergibt dem Einladenden kein update mehr auf Zustimmungen
@@ -516,6 +538,7 @@ const call = async (fn, caller, body, event) => {
   assert.equal(r.b.result, 'consentRequested');
   const c10 = Object.values(store.org_invite_consents).find((c) => !before.has(c.$id));
   assert.ok(!c10.$permissions.includes('update("user:M9")')); assert.ok(c10.$permissions.includes('update("user:P9")'));
+  assert.equal(c10.sig, signConsent(c10));
 
   // K3: adminUid zählt nicht — Mitglied mit gefälschtem adminUid darf nicht löschen
   store.organizations.o9.adminUid = 'G9';
@@ -833,4 +856,58 @@ const call = async (fn, caller, body, event) => {
   assert.deepEqual(plan.orphans.map((x) => x.$id), ['o1']); assert.equal(plan.stats.overMax, 2);
   assert.deepEqual(orph.uploadersOf(f('x', '')), ['U']);
   console.log('cleanup-orphaned-media OK');
+
+  // ── Release-Review 224 ────────────────────────────────────────────────────
+  // K-A: Claim mit update-Rolle (Ziel hätte toUid umschreiben können) → ignoriert
+  const occ = load('on-claim-confirmed');
+  store.users.RA = { $id: 'RA', displayName: 'Angreifer' };
+  store.users.RV = { $id: 'RV', displayName: 'Opfer' };
+  store.users.RB = { $id: 'RB', displayName: 'Zweitkonto' };
+  await call(occ, null, { $id: 'kx1', fromUid: 'RA', toUid: 'RV', status: 'confirmed',
+    $permissions: ['read("user:RA")', 'delete("user:RA")', 'read("user:RB")', 'update("user:RB")'] });
+  assert.notEqual(store.users.RV.isChild, true);
+  // Server-ACL, aber Ziel ist irgendwo aktiv Admin → ignoriert
+  store.members.oZ_RV = { $id: 'oZ_RV', orgId: 'oZ', uid: 'RV', role: 'admin', status: 'active' };
+  await call(occ, null, { $id: 'kx2', fromUid: 'RA', toUid: 'RV', status: 'confirmed',
+    $permissions: ['read("user:RA")', 'delete("user:RA")', 'read("user:RV")'] });
+  assert.notEqual(store.users.RV.isChild, true);
+  // Anfragender ist Kind → ignoriert
+  store.users.RC = { $id: 'RC', isChild: true };
+  store.users.RW = { $id: 'RW', displayName: 'W' };
+  await call(occ, null, { $id: 'kx3', fromUid: 'RC', toUid: 'RW', status: 'confirmed',
+    $permissions: ['read("user:RC")', 'delete("user:RC")', 'read("user:RW")'] });
+  assert.notEqual(store.users.RW.isChild, true);
+  // Gültiger Claim verknüpft und setzt linkedAt; ein späteres update-Event
+  // (z. B. ACL-Migration) stellt eine inzwischen aufgehobene Verknüpfung nicht wieder her.
+  store.users.RP = { $id: 'RP', displayName: 'Elternteil' };
+  store.users.RK = { $id: 'RK', displayName: 'Kind' };
+  store.claim_requests = store.claim_requests ?? {};
+  const kx4 = { $id: 'kx4', fromUid: 'RP', toUid: 'RK', status: 'confirmed',
+    $permissions: ['read("user:RP")', 'delete("user:RP")', 'read("user:RK")'] };
+  store.claim_requests.kx4 = { ...kx4 };
+  await call(occ, null, kx4);
+  assert.deepEqual(store.users.RK.verifiedParentUids, ['RP']);
+  assert.ok(store.claim_requests.kx4.linkedAt, 'linkedAt gesetzt');
+  store.users.RK.verifiedParentUids = []; store.users.RK.isChild = false; // Verknüpfung aufgehoben
+  await call(occ, null, { ...store.claim_requests.kx4 });
+  assert.deepEqual(store.users.RK.verifiedParentUids, []);
+  assert.notEqual(store.users.RK.isChild, true);
+  console.log('on-claim-confirmed K-A OK');
+
+  // H-1: Entfernter Guardian/Teilnehmer verliert Chat-Team und Guardian-Eintrag
+  const amaH = load('admin-member-action');
+  store.organizations.oH = { $id: 'oH', adminUid: 'HA', memberUids: ['HA', 'HE', 'HK'] };
+  const memH = (uid, role, extra = {}) => ({ $id: `oH_${uid}`, orgId: 'oH', uid, role, status: 'active', guardianUids: [], ...extra });
+  Object.assign(store.members, { oH_HA: memH('HA', 'admin'), oH_HE: memH('HE', 'member'), oH_HK: memH('HK', 'child', { guardianUids: ['HE'] }) });
+  store.conversations.cvH = { $id: 'cvH', orgId: 'oH', participantUids: ['HE', 'HK'], guardianUids: ['HE'], status: 'approved' };
+  teamsStore.cvH = new Set(['HE', 'HK', 'HA']);
+  r = await call(amaH, 'HA', { action: 'removeMember', orgId: 'oH', targetUid: 'HE' });
+  assert.equal(r.s, 200, JSON.stringify(r));
+  assert.ok(!teamsStore.cvH.has('HE')); assert.ok(teamsStore.cvH.has('HK'));
+  assert.deepEqual(store.members.oH_HK.guardianUids, []);
+  // ein späterer Sync nimmt den Entfernten nicht wieder auf
+  const scpH = load('sync-conversation-permissions');
+  await call(scpH, null, store.conversations.cvH, 'databases.guardian.collections.conversations.documents.cvH.update');
+  assert.ok(!teamsStore.cvH.has('HE'));
+  console.log('removeMember H-1 OK');
 })().catch((e) => { console.error('FAIL', e); process.exit(1); });

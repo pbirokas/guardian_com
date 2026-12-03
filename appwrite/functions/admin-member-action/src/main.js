@@ -272,6 +272,9 @@ module.exports = async ({ req, res, log, error }) => {
       }
 
       await db.deleteDocument(DB_ID, COL_MEMBERS, memberId);
+      // Chat-Teams und Guardian-Einträge abräumen — sonst liest der Entfernte
+      // weiter mit (Release-Review 224, H-1).
+      await detachFromOrg(db, teams, orgId, targetUid, log, error);
 
       // org.memberUids aktualisieren
       try {
@@ -304,6 +307,7 @@ module.exports = async ({ req, res, log, error }) => {
       }
 
       await db.deleteDocument(DB_ID, COL_MEMBERS, callerMemberId);
+      await detachFromOrg(db, teams, orgId, callerId, log, error);
 
       // org.memberUids aktualisieren
       try {
@@ -658,7 +662,7 @@ async function inviteByEmail(db, { teams, orgId, callerId, callerMember, payload
     ]).catch(() => ({ documents: [] }));
     if (open.length > 0) return [{ error: 'consent_pending' }, 409];
 
-    await db.createDocument(DB_ID, COL_CONSENTS, ID.unique(), {
+    const consentData = {
       childUid: targetUid,
       childName: target.displayName ?? '',
       orgId,
@@ -670,7 +674,12 @@ async function inviteByEmail(db, { teams, orgId, callerId, callerMember, payload
       status: 'pending',
       createdAt: now.toISOString(),
       expiresAt: new Date(now.getTime() + 7 * 24 * 3600 * 1000).toISOString(),
-    }, [
+    };
+    // Eltern dürfen das Doc ändern (Status) — Appwrite kennt keine
+    // Feld-Rechte. Die Signatur bindet alle übrigen Felder; on-parent-consent
+    // prüft sie (Release-Review 224, K-B).
+    consentData.sig = consentSignature(consentData);
+    await db.createDocument(DB_ID, COL_CONSENTS, ID.unique(), consentData, [
       // Einladender: lesen + zurückziehen, aber KEIN update — sonst könnte er
       // `status: approved` selbst setzen (Release-Review 182, K2).
       Permission.read(Role.user(callerId)),
@@ -694,6 +703,82 @@ async function inviteByEmail(db, { teams, orgId, callerId, callerMember, payload
 // der Org (sonst könnte man beliebige Konten zu Mitlesern eines Kindes machen).
 // Member-Doc lesbar für die aktiven Mitglieder der Org (Team org_<orgId>), das
 // Mitglied selbst (auch solange es aussteht) und seine Guardians.
+/**
+ * Nach Entfernen/Verlassen: `uid` aus allen Chat-Teams der Org nehmen und als
+ * Guardian bei allen Kindern der Org austragen (Release-Review 224, H-1).
+ * participantUids bleiben stehen (Chat-Verlauf/Titel der anderen), aber die
+ * sync-Functions nehmen nur noch aktive Mitglieder ins Team auf.
+ * Fehler werden geloggt, nicht geworfen — das Entfernen selbst ist erfolgt.
+ */
+async function detachFromOrg(db, teams, orgId, uid, log, error) {
+  // 1. Guardian-Einträge bei Kindern entfernen (members.update →
+  //    sync-supervisor-team korrigiert die Member-ACL, on-member-guardians-
+  //    changed die guardianUids der Chats).
+  try {
+    let cursor = null;
+    do {
+      const q = [Query.equal('orgId', orgId), Query.contains('guardianUids', [uid]), Query.limit(100)];
+      if (cursor) q.push(Query.cursorAfter(cursor));
+      const page = await db.listDocuments(DB_ID, COL_MEMBERS, q);
+      for (const m of page.documents) {
+        await db.updateDocument(DB_ID, COL_MEMBERS, m.$id, {
+          guardianUids: (m.guardianUids ?? []).filter((g) => g !== uid),
+        });
+      }
+      cursor = page.documents.length === 100 ? page.documents.at(-1).$id : null;
+    } while (cursor);
+  } catch (e) {
+    error(`detachFromOrg ${orgId}/${uid}: guardians: ${e.message}`);
+  }
+
+  // 2. Aus allen Chat-Teams der Org nehmen (Teilnehmer oder Guardian).
+  let removed = 0;
+  for (const field of ['participantUids', 'guardianUids']) {
+    try {
+      let cursor = null;
+      do {
+        const q = [Query.equal('orgId', orgId), Query.contains(field, [uid]), Query.limit(100)];
+        if (cursor) q.push(Query.cursorAfter(cursor));
+        const page = await db.listDocuments(DB_ID, COL_CONVS, q);
+        for (const conv of page.documents) {
+          try {
+            const { memberships } = await teams.listMemberships(conv.$id, [
+              Query.equal('userId', uid), Query.limit(10),
+            ]);
+            for (const m of memberships.filter((x) => x.userId === uid)) {
+              await teams.deleteMembership(conv.$id, m.$id);
+              removed++;
+            }
+          } catch (e) {
+            if (e.code !== 404) error(`detachFromOrg: team ${conv.$id}: ${e.message}`);
+          }
+        }
+        cursor = page.documents.length === 100 ? page.documents.at(-1).$id : null;
+      } while (cursor);
+    } catch (e) {
+      error(`detachFromOrg ${orgId}/${uid}: ${field}: ${e.message}`);
+    }
+  }
+  log(`detachFromOrg: ${uid} removed from ${removed} chat team(s) in ${orgId}`);
+}
+
+/**
+ * HMAC über alle Felder einer Eltern-Zustimmung, die Eltern nicht ändern
+ * dürfen (identisch in on-parent-consent). Schlüssel: CONSENT_SIGNING_KEY,
+ * sonst der Function-API-Key (beide Functions haben ihn).
+ */
+function consentSignature(c) {
+  const key = process.env.CONSENT_SIGNING_KEY || process.env.APPWRITE_API_KEY || '';
+  const payload = JSON.stringify([
+    c.childUid, c.orgId, c.invitedByUid,
+    [...(c.proposedGuardianUids ?? [])].sort(),
+    [...(c.parentUids ?? [])].sort(),
+    // Appwrite liefert Datumswerte als …+00:00, beim Anlegen steht …Z.
+    c.expiresAt ? new Date(c.expiresAt).toISOString() : null,
+  ]);
+  return require('node:crypto').createHmac('sha256', key).update(payload).digest('hex');
+}
+
 function memberDocPerms(orgId, uid, guardianUids = []) {
   return [
     Permission.read(Role.team(`org_${orgId}`)),

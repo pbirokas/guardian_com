@@ -39,10 +39,10 @@ module.exports = async ({ req, res, log, error }) => {
   // Client kann keine fremden User-IDs in Permissions setzen → hier via Admin-Key.
   // KEIN update für den Anfragenden: sonst könnte er seine eigene Anfrage
   // bestätigen und würde verifizierter Elternteil eines beliebigen Kontos
-  // (on-claim-confirmed prüft das zusätzlich anhand dieser ACL). Die neue App
-  // ändert den Status nur über `self-service/respondClaim`; `update` für das
-  // Kind bleibt für alte App-Versionen (es kann nur über sich selbst
-  // entscheiden). Status beim Anlegen immer `pending`.
+  // (on-claim-confirmed prüft das zusätzlich anhand dieser ACL). Auch das Ziel
+  // bekommt KEIN update: sonst schreibt es `toUid` auf ein Opfer um
+  // (Release-Review 224, K-A). Status ändert nur `self-service/respondClaim`.
+  // Status beim Anlegen immer `pending`.
   try {
     await db.updateDocument(DB_ID, 'claim_requests', claimRequest.$id,
       claimRequest.status === 'pending' ? {} : { status: 'pending' },
@@ -50,7 +50,6 @@ module.exports = async ({ req, res, log, error }) => {
         Permission.read(Role.user(fromUid)),
         Permission.delete(Role.user(fromUid)),
         Permission.read(Role.user(toUid)),
-        Permission.update(Role.user(toUid)),
       ]);
     log(`Permissions set for claim ${claimRequest.$id}`);
   } catch (e) {

@@ -96,10 +96,18 @@ module.exports = async ({ req, res, log, error }) => {
   }
 
   const restricted = isRestricted(fix.status ?? conv.status);
+  // Nur AKTIVE Org-Mitglieder ins Team: wer entfernt wurde oder die Org
+  // verlassen hat, bleibt in participantUids/guardianUids stehen (Verlauf),
+  // darf aber nicht mehr mitlesen (Release-Review 224, H-1).
+  const isActive = (m) => m && (m.status ?? 'active') === 'active';
+  const activeParticipants = participantUids.filter((u) => isActive(members[u]));
+  const guardianList = fix.guardianUids ?? conv.guardianUids ?? [];
+  const guardianMembers = await loadMembers(db, orgId, guardianList);
+  const activeGuardians = guardianList.filter((u) => isActive(guardianMembers[u]));
   const desiredMembers = [
     ...new Set([
-      ...(restricted ? [] : participantUids),
-      ...(fix.guardianUids ?? conv.guardianUids ?? []),
+      ...(restricted ? [] : activeParticipants),
+      ...activeGuardians,
       ...supervisorUids,
     ]),
   ].filter(Boolean);

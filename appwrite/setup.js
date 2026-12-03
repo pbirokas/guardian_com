@@ -196,6 +196,7 @@ async function setupMembers() {
   // Indexes
   await idx(COL.MEMBERS, 'orgId_idx',        'key',      ['orgId']);
   await idx(COL.MEMBERS, 'uid_idx',          'key',      ['uid']);
+  // admin-member-action räumt beim Entfernen/Verlassen Guardian-Einträge ab (Release-Review 224)
   await idx(COL.MEMBERS, 'orgId_uid_idx',    'unique',   ['orgId', 'uid']);
   await idx(COL.MEMBERS, 'orgId_role_idx',   'key',      ['orgId', 'role']);
   // Nötig für on-new-announcement: listDocuments(orgId, notificationsEnabled)
@@ -237,6 +238,7 @@ async function setupConversations() {
   // Nötig für get-child-summary (filtert NUR auf participantUids) und
   // on-member-guardians-changed. Array-Attribut → key-Index auf dem Array.
   await idx(COL.CONVERSATIONS, 'participantUids_idx', 'key', ['participantUids']);
+  // admin-member-action/detachFromOrg (entfernte Guardians aus Chat-Teams)
 }
 
 async function setupMessages() {
@@ -320,6 +322,8 @@ async function setupClaimRequests() {
   await str(COL.CLAIM_REQUESTS,  'status',    20,   false, 'pending');  // pending|confirmed|rejected|cancelled|expired
   await dt(COL.CLAIM_REQUESTS,   'createdAt', true);
   await dt(COL.CLAIM_REQUESTS,   'expiresAt', true);
+  // on-claim-confirmed: einmal verarbeitet → nie erneut verknüpfen (Release-Review 224)
+  await dt(COL.CLAIM_REQUESTS,   'linkedAt',  false);
   // Indexes
   await idx(COL.CLAIM_REQUESTS, 'fromUid_idx',     'key', ['fromUid']);
   await idx(COL.CLAIM_REQUESTS, 'toUid_idx',       'key', ['toUid']);
@@ -403,6 +407,8 @@ async function setupOrgInviteConsents() {
   await str('org_invite_consents', 'status',               20,  false, 'pending');
   await dt('org_invite_consents',  'createdAt',            true);
   await dt('org_invite_consents',  'expiresAt',            false);
+  // HMAC über unveränderliche Felder (admin-member-action/inviteByEmail, geprüft in on-parent-consent)
+  await str('org_invite_consents', 'sig',                  64);
   await idx('org_invite_consents', 'childUid_idx',   'key', ['childUid']);
   await idx('org_invite_consents', 'status_idx',     'key', ['status']);
   await idx('org_invite_consents', 'parentUids_idx', 'key', ['parentUids']);

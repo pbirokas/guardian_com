@@ -6,6 +6,7 @@ Alle nennenswerten Änderungen an diesem Projekt werden hier dokumentiert.
 
 ## 2026-12-03
 
+- **Technik: App-Bibliotheken auf den neuesten Stand gebracht (ohne Versionssprünge).** 97 Pakete wurden innerhalb ihrer bisherigen Hauptversion aktualisiert, darunter Firebase (Push, Absturzberichte), Bildauswahl, Bild-Zwischenspeicher, Navigation und Sprachaufnahme. Für Nutzer ändert sich nichts Sichtbares. Ausnahme: Das Kalender-Paket bleibt auf 3.1.0, weil 3.1.1 eine neuere Android-Build-Umgebung voraussetzt. Das Appwrite-SDK bleibt bei 26.1.0, weil neuere Versionen für Appwrite 2.x gebaut sind.
 - **Sicherheit und Datenschutz: weitere Punkte aus der Prüfung seit Build 182.**
   - **Einladungen:** Einladungen werden nur noch mit bestätigter E-Mail-Adresse angenommen. Wer seine E-Mail-Adresse nachträglich ändert, kann damit keine fremde Einladung mehr übernehmen.
   - **Rollen:** Nur der Admin kann ein Erwachsenen-Konto zum Kind machen, und nie bei Eltern mit verknüpften Kindern, Guardians eines Kindes der Organisation oder Admins und Moderatoren. Wer nicht mehr Kind ist, hat keine Guardians mehr, die seine Chats mitlesen. Ausstehende Kinder bestätigen Admins und Moderatoren; Guardians sehen keinen Bestätigen-Knopf mehr, der bisher nur eine Fehlermeldung brachte, und können weiterhin ablehnen.

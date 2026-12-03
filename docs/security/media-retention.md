@@ -66,3 +66,13 @@ Manuell (Test-Org, Retention auf 30 Tage):
 | T4 | Bild hochladen ohne Nachricht (z. B. App beim Senden killen), sofort Skript-Dry-Run | Datei unter „jünger als 24 h“, nicht in der Löschliste |
 | T5 | Nach Schritt 5/6 des Rollouts: Chats mit Bildern/Voice/Dateien, Gruppenbilder, Profilbilder in Android, Windows, Web ansehen | alles lädt (Cache leeren bzw. Web neu laden) |
 | T6 | Skript mit falschem `--confirm=` | Abbruch, nichts gelöscht |
+
+## Alte Google-Avatare (2026-12-03)
+
+Es gab 14 `users.photoUrl` und 11 `members.photoUrl` auf `lh3.googleusercontent.com`, Altbestand aus der Zeit mit Google-Login. Jede Anzeige lud das Bild von Google und schickte dabei die IP-Adresse der Betrachter dorthin.
+
+`appwrite/migrate-google-avatars.js` übernimmt sie in den Media-Bucket (Dry-Run default, Backup, `--rollback`):
+- **Laden:** Das Skript lädt jedes Bild einmal, möglichst in 256 px.
+- **ACL:** wie ein selbst hochgeladenes Profilbild, also `delete user(uid)` plus Leser nach `profilePhotoReadRoles`.
+- **Adressen:** Das Skript biegt `users.photoUrl` und alle Member-Docs mit derselben URL um.
+- **Nicht abrufbare Bilder:** Sie werden nur gemeldet. Mit `--clear-missing` setzt das Skript ihre Adresse auf `null`.

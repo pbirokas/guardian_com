@@ -72,17 +72,13 @@ module.exports = async ({ req, res, log, error }) => {
   // kann diese Rollen selbst nicht setzen (Appwrite: Client darf nur eigene
   // Rollen granten), daher überschreiben wir die client-gesetzte ACL hier
   // serverseitig. Zusätzlich darf der Melder seine eigene Meldung lesen.
-  const perms = [];
-  for (const uid of alertUids) {
-    perms.push(Permission.read(Role.user(uid)));
-    perms.push(Permission.update(Role.user(uid)));
-  }
-  if (report.reportedByUid) {
-    perms.push(Permission.read(Role.user(report.reportedByUid)));
-  }
+  // Team `sup_<orgId>` (aktive Admins + Mods, gepflegt von sync-supervisor-team)
+  // statt einer Momentaufnahme einzelner uids: abgesetzte Moderatoren verlieren
+  // den Zugriff, neue bekommen ihn (Release-Review 224).
+  const perms = reportPerms(orgId, report.reportedByUid);
   try {
     await db.updateDocument(DB_ID, COL_REPORTS, report.$id, {}, perms);
-    log(`Report ${report.$id}: ACL auf ${alertUids.length} Aufsicht(en) gesetzt`);
+    log(`Report ${report.$id}: ACL auf team(sup_${orgId}) gesetzt`);
   } catch (e) {
     error(`Report ${report.$id}: ACL konnte nicht gesetzt werden: ${e.message}`);
   }
@@ -121,6 +117,15 @@ async function recountPendingReports(db, orgId, log, error) {
   } catch (e) {
     error(`Failed to recount pendingReportsCount: ${e.message}`);
   }
+}
+
+function reportPerms(orgId, reporterUid) {
+  const perms = [
+    Permission.read(Role.team(`sup_${orgId}`)),
+    Permission.update(Role.team(`sup_${orgId}`)),
+  ];
+  if (reporterUid) perms.push(Permission.read(Role.user(reporterUid)));
+  return perms;
 }
 
 function aclUsers(perms) {

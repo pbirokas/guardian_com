@@ -120,6 +120,15 @@ module.exports = async ({ req, res, log, error }) => {
     error(`Failed to get user ${uid}: ${err.message}`);
     return res.json({ error: 'User not found' }, 404);
   }
+  // Nur bestätigte E-Mails lösen Einladungen ein (Release-Review 224, H-4):
+  // Ein Konto ohne Passwort kann seine E-Mail per API ohne Bestätigung auf
+  // eine fremde Adresse ändern und so offene Einladungen (auch Moderator)
+  // übernehmen. Die OTP-Anmeldung bestätigt die E-Mail; ein E-Mail-Wechsel
+  // setzt `emailVerification` wieder auf false.
+  if (!authUser.emailVerification) {
+    log(`processMyInvitations: uid=${uid} email not verified → skipped`);
+    return res.json({ processed: 0, emailUnverified: true });
+  }
   const email = authUser.email.toLowerCase().trim();
   log(`processMyInvitations: uid=${uid} email=${email}`);
 
@@ -196,7 +205,9 @@ async function processInvite(db, teams, invite, authUser, userData, uid, email, 
     displayName,
     // Email wird nur für Nicht-Kinder gespeichert — Minderjährigendaten
     // dürfen nicht in für alle Org-Mitglieder lesbaren Docs stehen (DSGVO).
-    email: isChild ? '' : email,
+    // … und nur ohne hideEmail (Release-Review 224).
+    email: isChild || userData?.hideEmail ? '' : email,
+    hideEmail: userData?.hideEmail ?? false,
     role,
     joinedAt: new Date().toISOString(),
     guardianUids: isChild ? guardianUids : [],

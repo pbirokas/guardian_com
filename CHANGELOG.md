@@ -4,6 +4,17 @@ Alle nennenswerten Änderungen an diesem Projekt werden hier dokumentiert.
 
 ---
 
+## 2026-12-03
+
+- **Sicherheit und Datenschutz: weitere Punkte aus der Prüfung seit Build 182.**
+  - **Einladungen:** Einladungen werden nur noch mit bestätigter E-Mail-Adresse angenommen. Wer seine E-Mail-Adresse nachträglich ändert, kann damit keine fremde Einladung mehr übernehmen.
+  - **Rollen:** Nur der Admin kann ein Erwachsenen-Konto zum Kind machen. Wer nicht mehr Kind ist, hat keine Guardians mehr, die seine Chats mitlesen. Guardians können der Einladung ihres Kindes jetzt tatsächlich zustimmen; bisher kam eine Fehlermeldung.
+  - **Meldungen:** Gemeldete Nachrichten sehen immer die aktuellen Admins und Moderatoren. Abgesetzte Moderatoren verlieren den Zugriff.
+  - **Änderungsprotokoll:** Es wird lückenlos geführt.
+  - **E-Mail verstecken:** Die Adresse wird jetzt wirklich nicht mehr gespeichert, wo andere Mitglieder sie lesen könnten. Bei Kindern war das ohnehin vorgesehen und gilt jetzt auch für ältere Einträge.
+  - **Profil- und Gruppenbilder:** Sie müssen auf dem eigenen Server liegen. Fremde Bildadressen, die IP-Adressen an Dritte schicken würden, werden abgelehnt.
+  - **App (ab dem nächsten Update):** Bilder werden nur noch verschlüsselt und nur vom eigenen Server angemeldet geladen. Genehmigen, Ablehnen, Archivieren, Löschen, Anpinnen und Moderieren zeigen bei Fehlern einen Hinweis, statt still zu scheitern.
+
 ## 2026-12-02
 
 - **Sicherheit: Eltern-Verknüpfungen, Eltern-Zustimmungen und entfernte Mitglieder abgesichert (Server, kein App-Update nötig).** Eine Prüfung aller Änderungen seit Build 182 hat Lücken gefunden:

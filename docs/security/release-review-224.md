@@ -75,3 +75,48 @@ Alle Befehle laufen aus `appwrite/`.
   - Die Eltern-Kind-Verknüpfungen aller 28 users-Docs sind vorher und nachher identisch.
   - Ein erneuter Dry-Run findet 0 abweichende Claims.
 - **Offen:** Live-Tests T1–T4 mit echten Konten.
+
+## Paket 2 (2026-12-03): restliche Befunde
+
+Branch `fix/release-review-224-paket2`. Den Windows-Befund H-3 (Anhänge werden per OpenFilex direkt geöffnet) behebe ich bewusst nicht, weil die Windows-App abgekündigt wird und die Web-App sie ersetzt.
+
+| # | Befund | Fix | Wo |
+|---|---|---|---|
+| H-4 | Einladungen über einen E-Mail-Wechsel übernehmen | `process-my-invitations` löst Einladungen nur bei `emailVerification` ein. Die OTP-Anmeldung bestätigt die E-Mail, ein Wechsel setzt die Bestätigung zurück. Live geprüft: Alle 12 unbestätigten Konten haben nur alte Google-Sitzungen; per OTP angelegte Konten sind bestätigt. | Server |
+| M | Rollenwechsel | `updateRole`: Ein Moderator darf ein Erwachsenen-Konto nicht zum Kind machen. Kind → andere Rolle leert `guardianUids`, und die Rolle Kind leert `email`. | Server |
+| M | `approveChild` | Zustimmen dürfen Admin/Mod **und** die Guardians des ausstehenden Kindes, wie die App es anzeigt. Die Function prüft, dass das Kind wirklich ausstehend ist. | Server |
+| M | Meldungs-Rechte | ACL `read/update team(sup_<orgId>)` + `read user(Melder)` (`on-new-report`, `harden-permissions.js`). Bestand über `harden-review-224.js --step=reports`. | Server |
+| M | Audit nur mit `audit: true` | `admin-member-action` protokolliert immer. | Server |
+| M | Fremde Bild-Hosts | `self-service/updateProfile` und `conversation-action/updateGroupInfo` nehmen nur noch `https://<eigener Host>/v1/storage/buckets/<media>/files/<id>/view` an (`ownMediaFileId`). | Server |
+| M | `hideEmail` | Ist es gesetzt, ist `email` im Member-Doc leer (`setHideEmail`, alle Stellen, die Member-Docs anlegen). Bestand über `harden-review-224.js --step=emails`: 2 versteckte und 7 Kind-Mitglieder mit E-Mail. | Server |
+| M | `fix-permissions.js` | Standard ist jetzt `--phase2=write`. Der Dry-Run gegen Live ergibt 0 Änderungen. Außerdem: `harden-permissions.js` hätte Claims wieder mit `update` fürs Ziel versehen (K-A); das ist korrigiert. | Skript |
+| H-2 | JWT im Klartext | `MediaHttpClient` schickt das JWT nur an denselben https-Origin wie `appwriteEndpoint` (Host, Port, keine Zugangsdaten in der URL) und folgt dabei keinen Weiterleitungen. | App |
+| M | Stille Fehler | `moderateMessage` prüft den `statusCode`. Genehmigen, Ablehnen, Archivieren, Löschen und Anpinnen laufen über `runReportingErrors`. Leere E-Mails erzeugen keine leere Zeile mehr. | App |
+
+**Offen bzw. bewusst zurückgestellt:**
+- GIFs von Tenor/Giphy/Klipy laden weiter automatisch (IP an die Anbieter). Zu klären ist, ob sie erst nach Antippen laden sollen.
+- Die Punkte der Stufe „niedrig“ aus dem Bericht.
+
+### Rollout (nach Freigabe)
+
+Die Server-Fixes wirken auch für die aktuelle App.
+
+1. ```
+   node deploy-functions.js --only=process-my-invitations,admin-member-action,on-new-report,self-service,conversation-action
+   ```
+   Erst den Dry-Run, danach `--confirm`, und die `deploymentId` prüfen.
+2. ```
+   node harden-review-224.js
+   ```
+   Den Dry-Run prüfen. Vorher sicherstellen, dass die Teams `sup_<orgId>` der betroffenen Orgs existieren. Danach `--confirm=<projectId>`; das Backup landet in `backups/review224-<ts>.json`.
+3. **App:** mit dem nächsten Release (Android und Web per `npm run deploy-web`).
+
+### Tests
+
+- `node appwrite/test-functions-mock.cjs`: alle Suites OK, neu sind die Blöcke für H-4, Rollen, `approveChild`, Meldungen, `hideEmail` und Bild-Hosts.
+- `flutter test` (27 Tests), `flutter analyze` (keine neuen Hinweise) und `flutter build web` sind grün.
+- **Live, nach dem Deploy:**
+  - P1: Ein Guardian stimmt einer Kind-Einladung zu.
+  - P2: E-Mail verstecken und wieder anzeigen; danach die Mitgliederliste ansehen.
+  - P3: Einen Moderator absetzen und prüfen, dass er die Meldungen nicht mehr sieht.
+  - P4: Ein Profilbild ändern.

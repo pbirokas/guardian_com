@@ -440,6 +440,27 @@ async function createConv(db, { orgId, callerId, participantUids, status, name, 
   return doc;
 }
 
+
+/**
+ * File-ID aus einer Media-URL — nur, wenn die URL per https auf DIESEN
+ * Appwrite-Server und den Media-Bucket zeigt (Release-Review 224): sonst
+ * laden alle Org-Mitglieder das Bild von einem fremden Host (IP-Abfluss).
+ */
+function ownMediaFileId(url) {
+  let u;
+  let ep;
+  try {
+    u = new URL(String(url));
+    ep = new URL(String(process.env.APPWRITE_ENDPOINT || '').replace(/^http:\/\//, 'https://'));
+  } catch (_) {
+    return null;
+  }
+  if (u.protocol !== 'https:' || u.host !== ep.host || u.username || u.password) return null;
+  const m = u.pathname.match(/^(?:\/v1)?\/storage\/buckets\/([^/]+)\/files\/([^/]+)\/view$/);
+  if (!m || m[1] !== BUCKET_MEDIA) return null;
+  return m[2];
+}
+
 /**
  * Gruppenbild absichern (docs/security/media-bucket-hardening.md §3): Die Datei
  * muss im Media-Bucket liegen und vom Aufrufer hochgeladen sein
@@ -448,11 +469,11 @@ async function createConv(db, { orgId, callerId, participantUids, status, name, 
  * `team(convId)` und der Uploader; Nicht-read-Rechte bleiben.
  */
 async function secureGroupImage(storage, url, convId, callerId) {
-  const m = String(url).match(/\/storage\/buckets\/([^/?\s]+)\/files\/([^/?\s]+)\/view(?:\?|$)/);
-  if (!m || m[1] !== BUCKET_MEDIA) throw new HttpError(400, 'Invalid imageUrl');
+  const fileId = ownMediaFileId(url);
+  if (!fileId) throw new HttpError(400, 'Invalid imageUrl');
   let file;
   try {
-    file = await storage.getFile(BUCKET_MEDIA, m[2]);
+    file = await storage.getFile(BUCKET_MEDIA, fileId);
   } catch (e) {
     if (e?.code === 404) throw new HttpError(400, 'Invalid imageUrl');
     throw e;

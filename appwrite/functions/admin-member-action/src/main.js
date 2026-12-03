@@ -6,7 +6,7 @@
  *  - inviteByEmail  : Einladen per E-Mail inkl. Lookup (Admin/Mod) — Client liest keine fremden users-Docs
  *  - updateRole     : Rolle eines Mitglieds ändern (Admin/Mod)
  *  - transferAdmin  : Admin-Rolle übertragen (nur Admin)
- *  - approveChild   : Kind-Einladung bestätigen (Admin/Mod)
+ *  - approveChild   : ausstehende Kind-Einladung bestätigen (Guardian oder Admin/Mod)
  *  - updateGuardians: Guardians eines Kindes aktualisieren (Admin/Mod)
  *  - removeMember   : Mitglied entfernen (Admin/Mod)
  *  - leaveOrg       : Organisation verlassen (eigener Aufruf)
@@ -18,8 +18,8 @@
  *  - Caller wird über x-appwrite-user-id identifiziert (Appwrite setzt diesen Header)
  *  - Berechtigung wird serverseitig gegen den members-Doc des Callers geprüft
  *  - DB-Operationen laufen mit API-Key (umgeht collection-level Permissions)
- *  - Mit `audit: true` (App ab Phase 2) schreibt die Function den Audit-Eintrag
- *    selbst (Akteur aus dem Member-Doc); ältere Apps protokollieren noch selbst.
+ *  - Die Function schreibt den Audit-Eintrag IMMER (Akteur aus dem Member-Doc;
+ *    `audit: true` alter Apps wird ignoriert).
  *  - Neue Member-Docs: `read team(org_<orgId>)` + `read user(uid)` +
  *    `read user(guardian)`; aktive Mitglieder kommen sofort ins Org-Team
  *    (sync-supervisor-team gleicht danach ab).
@@ -84,9 +84,11 @@ module.exports = async ({ req, res, log, error }) => {
   const callerRole  = callerActive ? (callerMember.role ?? null) : null;
   const isAdmin     = callerRole === 'admin';
   const isAdminOrMod = isAdmin || callerRole === 'moderator';
-  const audit = body.audit === true
-    ? (auditAction, details) => writeAudit(db, orgId, callerMember, auditAction, details, error)
-    : async () => {};
+  // Audit IMMER serverseitig (Release-Review 224): früher nur mit
+  // `audit: true` — ein direkter API-Aufruf ohne den Schalter blieb so
+  // unprotokolliert. Clients können audit_log seit Phase 2 nicht mehr schreiben,
+  // doppelte Einträge alter Apps gibt es also nicht.
+  const audit = (auditAction, details) => writeAudit(db, orgId, callerMember, auditAction, details, error);
 
   switch (action) {
     // ── addMember ────────────────────────────────────────────────────────────
@@ -143,14 +145,25 @@ module.exports = async ({ req, res, log, error }) => {
 
       // Kind-Konten dürfen nie eine andere Rolle als `child` haben. Bisher nur
       // client-seitig geprüft (las dafür fremde users-Docs) → jetzt hier.
-      if (newRole !== 'child') {
-        try {
-          const targetUser = await db.getDocument(DB_ID, COL_USERS, targetUid);
-          if (targetUser.isChild) return res.json({ error: 'child_account_role_locked' }, 400);
-        } catch (_) { /* kein users-Doc → kein Kind-Konto bekannt */ }
+      const targetUser = await db.getDocument(DB_ID, COL_USERS, targetUid).catch(() => null);
+      if (newRole !== 'child' && targetUser?.isChild) {
+        return res.json({ error: 'child_account_role_locked' }, 400);
+      }
+      // Ein Erwachsenen-Konto zum Kind machen (→ Guardians lesen seine Chats
+      // mit) darf nur der Admin, nicht ein Moderator (Release-Review 224).
+      if (newRole === 'child' && !isAdmin && !targetUser?.isChild) {
+        return res.json({ error: 'Only admin can set child role for adult accounts' }, 403);
       }
 
-      await db.updateDocument(DB_ID, COL_MEMBERS, memberId, { role: newRole });
+      // Guardians gibt es nur für Kinder: wer nicht mehr Kind ist, verliert sie
+      // — sonst lesen sie über die Conv-Teams weiter mit (Release-Review 224).
+      const roleUpdate = { role: newRole };
+      if (oldRole === 'child' && newRole !== 'child' && (memberDoc.guardianUids ?? []).length) {
+        roleUpdate.guardianUids = [];
+      }
+      // Kind-Rollen speichern keine E-Mail (DSGVO, wie beim Anlegen).
+      if (newRole === 'child' && memberDoc.email) roleUpdate.email = '';
+      await db.updateDocument(DB_ID, COL_MEMBERS, memberId, roleUpdate);
 
       await removeMembership(db, targetUid, orgId, oldRole, log);
       await addMembership(db, targetUid, orgId, newRole, log);
@@ -205,10 +218,20 @@ module.exports = async ({ req, res, log, error }) => {
 
     // ── approveChild ─────────────────────────────────────────────────────────
     case 'approveChild': {
-      if (!isAdminOrMod) return res.json({ error: 'Forbidden' }, 403);
       if (!targetUid) return res.json({ error: 'targetUid required' }, 400);
-
       const memberId = `${orgId}_${targetUid}`;
+      const childDoc = await db.getDocument(DB_ID, COL_MEMBERS, memberId).catch(() => null);
+      if (!childDoc || childDoc.uid !== targetUid) return res.json({ error: 'Member not found' }, 404);
+      // Zustimmen dürfen Admin/Mod und die Guardians des Kindes (die App zeigt
+      // ihnen „Wartet auf deine Zustimmung“; Guardians setzt nur Admin/Mod bzw.
+      // der Server, siehe validGuardians). Nur für ausstehende Kinder
+      // (Release-Review 224).
+      const isItsGuardian = callerActive && (childDoc.guardianUids ?? []).includes(callerId);
+      if (!isAdminOrMod && !isItsGuardian) return res.json({ error: 'Forbidden' }, 403);
+      if (childDoc.role !== 'child' || childDoc.status !== 'pending') {
+        return res.json({ error: 'not_pending_child' }, 400);
+      }
+
       await db.updateDocument(DB_ID, COL_MEMBERS, memberId, { status: 'active' });
       await addToOrgTeam(teams, orgId, targetUid, error);
 
@@ -515,8 +538,8 @@ async function addMemberCore(db, { teams, orgId, targetUid, requested, isAdmin, 
     orgId,
     uid: targetUid,
     displayName: targetUser.displayName ?? targetUser.email ?? targetUid,
-    // Email nur für Nicht-Kinder (DSGVO, siehe inviteMember im Client).
-    email: isChild ? '' : (targetUser.email ?? ''),
+    // Email nur für Nicht-Kinder (DSGVO) und nur ohne hideEmail (Review 224).
+    email: isChild || targetUser.hideEmail ? '' : (targetUser.email ?? ''),
     ...(targetUser.photoUrl ? { photoUrl: targetUser.photoUrl } : {}),
     role,
     joinedAt: new Date().toISOString(),

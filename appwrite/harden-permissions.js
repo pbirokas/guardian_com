@@ -12,8 +12,9 @@
  *   - Read-Receipts:    read/update/delete = user(uid)     (Altstand; seit den
  *                       Lesestatus-Häkchen setzt share-read-receipts.js
  *                       read user(uid) + read team(convId) — wird hier akzeptiert)
- *   - Claim-Requests:   read/delete = user(from), read/update = user(to)
- *                       (wie on-claim-request)
+ *   - Claim-Requests:   read/delete = user(from), read = user(to)
+ *                       (wie on-claim-request, Release-Review 224)
+ *   - Reports:          read/update = team(sup_orgId), read = user(Melder)
  *
  * Zusätzlich zählt jede Phase Dokumente mit BREITEN Rechten (`users`/`any`/
  * `guests`) in der ACL — die müssen vor dem Entzug der Collection-Rechte
@@ -105,12 +106,13 @@ function pollPerms(convId, createdBy) {
   return perms;
 }
 
-function reportPerms(supervisorUids, reportedByUid) {
-  const perms = [];
-  for (const uid of supervisorUids) {
-    perms.push(Permission.read(Role.user(uid)));
-    perms.push(Permission.update(Role.user(uid)));
-  }
+// Wie on-new-report: Aufsichts-Team statt Momentaufnahme einzelner uids
+// (Release-Review 224) — abgesetzte Moderatoren verlieren den Zugriff.
+function reportPerms(orgId, reportedByUid) {
+  const perms = [
+    Permission.read(Role.team(`sup_${orgId}`)),
+    Permission.update(Role.team(`sup_${orgId}`)),
+  ];
   if (reportedByUid) perms.push(Permission.read(Role.user(reportedByUid)));
   return perms;
 }
@@ -125,11 +127,11 @@ function claimPerms(fromUid, toUid) {
   if (!fromUid || !toUid) return [];
   const f = Role.user(fromUid);
   const t = Role.user(toUid);
-  // Kein update für den Anfragenden (sonst Selbst-Bestätigung, siehe
-  // on-claim-request / on-claim-confirmed).
+  // Kein update für niemanden (Release-Review 224, K-A): das Ziel könnte
+  // sonst `toUid` umschreiben; den Status setzt nur self-service/respondClaim.
   return [
     Permission.read(f), Permission.delete(f),
-    Permission.read(t), Permission.update(t),
+    Permission.read(t),
   ];
 }
 
@@ -353,13 +355,7 @@ async function main() {
       console.error(`  ✗ Report ${report.$id} ohne orgId — übersprungen`);
       return;
     }
-    const supervisors = [
-      ...new Set([
-        ...(report.orgAdminUid ? [report.orgAdminUid] : []),
-        ...(supervisorsByOrg.get(orgId) ?? []),
-      ]),
-    ].filter(Boolean);
-    const desired = reportPerms(supervisors, report.reportedByUid);
+    const desired = reportPerms(orgId, report.reportedByUid);
     if (samePerms(report.$permissions, desired)) return;
     reportUpdated++;
     if (!DRY) {

@@ -33,7 +33,7 @@ class Teams {
   async deleteMembership(id, mid) { teamsStore[id].delete(mid.split(':')[1]); }
 }
 const deletedAuth = [];
-class Users { async get(id) { return { email: `${id}@X.de`, name: `Name ${id}` }; } async delete(id) { deletedAuth.push(id); } }
+class Users { async get(id) { return { email: `${id}@X.de`, name: `Name ${id}`, emailVerification: true }; } async delete(id) { deletedAuth.push(id); } }
 class Client { setEndpoint() { return this; } setProject() { return this; } setKey() { return this; } }
 const Query = { equal: (a, v) => ({ t: 'equal', a, v: [].concat(v) }), contains: (a, v) => ({ t: 'contains', a, v: [].concat(v) }), notEqual: (a, v) => ({ t: 'notEqual', a, v: [].concat(v) }), lessThan: (a, v) => ({ t: 'lessThan', a, v: [v] }), limit: () => ({ t: 'limit' }), cursorAfter: () => ({ t: 'c' }) };
 const Role = { user: (u) => `user:${u}`, team: (t) => `team:${t}`, users: () => 'users' };
@@ -444,7 +444,8 @@ const call = async (fn, caller, body, event) => {
 
   // ── Release-Review 182: Einladungen, Eltern-Zustimmung, adminUid ─────────
   const created = {};
-  Users.prototype.get = async (id) => ({ $id: id, email: `${id}@x.de`, $createdAt: created[id] ?? '2026-01-01T00:00:00.000Z' });
+  const unverified = new Set();
+  Users.prototype.get = async (id) => ({ $id: id, email: `${id}@x.de`, emailVerification: !unverified.has(id), $createdAt: created[id] ?? '2026-01-01T00:00:00.000Z' });
   store.organizations.o9 = { $id: 'o9', adminUid: 'A9', memberUids: ['A9', 'M9', 'G9'] };
   const mem9 = (uid, role, extra = {}) => ({ $id: `o9_${uid}`, orgId: 'o9', uid, role, status: 'active', guardianUids: [], ...extra });
   Object.assign(store.members, { o9_A9: mem9('A9', 'admin'), o9_M9: mem9('M9', 'moderator'), o9_G9: mem9('G9', 'member') });
@@ -468,6 +469,14 @@ const call = async (fn, caller, body, event) => {
   await call(pmi, 'X4', {}); assert.equal(store.members.o9_X4.role, 'moderator');
   invite('i5', 'M9', { email: 'x5@x.de', role: 'member', invitedByUid: 'M9' });
   await call(pmi, 'X5', {}); assert.equal(store.members.o9_X5.role, 'member');
+  // H-4 (Review 224): unbestätigte E-Mail (z. B. per API umgestellt) löst keine Einladung ein
+  invite('i5u', 'A9', { email: 'x5u@x.de', role: 'moderator', invitedByUid: 'A9' });
+  unverified.add('X5U');
+  Users.prototype.get = ((orig) => async (id) => ({ ...(await orig(id)), email: id === 'X5U' ? 'x5u@x.de' : `${id}@x.de` }))(Users.prototype.get);
+  await call(pmi, 'X5U', {});
+  assert.equal(store.invitations.i5u.status, 'pending'); assert.equal(store.members.o9_X5U, undefined);
+  unverified.delete('X5U');
+  await call(pmi, 'X5U', {}); assert.equal(store.members.o9_X5U.role, 'moderator');
   // Kind-Einladung an ein schon bestehendes Erwachsenen-Konto → invalid, kein isChild
   store.users.X6 = { $id: 'X6', displayName: 'X6' };
   invite('i6', 'M9', { email: 'x6@x.de', role: 'child', invitedByUid: 'M9', guardianUids: ['G9'] });
@@ -684,7 +693,9 @@ const call = async (fn, caller, body, event) => {
   assert.ok(teamsStore.org_p2.has('PQ'));
   const auditBefore = Object.keys(store.audit_log).length;
   await call(amaP, 'PA', { action: 'removeMember', orgId: 'p2', targetUid: 'PQ' });
-  assert.equal(Object.keys(store.audit_log).length, auditBefore); // alte App: kein Server-Audit
+  // Review 224: Audit IMMER, auch ohne `audit: true` (direkter API-Aufruf)
+  assert.equal(Object.keys(store.audit_log).length, auditBefore + 1);
+  for (const k of Object.keys(store.audit_log)) if (store.audit_log[k].action === 'memberRemoved') delete store.audit_log[k];
   store.members.p2_PQ = pmem('PQ', 'member');
   await call(amaP, 'PA', { action: 'removeMember', orgId: 'p2', targetUid: 'PQ', audit: true });
   const rm = Object.values(store.audit_log).find((a) => a.action === 'memberRemoved');
@@ -705,6 +716,7 @@ const call = async (fn, caller, body, event) => {
   // ── Media-Bucket-Härtung (docs/security/media-bucket-hardening.md) ──
   const B = '6a02e524000954c9f1de';
   const furl = (id, b = B) => `https://appwrite.x/v1/storage/buckets/${b}/files/${id}/view?project=p`;
+  process.env.APPWRITE_ENDPOINT = 'https://appwrite.x/v1'; // Host-Prüfung der Bild-URLs (Review 224)
   const macl = require(path.join(FN, 'sync-media-acl', 'src', 'media-acl.js'));
   assert.equal(macl.fileIdFromUrl(furl('f1')), 'f1');
   assert.equal(macl.fileIdFromUrl(furl('f1', 'otherBucket')), null);
@@ -753,6 +765,16 @@ const call = async (fn, caller, body, event) => {
   assert.equal(r.s, 403);
   r = await call(ssM, 'MX', { action: 'updateProfile', displayName: 'MX', photoUrl: furl('x', 'otherBucket') });
   assert.equal(r.s, 400);
+  // Review 224: eigene Datei, aber fremder Host / http → abgelehnt
+  files.myHostPhoto = { $permissions: ['read("user:MX")', 'delete("user:MX")'] };
+  for (const bad of [
+    `https://evil.example/v1/storage/buckets/${B}/files/myHostPhoto/view?project=p`,
+    `http://appwrite.x/v1/storage/buckets/${B}/files/myHostPhoto/view?project=p`,
+    `https://appwrite.x@evil.example/v1/storage/buckets/${B}/files/myHostPhoto/view`,
+  ]) {
+    r = await call(ssM, 'MX', { action: 'updateProfile', displayName: 'MX', photoUrl: bad });
+    assert.equal(r.s, 400, bad);
+  }
   // unveränderte Alt-URL (nur Name ändern) bleibt erlaubt
   r = await call(ssM, 'MX', { action: 'updateProfile', displayName: 'MX neu', photoUrl: furl('chatImgOfOther') });
   assert.equal(r.s, 200, JSON.stringify(r));
@@ -774,6 +796,9 @@ const call = async (fn, caller, body, event) => {
   r = await call(caM, 'A', { action: 'updateGroupInfo', convId: 'gm1', imageUrl: furl('grpForeign') });
   assert.equal(r.s, 403);
   assert.deepEqual(files.grpForeign.$permissions, ['read("team:other")', 'delete("user:F")']);
+  r = await call(caM, 'A', { action: 'updateGroupInfo', convId: 'gm1',
+    imageUrl: `https://evil.example/v1/storage/buckets/${B}/files/grpOwn/view?project=p` });
+  assert.equal(r.s, 400); // Review 224: fremder Host
   assert.equal(store.conversations.gm1.imageUrl, furl('grpOwn'));
   console.log('conversation-action updateGroupInfo Media OK');
 
@@ -910,4 +935,64 @@ const call = async (fn, caller, body, event) => {
   await call(scpH, null, store.conversations.cvH, 'databases.guardian.collections.conversations.documents.cvH.update');
   assert.ok(!teamsStore.cvH.has('HE'));
   console.log('removeMember H-1 OK');
+
+  // ── Release-Review 224, Paket 2 ────────────────────────────────────────────
+  const ama2 = load('admin-member-action');
+  store.organizations.oR = { $id: 'oR', adminUid: 'RAd', memberUids: ['RAd', 'RMo', 'RAu', 'RKi', 'RGu'] };
+  const memR = (uid, role, extra = {}) => ({ $id: `oR_${uid}`, orgId: 'oR', uid, role, status: 'active', guardianUids: [], email: `${uid}@x`, ...extra });
+  Object.assign(store.members, {
+    oR_RAd: memR('RAd', 'admin'), oR_RMo: memR('RMo', 'moderator'), oR_RAu: memR('RAu', 'member'),
+    oR_RKi: memR('RKi', 'child', { guardianUids: ['RGu'], email: '' }), oR_RGu: memR('RGu', 'member'),
+  });
+  store.users.RAu = { $id: 'RAu', email: 'RAu@x' };
+  store.users.RKi = { $id: 'RKi', isChild: false };
+  // Moderator macht Erwachsenen zum Kind → verboten; Admin darf, E-Mail fliegt raus
+  r = await call(ama2, 'RMo', { action: 'updateRole', orgId: 'oR', targetUid: 'RAu', payload: { newRole: 'child' } });
+  assert.equal(r.s, 403);
+  assert.equal(store.members.oR_RAu.role, 'member');
+  r = await call(ama2, 'RAd', { action: 'updateRole', orgId: 'oR', targetUid: 'RAu', payload: { newRole: 'child' } });
+  assert.equal(r.s, 200, JSON.stringify(r));
+  assert.equal(store.members.oR_RAu.email, '');
+  // Nie Kind: eigene Kinder, Guardian eines Kindes der Org, Admin/Mod anderswo
+  store.members.oR_RP1 = memR('RP1', 'member'); store.users.RP1 = { $id: 'RP1', verifiedChildUids: ['x'] };
+  store.members.oR_RP2 = memR('RP2', 'member'); store.users.RP2 = { $id: 'RP2' };
+  store.members.oOther_RP2 = { $id: 'oOther_RP2', orgId: 'oOther', uid: 'RP2', role: 'moderator', status: 'active' };
+  for (const [uid, reason] of [['RP1', 'has_children'], ['RP2', 'is_supervisor'], ['RGu', 'is_guardian']]) {
+    r = await call(ama2, 'RAd', { action: 'updateRole', orgId: 'oR', targetUid: uid, payload: { newRole: 'child' } });
+    assert.equal(r.s, 400, uid); assert.equal(r.b.reason, reason, uid);
+    assert.notEqual(store.members[`oR_${uid}`].role, 'child');
+  }
+  // Kind → Mitglied: Guardians werden entfernt
+  r = await call(ama2, 'RMo', { action: 'updateRole', orgId: 'oR', targetUid: 'RKi', payload: { newRole: 'member' } });
+  assert.equal(r.s, 200, JSON.stringify(r));
+  assert.deepEqual(store.members.oR_RKi.guardianUids, []);
+  console.log('updateRole Review 224 OK');
+
+  // approveChild: nur Admin/Mod (Guardian nur ablehnen); nur ausstehende Kinder
+  store.members.oR_RK2 = memR('RK2', 'child', { status: 'pending', guardianUids: ['RGu'], email: '' });
+  r = await call(ama2, 'RGu', { action: 'approveChild', orgId: 'oR', targetUid: 'RK2' });
+  assert.equal(r.s, 403);
+  r = await call(ama2, 'RMo', { action: 'approveChild', orgId: 'oR', targetUid: 'RK2' });
+  assert.equal(r.s, 200, JSON.stringify(r));
+  assert.equal(store.members.oR_RK2.status, 'active');
+  r = await call(ama2, 'RMo', { action: 'approveChild', orgId: 'oR', targetUid: 'RK2' });
+  assert.equal(r.s, 400); // nicht mehr ausstehend
+  console.log('approveChild Review 224 OK');
+
+  // on-new-report: ACL = team(sup_<orgId>) + Melder
+  assert.deepEqual([...store.reports.rp3.$permissions].sort(),
+    ['read("team:sup_o9")', 'read("user:G9")', 'update("team:sup_o9")']);
+  console.log('on-new-report sup-Team OK');
+
+  // self-service/setHideEmail: E-Mail verschwindet aus allen eigenen Member-Docs und kommt zurück
+  const ssH = load('self-service');
+  store.users.RGu = { $id: 'RGu', email: 'RGu@x', displayName: 'G' };
+  store.members.oZ_RGu = { $id: 'oZ_RGu', orgId: 'oZ', uid: 'RGu', role: 'member', status: 'active', email: 'RGu@x' };
+  r = await call(ssH, 'RGu', { action: 'setHideEmail', hideEmail: true });
+  assert.equal(r.s, 200, JSON.stringify(r));
+  assert.equal(store.members.oR_RGu.email, ''); assert.equal(store.members.oZ_RGu.email, '');
+  assert.equal(store.members.oR_RGu.hideEmail, true);
+  r = await call(ssH, 'RGu', { action: 'setHideEmail', hideEmail: false });
+  assert.equal(store.members.oR_RGu.email, 'RGu@x'); assert.equal(store.members.oR_RGu.hideEmail, false);
+  console.log('setHideEmail Review 224 OK');
 })().catch((e) => { console.error('FAIL', e); process.exit(1); });

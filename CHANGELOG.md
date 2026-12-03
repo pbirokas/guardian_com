@@ -4,6 +4,17 @@ Alle nennenswerten Änderungen an diesem Projekt werden hier dokumentiert.
 
 ---
 
+## 2026-12-03
+
+- **Sicherheit und Datenschutz: weitere Punkte aus der Prüfung seit Build 182.**
+  - **Einladungen:** Einladungen werden nur noch mit bestätigter E-Mail-Adresse angenommen. Wer seine E-Mail-Adresse nachträglich ändert, kann damit keine fremde Einladung mehr übernehmen.
+  - **Rollen:** Nur der Admin kann ein Erwachsenen-Konto zum Kind machen, und nie bei Eltern mit verknüpften Kindern, Guardians eines Kindes der Organisation oder Admins und Moderatoren. Wer nicht mehr Kind ist, hat keine Guardians mehr, die seine Chats mitlesen. Ausstehende Kinder bestätigen Admins und Moderatoren; Guardians sehen keinen Bestätigen-Knopf mehr, der bisher nur eine Fehlermeldung brachte, und können weiterhin ablehnen.
+  - **Meldungen:** Gemeldete Nachrichten sehen immer die aktuellen Admins und Moderatoren. Abgesetzte Moderatoren verlieren den Zugriff.
+  - **Änderungsprotokoll:** Es wird lückenlos geführt.
+  - **E-Mail verstecken:** Die Adresse wird jetzt wirklich nicht mehr gespeichert, wo andere Mitglieder sie lesen könnten. Bei Kindern war das ohnehin vorgesehen und gilt jetzt auch für ältere Einträge.
+  - **Profil- und Gruppenbilder:** Sie müssen auf dem eigenen Server liegen. Fremde Bildadressen, die IP-Adressen an Dritte schicken würden, werden abgelehnt.
+  - **App (ab dem nächsten Update):** Bilder werden nur noch verschlüsselt und nur vom eigenen Server angemeldet geladen. Genehmigen, Ablehnen, Archivieren, Löschen, Anpinnen und Moderieren zeigen bei Fehlern einen Hinweis, statt still zu scheitern.
+
 ## 2026-12-02
 
 - **Sicherheit: Eltern-Verknüpfungen, Eltern-Zustimmungen und entfernte Mitglieder abgesichert (Server, kein App-Update nötig).** Eine Prüfung aller Änderungen seit Build 182 hat Lücken gefunden:
@@ -14,7 +25,7 @@ Alle nennenswerten Änderungen an diesem Projekt werden hier dokumentiert.
 - **Sicherheit: Bilder, Sprachnachrichten und Dateien nur noch für Berechtigte (vorbereitet, noch nicht live).** Bisher konnte jeder, der den Link zu einem Chat-Bild, einer Sprachnachricht, einer Datei oder einem Profilbild kannte, sie ohne Anmeldung abrufen – auch Personen, die längst aus dem Chat entfernt wurden. Künftig sehen Chat-Anhänge nur die Mitglieder des Chats (inklusive Eltern und Moderation), Profilbilder nur Mitglieder derselben Organisationen und verknüpfte Eltern/Kinder. Die App lädt Medien dafür angemeldet; Dateien öffnen sich in der passenden App bzw. im Web als Download statt im Browser. Beim Abmelden wird der Bild-Zwischenspeicher geleert. Wird aktiv, sobald alle das App-Update haben.
 - **Abmelden beendet Push-Benachrichtigungen für dieses Gerät.** Bisher bekam ein Gerät nach dem Abmelden weiter die Benachrichtigungen des abgemeldeten Kontos – auf gemeinsam genutzten Geräten z. B. die Guardian-Hinweise der Eltern, während das Kind angemeldet war. Jetzt wird das Gerät beim Abmelden abgemeldet, und ein Gerät gehört immer nur zu einem Konto.
 - **Verständliche Fehler bei „Meine Verknüpfungen“ und „Meine Familie“.** Konnten Listen nicht geladen werden, sahen sie bisher einfach leer aus; jetzt erscheint ein Hinweis mit „Erneut versuchen“. Fehler beim Senden oder Bestätigen einer Eltern-Anfrage werden verständlich erklärt (z. B. wenn ein Admin oder Moderator kein Kind-Konto werden kann).
-- **Web-App lädt nichts mehr von Google-Servern.** Grafik-Engine und Schriften kommen jetzt vom eigenen Server; vorher wurden dafür Dateien von Google geladen (Nutzer-IPs an Dritte). Chinesische, japanische und koreanische Schriftzeichen werden in der Web-App deshalb nicht dargestellt.
+- **Web-App lädt nichts mehr von Google-Servern.** Grafik-Engine und Schriften kommen jetzt vom eigenen Server; vorher wurden dafür Dateien von Google geladen (Nutzer-IPs an Dritte). Ausnahme: GIFs aus der GIF-Suche kommen weiterhin direkt von den GIF-Anbietern. Chinesische, japanische und koreanische Schriftzeichen werden in der Web-App deshalb nicht dargestellt.
 - **Datenschutz: Bilder, Sprachnachrichten und Dateien werden mit der Aufbewahrungsfrist gelöscht.** Die automatische Löschung alter Nachrichten nach dem Aufbewahrungszeitraum der Organisation ließ die Anhänge bisher in der Ablage liegen. Jetzt werden sie zusammen mit der Nachricht gelöscht. Ein einmaliges Aufräumskript entfernt außerdem rund 2000 übrig gebliebene Dateien (überwiegend aus der Test- und Umstellungsphase im Mai/Juni 2026), die zu keiner Nachricht und keinem Profil- oder Gruppenbild mehr gehören. Kein App-Update nötig.
 - **Termin ohne Uhrzeit: Hinweis statt Stillstand.** Fehlten beim Anlegen oder Bearbeiten eines Termins Titel, Datum oder Uhrzeit, schloss sich der Dialog ohne Meldung und der Termin wurde nicht angelegt. Jetzt bleibt der Dialog offen, die fehlenden Angaben werden rot markiert und ein Hinweis erscheint. Außerdem löscht das Abbrechen der Endzeit-Auswahl keine bereits gewählte Endzeit mehr.
 

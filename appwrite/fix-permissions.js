@@ -25,11 +25,12 @@
  *   node fix-permissions.js --only=polls --rollback --confirm=<projectId>
  *        → Notfall: alte (breite) Rechte aus LEGACY_BEFORE wiederherstellen
  *   (--after-app-n / --phase3: seit 2026-11-26 immer aktiv, Flags ohne Wirkung)
- *   --phase2=read   Phase 2 Stufe 1: Collection-read auf organizations, members,
- *                   announcements weg (vorher restrict-org-data.js --confirm)
- *   --phase2=write  Phase 2 Stufe 3 (nach App N + minVersionCode): zusätzlich
- *                   alle Schreibrechte auf organizations/announcements/audit_log
- *                   weg, audit_log documentSecurity=true
+ *   --phase2=write  Standard (live seit 2026-12-02): Phase 2 Stufe 3 — kein
+ *                   Collection-read auf organizations/members/announcements, keine
+ *                   Schreibrechte auf organizations/announcements/audit_log,
+ *                   audit_log documentSecurity=true
+ *   --phase2=read   nur als Rollback-Zwischenstufe: Stufe 1 (Schreibrechte für
+ *                   alte Apps wieder da, Lesen weiter nur über Doc-ACLs)
  *   Ohne --rollback fügt das Skript nie Rechte hinzu (sonst --allow-widen).
  *   node fix-permissions.js --bootstrap --confirm=<projectId>
  *        → einmalige Alt-Schritte (Media-Bucket, pendingReportsCount-Attribut)
@@ -150,7 +151,9 @@ if (PHASE3) {
 // Doc-ACL an; mit documentSecurity=true sähe sie nur noch der Autor.
 // Stufe 3 (`--phase2=write`, nach App N + minVersionCode): Schreiben nur über
 // org-action / admin-member-action.
-const PHASE2 = argValue('phase2');
+// Seit 2026-12-02 ist Stufe 3 live (Build 205, minVersionCode 205) → Standard
+// `write`; `--phase2=read` nur noch als Rollback-Zwischenstufe (Release-Review 224).
+const PHASE2 = argValue('phase2') ?? 'write';
 if (PHASE2 && !['read', 'write'].includes(PHASE2)) {
   console.error('✗ --phase2=read oder --phase2=write');
   process.exit(1);

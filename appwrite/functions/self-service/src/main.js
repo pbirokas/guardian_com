@@ -140,9 +140,22 @@ const ACTIONS = {
 
   async setHideEmail({ db, callerId, body }) {
     if (typeof body.hideEmail !== 'boolean') throw new HttpError(400, 'hideEmail must be boolean');
-    const updates = { hideEmail: body.hideEmail };
-    await db.updateDocument(DB_ID, COL_USERS, callerId, updates);
-    await updateOwnMemberDocs(db, callerId, updates);
+    const user = await db.updateDocument(DB_ID, COL_USERS, callerId, { hideEmail: body.hideEmail });
+    // Versteckt heißt: die E-Mail steht gar nicht im Member-Doc — das ist für
+    // die ganze Org per API lesbar, ein reines Anzeige-Flag schützt nichts
+    // (Release-Review 224). Kind-Konten/-Rollen speichern nie eine E-Mail.
+    let cursor = null;
+    while (true) {
+      const q = [Query.equal('uid', callerId), Query.limit(100)];
+      if (cursor) q.push(Query.cursorAfter(cursor));
+      const { documents } = await db.listDocuments(DB_ID, COL_MEMBERS, q);
+      await Promise.allSettled(documents.map((m) => db.updateDocument(DB_ID, COL_MEMBERS, m.$id, {
+        hideEmail: body.hideEmail,
+        email: memberEmail(user, m.role),
+      })));
+      if (documents.length < 100) break;
+      cursor = documents[documents.length - 1].$id;
+    }
     return {};
   },
 
@@ -229,7 +242,7 @@ const ACTIONS = {
       orgId,
       uid: callerId,
       displayName: user.displayName,
-      email: user.email ?? '',
+      email: memberEmail(user, 'admin'),
       ...(user.photoUrl ? { photoUrl: user.photoUrl } : {}),
       role: 'admin',
       joinedAt: now,
@@ -465,6 +478,12 @@ async function ownMemberId(db, orgId, uid) {
  * Alle eigenen Member-Docs (Index `uid_idx`) — auch die von Kindern, deren
  * membershipsJson nicht jede Org enthält.
  */
+/** E-Mail fürs Member-Doc: leer bei hideEmail, Kind-Konto oder Kind-Rolle. */
+function memberEmail(user, role) {
+  if (!user || user.hideEmail || user.isChild || role === 'child') return '';
+  return user.email ?? '';
+}
+
 async function updateOwnMemberDocs(db, uid, updates) {
   let cursor = null;
   while (true) {
@@ -491,13 +510,34 @@ function parseJsonArray(raw) {
 
 const BUCKET_MEDIA = '6a02e524000954c9f1de';
 
+
+/**
+ * File-ID aus einer Media-URL — nur, wenn die URL per https auf DIESEN
+ * Appwrite-Server und den Media-Bucket zeigt (Release-Review 224): sonst
+ * laden alle Org-Mitglieder das Bild von einem fremden Host (IP-Abfluss).
+ */
+function ownMediaFileId(url) {
+  let u;
+  let ep;
+  try {
+    u = new URL(String(url));
+    ep = new URL(String(process.env.APPWRITE_ENDPOINT || '').replace(/^http:\/\//, 'https://'));
+  } catch (_) {
+    return null;
+  }
+  if (u.protocol !== 'https:' || u.host !== ep.host || u.username || u.password) return null;
+  const m = u.pathname.match(/^(?:\/v1)?\/storage\/buckets\/([^/]+)\/files\/([^/]+)\/view$/);
+  if (!m || m[1] !== BUCKET_MEDIA) return null;
+  return m[2];
+}
+
 /** Datei muss im Media-Bucket liegen und vom Aufrufer hochgeladen sein. */
 async function requireOwnMediaFile(storage, url, callerId) {
-  const m = String(url).match(/\/storage\/buckets\/([^/?\s]+)\/files\/([^/?\s]+)\/view(?:\?|$)/);
-  if (!m || m[1] !== BUCKET_MEDIA) throw new HttpError(400, 'Invalid photoUrl');
+  const fileId = ownMediaFileId(url);
+  if (!fileId) throw new HttpError(400, 'Invalid photoUrl');
   let file;
   try {
-    file = await storage.getFile(BUCKET_MEDIA, m[2]);
+    file = await storage.getFile(BUCKET_MEDIA, fileId);
   } catch (e) {
     if (e?.code === 404) throw new HttpError(400, 'Invalid photoUrl');
     throw e;

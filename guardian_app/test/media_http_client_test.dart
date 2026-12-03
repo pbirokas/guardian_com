@@ -77,7 +77,7 @@ void main() {
     MediaHttpClient build(_Recorder authed, _Recorder plain, MediaAuth auth) =>
         MediaHttpClient(
           auth: auth,
-          appwriteHost: _host,
+          appwriteOrigin: Uri.parse('https://$_host/v1'),
           authedInner: authed.client,
           plainInner: plain.client,
           sendJwtFirst: true,
@@ -101,6 +101,31 @@ void main() {
       expect(authed.requests, isEmpty);
       expect(plain.requests.single.headers.containsKey(appwriteJwtHeader),
           isFalse);
+    });
+
+    test('http, fremder Port oder userinfo auf dem Appwrite-Host: kein JWT',
+        () async {
+      final authed = _Recorder((_, _) => http.Response('img', 200));
+      final plain = _Recorder((_, _) => http.Response('x', 200));
+      final c = build(authed, plain, MediaAuth(createJwt: () async => 'j1'));
+      for (final u in [
+        'http://$_host/v1/storage/buckets/b/files/f/view',
+        'https://$_host:8443/v1/storage/buckets/b/files/f/view',
+        'https://user@$_host/v1/storage/buckets/b/files/f/view',
+      ]) {
+        await c.get(Uri.parse(u));
+      }
+      expect(authed.requests, isEmpty);
+      expect(plain.requests.every((r) => !r.headers.containsKey(appwriteJwtHeader)),
+          isTrue);
+    });
+
+    test('authentifizierte Requests folgen keinen Weiterleitungen', () async {
+      final authed = _Recorder((_, _) => http.Response('img', 200));
+      final plain = _Recorder((_, _) => http.Response('x', 200));
+      final c = build(authed, plain, MediaAuth(createJwt: () async => 'j1'));
+      await c.get(_mediaUrl);
+      expect(authed.requests.single.followRedirects, isFalse);
     });
 
     test('401 → genau ein Retry mit frischem JWT', () async {
@@ -144,7 +169,7 @@ void main() {
       final plain = _Recorder((_, _) => http.Response('x', 200));
       final c = MediaHttpClient(
         auth: MediaAuth(createJwt: () async => 'jw'),
-        appwriteHost: _host,
+        appwriteOrigin: Uri.parse('https://$_host/v1'),
         authedInner: authed.client,
         plainInner: plain.client,
         sendJwtFirst: false,

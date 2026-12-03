@@ -312,6 +312,7 @@
   },
   "childActivityNotifications": "Kind-Aktivität Benachrichtigungen",
   "pendingChildSubtitle": "Wartet auf deine Zustimmung",
+  "pendingChildGuardianSubtitle": "Wartet auf Bestätigung durch die Organisation",
   "approveChildTooltip": "Zustimmen",
   "memberAdded": "{name} wurde hinzugefügt.",
   "@memberAdded": {

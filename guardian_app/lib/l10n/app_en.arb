@@ -312,6 +312,7 @@
   },
   "childActivityNotifications": "Child activity notifications",
   "pendingChildSubtitle": "Awaiting your approval",
+  "pendingChildGuardianSubtitle": "Awaiting approval by the organization",
   "approveChildTooltip": "Approve",
   "memberAdded": "{name} has been added.",
   "@memberAdded": {

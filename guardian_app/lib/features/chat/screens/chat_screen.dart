@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:audioplayers/audioplayers.dart';
 import 'package:emoji_picker_flutter/emoji_picker_flutter.dart';
+import '../../../core/utils/report_errors.dart';
 import '../../../core/media/media_access.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import '../../auth/providers/auth_provider.dart';
@@ -888,7 +889,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                                   ? selected.add(m.uid)
                                   : selected.remove(m.uid)),
                           title: Text(m.displayName),
-                          subtitle: Text(m.email,
+                          subtitle: m.email.isEmpty ? null : Text(m.email,
                               style: const TextStyle(fontSize: 12)),
                           secondary: UserAvatar(
                             radius: 16,
@@ -974,7 +975,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                             textStyle: const TextStyle(fontSize: 14),
                           ),
                           title: Text(m.displayName),
-                          subtitle: Text(m.email,
+                          subtitle: m.email.isEmpty ? null : Text(m.email,
                               style: const TextStyle(fontSize: 12)),
                           trailing: canManage && !isSelf
                               ? IconButton(
@@ -1285,9 +1286,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
             _PinnedMessageBanner(
               text: conv.pinnedMessageText ?? '',
               canManage: isModeratorOrAdmin,
-              onUnpin: () => ref
-                  .read(chatServiceProvider)
-                  .unpinMessage(widget.chatId),
+              onUnpin: () => runReportingErrors(context,
+                  () => ref.read(chatServiceProvider).unpinMessage(widget.chatId)),
             ),
           if (scheduledMessages.isNotEmpty)
             _ScheduledMessagesBanner(
@@ -1464,16 +1464,13 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                               ? () {
                                   final isPinned =
                                       conv.pinnedMessageId == msg.id;
-                                  if (isPinned) {
-                                    ref
-                                        .read(chatServiceProvider)
-                                        .unpinMessage(widget.chatId);
-                                  } else {
-                                    ref
-                                        .read(chatServiceProvider)
-                                        .pinMessage(widget.chatId, msg.id,
-                                            msg.text);
-                                  }
+                                  final chat = ref.read(chatServiceProvider);
+                                  runReportingErrors(
+                                      context,
+                                      () => isPinned
+                                          ? chat.unpinMessage(widget.chatId)
+                                          : chat.pinMessage(
+                                              widget.chatId, msg.id, msg.text));
                                 }
                               : null,
                           isPinned: conv?.pinnedMessageId == msg.id,

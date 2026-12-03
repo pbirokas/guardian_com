@@ -32,7 +32,7 @@ final mediaAuth = MediaAuth();
 
 final _mediaClient = MediaHttpClient(
   auth: mediaAuth,
-  appwriteHost: Uri.parse(appwriteEndpoint).host,
+  appwriteOrigin: Uri.parse(appwriteEndpoint),
   authedInner: createAuthedMediaClient(),
   plainInner: http.Client(),
   sendJwtFirst: mediaSendJwtFirst,

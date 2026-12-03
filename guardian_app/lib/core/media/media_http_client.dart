@@ -79,9 +79,15 @@ class MediaAuth {
   }
 }
 
-/// HTTP-Client für Medien: authentifiziert Requests an den Appwrite-Host,
-/// alle anderen Hosts (Tenor, Giphy, Klipy …) laufen unverändert über
+/// HTTP-Client für Medien: authentifiziert Requests an den Appwrite-Server,
+/// alle anderen URLs (Tenor, Giphy, Klipy …) laufen unverändert über
 /// [plainInner]. Das JWT geht nie an Dritte.
+///
+/// „Appwrite-Server“ heißt: exakt derselbe Origin wie [appwriteOrigin] —
+/// https, gleicher Host, gleicher Port, keine Zugangsdaten in der URL. Eine
+/// Nachricht mit `http://<appwrite-host>/…` als Bild bekäme sonst das JWT im
+/// Klartext (Release-Review 224, H-2). Authentifizierte Requests folgen keinen
+/// Weiterleitungen, damit der Header nicht an ein anderes Ziel wandert.
 ///
 /// - [sendJwtFirst] = true (nativ): jeder Appwrite-Request trägt
 ///   `X-Appwrite-JWT`; bei 401 (abgelaufen) einmal mit frischem JWT.
@@ -93,7 +99,7 @@ class MediaAuth {
 class MediaHttpClient extends http.BaseClient {
   MediaHttpClient({
     required this.auth,
-    required this.appwriteHost,
+    required this.appwriteOrigin,
     required http.Client authedInner,
     required http.Client plainInner,
     required this.sendJwtFirst,
@@ -101,14 +107,14 @@ class MediaHttpClient extends http.BaseClient {
         _plain = plainInner;
 
   final MediaAuth auth;
-  final String appwriteHost;
+  final Uri appwriteOrigin;
   final bool sendJwtFirst;
   final http.Client _authed;
   final http.Client _plain;
 
   @override
   Future<http.StreamedResponse> send(http.BaseRequest request) async {
-    if (request.url.host != appwriteHost) return _plain.send(request);
+    if (!isAppwriteUrl(request.url)) return _plain.send(request);
 
     final first = _copy(request);
     if (sendJwtFirst) {
@@ -129,6 +135,14 @@ class MediaHttpClient extends http.BaseClient {
     return _authed.send(retry);
   }
 
+  /// Gehört [url] zum Appwrite-Server (gleicher https-Origin)?
+  bool isAppwriteUrl(Uri url) =>
+      url.scheme == 'https' &&
+      appwriteOrigin.scheme == 'https' &&
+      url.host.toLowerCase() == appwriteOrigin.host.toLowerCase() &&
+      url.port == appwriteOrigin.port &&
+      url.userInfo.isEmpty;
+
   /// JWT oder null (nicht eingeloggt/offline). Ohne JWT geht der Request
   /// trotzdem raus: solange der Bucket noch öffentlich ist, klappt er, und
   /// Dateien aus dem Cache brauchen ohnehin keinen Request.
@@ -144,8 +158,7 @@ class MediaHttpClient extends http.BaseClient {
   static http.BaseRequest _copy(http.BaseRequest request) {
     final copy = http.Request(request.method, request.url)
       ..headers.addAll(request.headers)
-      ..followRedirects = request.followRedirects
-      ..maxRedirects = request.maxRedirects
+      ..followRedirects = false
       ..persistentConnection = request.persistentConnection;
     if (request is http.Request && request.bodyBytes.isNotEmpty) {
       copy.bodyBytes = request.bodyBytes;

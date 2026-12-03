@@ -10,6 +10,7 @@ import 'package:showcaseview/showcaseview.dart';
 import 'package:guardian_app/l10n/app_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import '../../../core/utils/report_errors.dart';
 import '../../../core/models/announcement.dart';
 import '../../../core/models/org_audit_entry.dart';
 import '../../../core/models/app_user.dart';
@@ -750,10 +751,10 @@ class _ChatsTabState extends ConsumerState<_ChatsTab> {
             ref: ref,
             isAdminOrMod: canModerate,
             onArchive: canModerate
-                ? () => ref.read(chatServiceProvider).archiveConversation(convs[i].id)
+                ? () => runReportingErrors(context, () => ref.read(chatServiceProvider).archiveConversation(convs[i].id))
                 : null,
             onDelete: canModerate
-                ? () => ref.read(chatServiceProvider).deleteConversation(convs[i].id)
+                ? () => runReportingErrors(context, () => ref.read(chatServiceProvider).deleteConversation(convs[i].id))
                 : null,
           ),
           orElse: () => const SizedBox(),
@@ -879,13 +880,13 @@ class _ChatsTabState extends ConsumerState<_ChatsTab> {
                                 members: members,
                                 currentUid: currentUid,
                                 onApprove: () async {
-                                  await ref.read(chatServiceProvider).approveConversation(conv.id);
+                                  if (!await runReportingErrors(context, () => ref.read(chatServiceProvider).approveConversation(conv.id))) return;
                                   ref.invalidate(guardianPendingRequestsProvider(org.id));
                                   ref.invalidate(orgConversationsProvider(org.id));
                                   ref.invalidate(adminConversationsProvider(org.id));
                                 },
                                 onReject: () async {
-                                  await ref.read(chatServiceProvider).rejectConversation(conv.id);
+                                  if (!await runReportingErrors(context, () => ref.read(chatServiceProvider).rejectConversation(conv.id))) return;
                                   ref.invalidate(guardianPendingRequestsProvider(org.id));
                                 },
                               )),
@@ -917,13 +918,13 @@ class _ChatsTabState extends ConsumerState<_ChatsTab> {
                                 members: members,
                                 currentUid: currentUid,
                                 onApprove: () async {
-                                  await ref.read(chatServiceProvider).approveConversation(conv.id);
+                                  if (!await runReportingErrors(context, () => ref.read(chatServiceProvider).approveConversation(conv.id))) return;
                                   ref.invalidate(moderatorPendingRequestsProvider(org.id));
                                   ref.invalidate(orgConversationsProvider(org.id));
                                   ref.invalidate(adminConversationsProvider(org.id));
                                 },
                                 onReject: () async {
-                                  await ref.read(chatServiceProvider).rejectConversation(conv.id);
+                                  if (!await runReportingErrors(context, () => ref.read(chatServiceProvider).rejectConversation(conv.id))) return;
                                   ref.invalidate(moderatorPendingRequestsProvider(org.id));
                                 },
                               )),
@@ -962,13 +963,13 @@ class _ChatsTabState extends ConsumerState<_ChatsTab> {
                                     members: members,
                                     currentUid: currentUid,
                                     onApprove: () async {
-                                      await ref.read(chatServiceProvider).approveConversation(conv.id);
+                                      if (!await runReportingErrors(context, () => ref.read(chatServiceProvider).approveConversation(conv.id))) return;
                                       ref.invalidate(pendingRequestsProvider(org.id));
                                       ref.invalidate(orgConversationsProvider(org.id));
                                       ref.invalidate(adminConversationsProvider(org.id));
                                     },
                                     onReject: () async {
-                                      await ref.read(chatServiceProvider).rejectConversation(conv.id);
+                                      if (!await runReportingErrors(context, () => ref.read(chatServiceProvider).rejectConversation(conv.id))) return;
                                       ref.invalidate(pendingRequestsProvider(org.id));
                                     },
                                   ),
@@ -1132,10 +1133,10 @@ class _ChatsTabState extends ConsumerState<_ChatsTab> {
                               isSupervisor: true,
                               isAdminOrMod: isAdmin || isModerator,
                               onArchive: (isAdmin || isModerator)
-                                  ? () => ref.read(chatServiceProvider).archiveConversation(allSupervisorConvs[i].id)
+                                  ? () => runReportingErrors(context, () => ref.read(chatServiceProvider).archiveConversation(allSupervisorConvs[i].id))
                                   : null,
                               onDelete: (isAdmin || isModerator)
-                                  ? () => ref.read(chatServiceProvider).deleteConversation(allSupervisorConvs[i].id)
+                                  ? () => runReportingErrors(context, () => ref.read(chatServiceProvider).deleteConversation(allSupervisorConvs[i].id))
                                   : null,
                             ),
                             orElse: () => const SizedBox(),
@@ -1177,14 +1178,14 @@ class _ChatsTabState extends ConsumerState<_ChatsTab> {
                             isAdminOrMod: isAdmin || isModerator,
                             onUnarchive: (isAdmin || isModerator)
                                 ? () async {
-                                    await ref.read(chatServiceProvider).approveConversation(archivedConvs[i].id);
+                                    if (!await runReportingErrors(context, () => ref.read(chatServiceProvider).approveConversation(archivedConvs[i].id))) return;
                                     ref.invalidate(orgConversationsProvider(org.id));
                                     ref.invalidate(adminConversationsProvider(org.id));
                                   }
                                 : null,
                             onDelete: (isAdmin || isModerator)
                                 ? () async {
-                                    await ref.read(chatServiceProvider).deleteConversation(archivedConvs[i].id);
+                                    if (!await runReportingErrors(context, () => ref.read(chatServiceProvider).deleteConversation(archivedConvs[i].id))) return;
                                     ref.invalidate(orgConversationsProvider(org.id));
                                     ref.invalidate(adminConversationsProvider(org.id));
                                   }
@@ -1271,7 +1272,7 @@ Future<void> _showCreateGroupDialog(BuildContext context, WidgetRef ref,
                       onChanged: (v) => setState(() =>
                           v == true ? selected.add(m.uid) : selected.remove(m.uid)),
                       title: Text(m.displayName),
-                      subtitle: Text(m.email,
+                      subtitle: m.email.isEmpty ? null : Text(m.email,
                           style: const TextStyle(fontSize: 12)),
                       secondary: UserAvatar(
                         radius: 16,
@@ -1768,7 +1769,7 @@ class _MembersTab extends ConsumerWidget {
                     ...possibleGuardians.map((m) => CheckboxListTile(
                           value: selectedGuardians.contains(m),
                           title: Text(m.displayName),
-                          subtitle: Text(m.email,
+                          subtitle: m.email.isEmpty ? null : Text(m.email,
                               style: const TextStyle(fontSize: 11)),
                           secondary: const Icon(Icons.shield_outlined),
                           contentPadding: EdgeInsets.zero,

@@ -654,7 +654,7 @@ class ChatService {
     String newText, {
     required String archivedByName,
   }) async {
-    await _functions.executeRaw(
+    final result = await _functions.executeRaw(
       functionId: 'moderate-message',
       body: jsonEncode({
         'convId': convId,
@@ -663,6 +663,11 @@ class ChatService {
         'archivedByName': archivedByName,
       }),
     );
+    // executeRaw wirft bei Function-Fehlern nicht — sonst sähe der Moderator
+    // „gespeichert“, obwohl nichts geändert wurde (Release-Review 224).
+    if (result.statusCode >= 400) {
+      throw Exception('moderate-message failed (${result.statusCode}): ${result.body}');
+    }
   }
 
   /// Markiert eine FREMDE Nachricht als gelöscht (nur Admin/Mod, z. B. aus der

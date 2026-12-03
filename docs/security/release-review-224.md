@@ -120,3 +120,24 @@ Die Server-Fixes wirken auch für die aktuelle App.
   - P2: E-Mail verstecken und wieder anzeigen; danach die Mitgliederliste ansehen.
   - P3: Einen Moderator absetzen und prüfen, dass er die Meldungen nicht mehr sieht.
   - P4: Ein Profilbild ändern.
+
+### Rollout-Protokoll Paket 2 (2026-12-03)
+
+- **Functions deployt und aktiv.** Rollback-IDs, jeweils vorher → neu:
+
+  | Function | vorher | neu |
+  |---|---|---|
+  | process-my-invitations | `6b0ecff0c81617c28e66` | `6b111d09e2b62f619973` |
+  | admin-member-action | `6b1046e2674067f424c8` | `6b111d150be94169a10d` |
+  | on-new-report | `6b0ea8ddb7c930d9fe96` | `6b111d1ae501a3964080` |
+  | self-service | `6b1046c112ee6af5bc9e` | `6b111d25eeeb0434778f` |
+  | conversation-action | `6b10306cbdaafbe1d411` | `6b111d2bd35f8756415f` |
+
+  `APPWRITE_ENDPOINT` der Functions ist `https://appwrite.guardian-com.de/v1`, die Host-Prüfung greift also.
+- **`harden-review-224.js --confirm`:** 11/11 umgestellt (2 Meldungen, 9 Member-E-Mails). Backup: `backups/review224-2026-12-03T07-41-44-451Z.json`.
+  - Ein erneuter Dry-Run findet 0 Änderungen.
+  - Die dadurch ausgelösten Läufe (`sync-supervisor-team`, `on-member-guardians-changed`, `sync-media-acl` und `on-new-report`) waren alle fehlerfrei.
+- **Offen:**
+  - Die App-Änderungen kommen mit dem nächsten Release.
+  - Die Live-Tests P1–P4.
+  - **Neu entdeckt:** Einige `users.photoUrl` zeigen noch auf `lh3.googleusercontent.com` (alte Google-Avatare). Unverändert bleiben sie erlaubt, laden aber beim Anzeigen von Google.

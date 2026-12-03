@@ -87,3 +87,22 @@ Node 16 ist seit 09/2023 EOL. Erst mit Node ≥ 18.17 gehen `node-appwrite` ≥ 
 3. **Repo:** `runtime` in `appwrite/appwrite.config.json` auf `node-22` setzen. Danach optional `node-appwrite` auf 28.x anheben (letzte Linie für Server 1.9.x; 29 zielt auf 2.x) und den SDK-Vertrag im Mock-Test erneut laufen lassen.
 4. **Code:** Voraussichtlich nichts. Die Functions nutzen `https`, `crypto`, `google-auth-library` ^9 und `nodemailer` ^6, alles auf Node 22 lauffähig. Globales `fetch` wäre dann verfügbar, wird aber nicht gebraucht.
 5. **Reihenfolge wie oben** in Wellen. Die Runtime-Umstellung und das SDK-Upgrade je Function nicht im selben Schritt machen, damit klar bleibt, was einen Fehler auslöst.
+
+## Rollout-Protokoll
+
+### Welle 1 — 2026-12-03 (live)
+
+| Function | neues Deployment | Rollback auf | Test |
+|---|---|---|---|
+| `daily-error-report` | `6b113251e061879e193e` | `6a61cdb1b00353725b49` | async ausgeführt: `completed` 204 in 1,0 s, Bericht versandt |
+| `cleanup-expired-polls` | `6b1132bcbf2c9ed481c1` | `6a2d732eee180136e9b7` | async ausgeführt: `completed` 204 in 0,8 s |
+| `cleanup-expired-announcements` | `6b1132c7ea2014083523` | `6a61cdb01db89b2d6089` | async ausgeführt: `completed` 204 in 0,9 s |
+| `on-org-admin-transferred` | `6b1132d30afedc49ca96` | `6b0ed00cb90e142170d1` | nur Build (Event-Function, kein Testaufruf) |
+| `revoke-connection` | `6b1132de117659938465` | `6a61cdb3575eda28e896` | Aufruf ohne Nutzer: 401 in 0,7 s (Start ok, kein SDK-Aufruf) |
+| `get-child-summary` | `6b1132e9257a8ae6ac94` | `6a61cdb39d75fbb0a6f7` | Aufruf ohne Nutzer: 401 in 0,8 s (Start ok, kein SDK-Aufruf) |
+
+Alle Builds `ready` auf `node-16.0`, ohne `EBADENGINE`/`npm ERR`; aktive `deploymentId` jeweils kontrolliert.
+
+**Auffälligkeit:** Der allererste Aufruf von `daily-error-report` nach dem Deploy (synchron, per API-Key) lief ohne eine einzige Log-Zeile in das 30-s-Limit für synchrone Executions (`failed`, 408). Der direkt folgende asynchrone Lauf derselben Deployment war nach 1,0 s fertig, die anderen fünf Functions starteten beim ersten Aufruf in < 1 s. Ursache unklar (einmaliger Hänger beim Start oder beim ersten `functions.list`). Beobachten: der geplante Lauf am 2026-12-04 um 07:00 und dessen Bericht. Tritt es erneut auf, vor Welle 2 klären.
+
+**Nächster Schritt:** Welle 2 frühestens am 2026-12-04, wenn der 07:00-Bericht keine neuen Fehler der Welle-1-Functions zeigt.

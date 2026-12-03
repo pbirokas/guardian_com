@@ -833,6 +833,10 @@ class AppLocalizationsDe extends AppLocalizations {
   String get pendingChildSubtitle => 'Wartet auf deine Zustimmung';
 
   @override
+  String get pendingChildGuardianSubtitle =>
+      'Wartet auf Bestätigung durch die Organisation';
+
+  @override
   String get approveChildTooltip => 'Zustimmen';
 
   @override

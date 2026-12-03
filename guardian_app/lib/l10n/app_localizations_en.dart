@@ -829,6 +829,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get pendingChildSubtitle => 'Awaiting your approval';
 
   @override
+  String get pendingChildGuardianSubtitle =>
+      'Awaiting approval by the organization';
+
+  @override
   String get approveChildTooltip => 'Approve';
 
   @override

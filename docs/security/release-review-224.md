@@ -83,8 +83,8 @@ Branch `fix/release-review-224-paket2`. Den Windows-Befund H-3 (Anhänge werden 
 | # | Befund | Fix | Wo |
 |---|---|---|---|
 | H-4 | Einladungen über einen E-Mail-Wechsel übernehmen | `process-my-invitations` löst Einladungen nur bei `emailVerification` ein. Die OTP-Anmeldung bestätigt die E-Mail, ein Wechsel setzt die Bestätigung zurück. Live geprüft: Alle 12 unbestätigten Konten haben nur alte Google-Sitzungen; per OTP angelegte Konten sind bestätigt. | Server |
-| M | Rollenwechsel | `updateRole`: Ein Moderator darf ein Erwachsenen-Konto nicht zum Kind machen. Kind → andere Rolle leert `guardianUids`, und die Rolle Kind leert `email`. | Server |
-| M | `approveChild` | Zustimmen dürfen Admin/Mod **und** die Guardians des ausstehenden Kindes, wie die App es anzeigt. Die Function prüft, dass das Kind wirklich ausstehend ist. | Server |
+| M | Rollenwechsel | `updateRole`: Ein Moderator darf ein Erwachsenen-Konto nicht zum Kind machen, der Admin auch nicht bei eigenen verknüpften Kindern, als Guardian eines Kindes der Org oder bei einer aktiven Admin/Mod-Rolle irgendwo (`childRoleBlocker`, Owner-Entscheidung 2026-12-03). Kind → andere Rolle leert `guardianUids`, und die Rolle Kind leert `email`. | Server |
+| M | `approveChild` | Bestätigen nur Admin/Mod, und nur bei ausstehenden Kindern. Die App blendet den Bestätigen-Button für Guardians aus (Hinweis „Wartet auf Bestätigung durch die Organisation“); Ablehnen bleibt möglich. Owner-Entscheidung 2026-12-03. | Server + App |
 | M | Meldungs-Rechte | ACL `read/update team(sup_<orgId>)` + `read user(Melder)` (`on-new-report`, `harden-permissions.js`). Bestand über `harden-review-224.js --step=reports`. | Server |
 | M | Audit nur mit `audit: true` | `admin-member-action` protokolliert immer. | Server |
 | M | Fremde Bild-Hosts | `self-service/updateProfile` und `conversation-action/updateGroupInfo` nehmen nur noch `https://<eigener Host>/v1/storage/buckets/<media>/files/<id>/view` an (`ownMediaFileId`). | Server |
@@ -94,7 +94,7 @@ Branch `fix/release-review-224-paket2`. Den Windows-Befund H-3 (Anhänge werden 
 | M | Stille Fehler | `moderateMessage` prüft den `statusCode`. Genehmigen, Ablehnen, Archivieren, Löschen und Anpinnen laufen über `runReportingErrors`. Leere E-Mails erzeugen keine leere Zeile mehr. | App |
 
 **Offen bzw. bewusst zurückgestellt:**
-- GIFs von Tenor/Giphy/Klipy laden weiter automatisch (IP an die Anbieter). Zu klären ist, ob sie erst nach Antippen laden sollen.
+- GIFs von Tenor/Giphy/Klipy laden weiter automatisch (IP an die Anbieter). Owner-Entscheidung 2026-12-03: bleibt so, weil Laden erst nach Antippen zu wenig nutzerfreundlich ist. Der CHANGELOG-Satz „lädt nichts mehr von Google“ nennt jetzt diese Ausnahme.
 - Die Punkte der Stufe „niedrig“ aus dem Bericht.
 
 ### Rollout (nach Freigabe)
@@ -116,7 +116,7 @@ Die Server-Fixes wirken auch für die aktuelle App.
 - `node appwrite/test-functions-mock.cjs`: alle Suites OK, neu sind die Blöcke für H-4, Rollen, `approveChild`, Meldungen, `hideEmail` und Bild-Hosts.
 - `flutter test` (27 Tests), `flutter analyze` (keine neuen Hinweise) und `flutter build web` sind grün.
 - **Live, nach dem Deploy:**
-  - P1: Ein Guardian stimmt einer Kind-Einladung zu.
+  - P1: Ein Guardian sieht das ausstehende Kind ohne Bestätigen-Button (nach dem App-Update), ein Admin bestätigt es. Ein Admin versucht, einen Elternteil zum Kind zu machen; das wird abgelehnt.
   - P2: E-Mail verstecken und wieder anzeigen; danach die Mitgliederliste ansehen.
   - P3: Einen Moderator absetzen und prüfen, dass er die Meldungen nicht mehr sieht.
   - P4: Ein Profilbild ändern.

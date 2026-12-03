@@ -6,7 +6,7 @@
  *  - inviteByEmail  : Einladen per E-Mail inkl. Lookup (Admin/Mod) — Client liest keine fremden users-Docs
  *  - updateRole     : Rolle eines Mitglieds ändern (Admin/Mod)
  *  - transferAdmin  : Admin-Rolle übertragen (nur Admin)
- *  - approveChild   : ausstehende Kind-Einladung bestätigen (Guardian oder Admin/Mod)
+ *  - approveChild   : ausstehende Kind-Einladung bestätigen (Admin/Mod)
  *  - updateGuardians: Guardians eines Kindes aktualisieren (Admin/Mod)
  *  - removeMember   : Mitglied entfernen (Admin/Mod)
  *  - leaveOrg       : Organisation verlassen (eigener Aufruf)
@@ -154,6 +154,14 @@ module.exports = async ({ req, res, log, error }) => {
       if (newRole === 'child' && !isAdmin && !targetUser?.isChild) {
         return res.json({ error: 'Only admin can set child role for adult accounts' }, 403);
       }
+      // Wer selbst Verantwortung trägt, wird nie Kind: eigene (verknüpfte)
+      // Kinder, Guardian eines Kindes in dieser Org oder irgendwo aktiv
+      // Admin/Moderator — sonst bekämen Fremde über die Guardian-Rolle Einblick
+      // in die Chats von Eltern bzw. Aufsicht (Release-Review 224).
+      if (newRole === 'child' && !targetUser?.isChild) {
+        const blocked = await childRoleBlocker(db, orgId, targetUid, targetUser);
+        if (blocked) return res.json({ error: 'child_role_blocked', reason: blocked }, 400);
+      }
 
       // Guardians gibt es nur für Kinder: wer nicht mehr Kind ist, verliert sie
       // — sonst lesen sie über die Conv-Teams weiter mit (Release-Review 224).
@@ -222,12 +230,10 @@ module.exports = async ({ req, res, log, error }) => {
       const memberId = `${orgId}_${targetUid}`;
       const childDoc = await db.getDocument(DB_ID, COL_MEMBERS, memberId).catch(() => null);
       if (!childDoc || childDoc.uid !== targetUid) return res.json({ error: 'Member not found' }, 404);
-      // Zustimmen dürfen Admin/Mod und die Guardians des Kindes (die App zeigt
-      // ihnen „Wartet auf deine Zustimmung“; Guardians setzt nur Admin/Mod bzw.
-      // der Server, siehe validGuardians). Nur für ausstehende Kinder
+      // Bestätigen nur Admin/Mod (Guardians können nur ablehnen, die App zeigt
+      // ihnen keinen Bestätigen-Button mehr). Nur für ausstehende Kinder
       // (Release-Review 224).
-      const isItsGuardian = callerActive && (childDoc.guardianUids ?? []).includes(callerId);
-      if (!isAdminOrMod && !isItsGuardian) return res.json({ error: 'Forbidden' }, 403);
+      if (!isAdminOrMod) return res.json({ error: 'Forbidden' }, 403);
       if (childDoc.role !== 'child' || childDoc.status !== 'pending') {
         return res.json({ error: 'not_pending_child' }, 400);
       }
@@ -726,6 +732,29 @@ async function inviteByEmail(db, { teams, orgId, callerId, callerMember, payload
 // der Org (sonst könnte man beliebige Konten zu Mitlesern eines Kindes machen).
 // Member-Doc lesbar für die aktiven Mitglieder der Org (Team org_<orgId>), das
 // Mitglied selbst (auch solange es aussteht) und seine Guardians.
+/**
+ * Grund, warum ein Erwachsenen-Konto nicht die Rolle `child` bekommen darf,
+ * oder null. Gleiche Sperren wie bei Eltern-Anfragen (assertCanBecomeChild in
+ * self-service): eigene Kinder, aktive Admin/Mod-Rolle in irgendeiner Org;
+ * zusätzlich Guardian eines Kindes in dieser Org.
+ */
+async function childRoleBlocker(db, orgId, uid, user) {
+  if ((user?.verifiedChildUids ?? []).length > 0) return 'has_children';
+  const { documents: sup } = await db.listDocuments(DB_ID, COL_MEMBERS, [
+    Query.equal('uid', uid),
+    Query.equal('role', ['admin', 'moderator']),
+    Query.limit(25),
+  ]);
+  if (sup.some((m) => (m.status ?? 'active') === 'active')) return 'is_supervisor';
+  const { documents: wards } = await db.listDocuments(DB_ID, COL_MEMBERS, [
+    Query.equal('orgId', orgId),
+    Query.contains('guardianUids', [uid]),
+    Query.limit(1),
+  ]);
+  if (wards.length > 0) return 'is_guardian';
+  return null;
+}
+
 /**
  * Nach Entfernen/Verlassen: `uid` aus allen Chat-Teams der Org nehmen und als
  * Guardian bei allen Kindern der Org austragen (Release-Review 224, H-1).

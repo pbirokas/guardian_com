@@ -1568,6 +1568,12 @@ abstract class AppLocalizations {
   /// **'Wartet auf deine Zustimmung'**
   String get pendingChildSubtitle;
 
+  /// No description provided for @pendingChildGuardianSubtitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Wartet auf Bestätigung durch die Organisation'**
+  String get pendingChildGuardianSubtitle;
+
   /// No description provided for @approveChildTooltip.
   ///
   /// In de, this message translates to:

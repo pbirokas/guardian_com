@@ -1494,6 +1494,7 @@ class _MembersTab extends ConsumerWidget {
                               child: child,
                               org: org,
                               ref: widgetRef,
+                              canApprove: isAdmin || isModerator,
                             )),
                         // Noch nicht registrierte Kinder (Einladung verschickt)
                         ...pendingPreRegInvites.map((invite) => _PendingInviteTile(
@@ -3538,10 +3539,15 @@ class _PendingChildTile extends StatelessWidget {
   final Organization org;
   final WidgetRef ref;
 
+  /// Bestätigen dürfen nur Admin/Moderatoren (Server: approveChild). Guardians
+  /// sehen das ausstehende Kind und können die Einladung nur ablehnen.
+  final bool canApprove;
+
   const _PendingChildTile({
     required this.child,
     required this.org,
     required this.ref,
+    required this.canApprove,
   });
 
   @override
@@ -3554,13 +3560,16 @@ class _PendingChildTile extends StatelessWidget {
       ),
       title: Text(child.displayName),
       subtitle: Text(
-        '${child.email} · ${l.pendingChildSubtitle}',
+        [
+          if (child.email.isNotEmpty) child.email,
+          canApprove ? l.pendingChildSubtitle : l.pendingChildGuardianSubtitle,
+        ].join(' · '),
         style: const TextStyle(fontSize: 12),
       ),
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          IconButton(
+          if (canApprove) IconButton(
             icon: const Icon(Icons.check_circle_outline, color: Colors.green),
             tooltip: l.approveChildTooltip,
             onPressed: () async {

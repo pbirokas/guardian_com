@@ -953,20 +953,29 @@ const call = async (fn, caller, body, event) => {
   r = await call(ama2, 'RAd', { action: 'updateRole', orgId: 'oR', targetUid: 'RAu', payload: { newRole: 'child' } });
   assert.equal(r.s, 200, JSON.stringify(r));
   assert.equal(store.members.oR_RAu.email, '');
+  // Nie Kind: eigene Kinder, Guardian eines Kindes der Org, Admin/Mod anderswo
+  store.members.oR_RP1 = memR('RP1', 'member'); store.users.RP1 = { $id: 'RP1', verifiedChildUids: ['x'] };
+  store.members.oR_RP2 = memR('RP2', 'member'); store.users.RP2 = { $id: 'RP2' };
+  store.members.oOther_RP2 = { $id: 'oOther_RP2', orgId: 'oOther', uid: 'RP2', role: 'moderator', status: 'active' };
+  for (const [uid, reason] of [['RP1', 'has_children'], ['RP2', 'is_supervisor'], ['RGu', 'is_guardian']]) {
+    r = await call(ama2, 'RAd', { action: 'updateRole', orgId: 'oR', targetUid: uid, payload: { newRole: 'child' } });
+    assert.equal(r.s, 400, uid); assert.equal(r.b.reason, reason, uid);
+    assert.notEqual(store.members[`oR_${uid}`].role, 'child');
+  }
   // Kind → Mitglied: Guardians werden entfernt
   r = await call(ama2, 'RMo', { action: 'updateRole', orgId: 'oR', targetUid: 'RKi', payload: { newRole: 'member' } });
   assert.equal(r.s, 200, JSON.stringify(r));
   assert.deepEqual(store.members.oR_RKi.guardianUids, []);
   console.log('updateRole Review 224 OK');
 
-  // approveChild: Guardian des Kindes darf zustimmen, ein anderes Mitglied nicht
+  // approveChild: nur Admin/Mod (Guardian nur ablehnen); nur ausstehende Kinder
   store.members.oR_RK2 = memR('RK2', 'child', { status: 'pending', guardianUids: ['RGu'], email: '' });
-  r = await call(ama2, 'RAu', { action: 'approveChild', orgId: 'oR', targetUid: 'RK2' });
-  assert.equal(r.s, 403);
   r = await call(ama2, 'RGu', { action: 'approveChild', orgId: 'oR', targetUid: 'RK2' });
+  assert.equal(r.s, 403);
+  r = await call(ama2, 'RMo', { action: 'approveChild', orgId: 'oR', targetUid: 'RK2' });
   assert.equal(r.s, 200, JSON.stringify(r));
   assert.equal(store.members.oR_RK2.status, 'active');
-  r = await call(ama2, 'RGu', { action: 'approveChild', orgId: 'oR', targetUid: 'RK2' });
+  r = await call(ama2, 'RMo', { action: 'approveChild', orgId: 'oR', targetUid: 'RK2' });
   assert.equal(r.s, 400); // nicht mehr ausstehend
   console.log('approveChild Review 224 OK');
 

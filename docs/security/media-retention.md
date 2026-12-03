@@ -76,3 +76,9 @@ Es gab 14 `users.photoUrl` und 11 `members.photoUrl` auf `lh3.googleusercontent.
 - **ACL:** wie ein selbst hochgeladenes Profilbild, also `delete user(uid)` plus Leser nach `profilePhotoReadRoles`.
 - **Adressen:** Das Skript biegt `users.photoUrl` und alle Member-Docs mit derselben URL um.
 - **Nicht abrufbare Bilder:** Sie werden nur gemeldet. Mit `--clear-missing` setzt das Skript ihre Adresse auf `null`.
+
+**Live 2026-12-03:** 14/14 Avatare übernommen. Backup: `backups/google-avatars-2026-12-03T07-48-49-562Z.json`.
+- Es gibt keine `users`- oder `members`-Einträge mit `lh3.googleusercontent.com` mehr.
+- Alle Dateien gehören ihrem Nutzer (`delete user(uid)`), und die Adressen passen.
+- Ohne Anmeldung liefert der Server 404.
+- Die ausgelösten `sync-media-acl`- und `sync-supervisor-team`-Läufe waren fehlerfrei.

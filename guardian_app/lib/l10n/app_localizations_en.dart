@@ -714,6 +714,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get noMessages => 'No messages yet';
 
   @override
+  String get loadingLabel => 'Loading …';
+
+  @override
   String get hideArchived => 'Hide archived';
 
   @override

@@ -81,6 +81,7 @@ class FamilyTreeSheet extends ConsumerWidget {
                         }
                         return parents
                             .map((p) => _PersonTile(
+                                  uid: p['uid'] as String?,
                                   name: p['displayName'] as String? ?? '',
                                   email: p['email'] as String? ?? '',
                                   photoUrl: p['photoUrl'] as String?,
@@ -182,6 +183,7 @@ class _LoadingTile extends StatelessWidget {
 // ─── Generic person tile ─────────────────────────────────────────────────────
 
 class _PersonTile extends StatelessWidget {
+  final String? uid;
   final String name;
   final String email;
   final String? photoUrl;
@@ -189,6 +191,7 @@ class _PersonTile extends StatelessWidget {
   final IconData subtitleIcon;
 
   const _PersonTile({
+    this.uid,
     required this.name,
     required this.email,
     required this.photoUrl,
@@ -201,7 +204,8 @@ class _PersonTile extends StatelessWidget {
     final initials =
         initialsFor(name, email);
     return ListTile(
-      leading: UserAvatar(photoUrl: photoUrl, fallbackText: initials),
+      leading: UserAvatar(
+          photoUrl: photoUrl, fallbackText: initials, colorKey: uid),
       title: Text(name.isNotEmpty ? name : email),
       subtitle: Row(
         children: [
@@ -247,7 +251,10 @@ class _ChildWithCoParentsTile extends StatelessWidget {
         initialsFor(name, email);
 
     return ListTile(
-      leading: UserAvatar(photoUrl: photoUrl, fallbackText: initials),
+      leading: UserAvatar(
+          photoUrl: photoUrl,
+          fallbackText: initials,
+          colorKey: child['uid'] as String?),
       title: Text(name.isNotEmpty ? name : email),
       subtitle: coParentNames.isEmpty
           ? Row(

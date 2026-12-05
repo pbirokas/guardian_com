@@ -14,6 +14,11 @@ Alle nennenswerten Änderungen an diesem Projekt werden hier dokumentiert.
   - **Datum:** Der Datumstrenner ist jetzt ein kleines Etikett in der Mitte. „Gestern“ wird jetzt auch am Monatsersten und über den Jahreswechsel richtig erkannt.
   - **Eingabezeile:** Emoji, Text und Anhang sitzen in einer gemeinsamen abgerundeten Zeile. Ist das Feld leer, zeigt der runde Knopf daneben ein Mikrofon für Sprachnachrichten (Android und Windows); sobald man tippt, wird daraus der Senden-Knopf.
   - **Gedrückt halten:** Langes Drücken auf eine Nachricht (am Rechner: Rechtsklick) zeigt die Reaktionen direkt über der Nachricht und die Aktionen (Antworten, Kopieren, Bearbeiten, Löschen, Melden …) daneben, statt eines Fensters vom unteren Rand.
+- **Listen und leere Seiten (Schritt 4).**
+  - **Avatare:** Personen ohne Profilbild bekommen eine feste Farbe für ihre Initialen, überall dieselbe. So lassen sich Personen in Listen schneller unterscheiden.
+  - **Leere Seiten:** Keine Organisationen, keine Chats, keine Nachrichten, keine Ankündigungen oder Meldungen zeigen jetzt einheitlich ein Symbol im Kreis mit Text.
+  - **Laden:** Beim ersten Laden von Organisationen, Chats, Mitgliedern, Pinnwand, Meldungen und Nachrichten erscheinen graue Platzhalter in der Form der Einträge statt eines Drehkreises. Wer in den Systemeinstellungen Animationen reduziert hat, sieht sie ohne Pulsieren.
+  - **Fehler behoben:** In der Chat-Liste zeigte eine Nachricht vom selben Tag eines früheren Monats (z. B. 5.11. am 5.12.) nur die Uhrzeit, als wäre sie von heute. Jetzt steht dort das Datum, bei älteren Jahren mit Jahr.
 
 ## 2026-12-03
 

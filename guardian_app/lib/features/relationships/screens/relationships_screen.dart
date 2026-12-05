@@ -721,7 +721,8 @@ class _RelationTile extends StatelessWidget {
     final initials =
         initialsFor(name, email);
     return ListTile(
-      leading: UserAvatar(photoUrl: photoUrl, fallbackText: initials),
+      leading: UserAvatar(
+          photoUrl: photoUrl, fallbackText: initials, colorKey: uid),
       title: Text(name.isNotEmpty ? name : email),
       subtitle: Text(label, style: const TextStyle(fontSize: 12)),
       trailing: (onSummary == null &&

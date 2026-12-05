@@ -42,6 +42,8 @@ import '../../../features/organizations/providers/organizations_provider.dart';
 import '../../../core/services/chat_service.dart';
 import '../providers/chat_provider.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/empty_state.dart';
+import '../../../core/widgets/list_skeleton.dart';
 
 class ChatScreen extends ConsumerStatefulWidget {
   final String chatId;
@@ -894,6 +896,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                             radius: 16,
                             photoUrl: m.photoUrl,
                             fallbackText: initialsFor(m.displayName),
+                            colorKey: m.uid,
                           ),
                           dense: true,
                           contentPadding: EdgeInsets.zero,
@@ -971,6 +974,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                             radius: 18,
                             photoUrl: m.photoUrl,
                             fallbackText: initialsFor(m.displayName),
+                            colorKey: m.uid,
                             textStyle: const TextStyle(fontSize: 14),
                           ),
                           title: Text(m.displayName),
@@ -1295,8 +1299,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
             ),
           Expanded(
             child: messagesAsync.when(
-              loading: () =>
-                  const Center(child: CircularProgressIndicator()),
+              loading: () => const ListSkeleton.bubbles(),
               error: (e, _) => Center(child: Text(l.errorMessage(e.toString()))),
               data: (messages) {
                 final isFirstLoad = _knownMessageCount == 0;
@@ -1328,11 +1331,12 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                         .toList();
 
                 if (filtered.isEmpty) {
-                  return Center(
-                    child: Text(
-                      query.isNotEmpty ? l.searchNoResults : l.noMessages,
-                      style: TextStyle(color: context.colors.onSurfaceVariant),
-                    ),
+                  return EmptyState(
+                    icon: query.isNotEmpty
+                        ? Icons.search_off
+                        : Icons.chat_bubble_outline,
+                    message:
+                        query.isNotEmpty ? l.searchNoResults : l.noMessages,
                   );
                 }
                 final mayHaveMore =

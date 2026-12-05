@@ -718,6 +718,9 @@ class AppLocalizationsDe extends AppLocalizations {
   String get noMessages => 'Noch keine Nachrichten';
 
   @override
+  String get loadingLabel => 'Wird geladen …';
+
+  @override
   String get hideArchived => 'Archivierte ausblenden';
 
   @override

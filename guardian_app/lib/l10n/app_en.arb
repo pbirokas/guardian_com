@@ -260,6 +260,7 @@
   "suggestionSent": "Suggestion submitted and awaiting approval.",
   "orgNotificationsTitle": "Organization notifications",
   "noMessages": "No messages yet",
+  "loadingLabel": "Loading …",
   "hideArchived": "Hide archived",
   "showArchived": "Show archived ({count})",
   "@showArchived": {

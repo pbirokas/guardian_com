@@ -1364,6 +1364,12 @@ abstract class AppLocalizations {
   /// **'Noch keine Nachrichten'**
   String get noMessages;
 
+  /// No description provided for @loadingLabel.
+  ///
+  /// In de, this message translates to:
+  /// **'Wird geladen …'**
+  String get loadingLabel;
+
   /// No description provided for @hideArchived.
   ///
   /// In de, this message translates to:

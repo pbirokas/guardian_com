@@ -20,6 +20,8 @@ import '../../../features/relationships/widgets/family_tree_sheet.dart';
 import '../providers/organizations_provider.dart';
 import '../../../core/widgets/web_install_hint.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/empty_state.dart';
+import '../../../core/widgets/list_skeleton.dart';
 
 const _kGithubUrl = 'https://github.com/pbirokas/guardian_com';
 
@@ -305,6 +307,7 @@ class _OrganizationsScreenState extends ConsumerState<OrganizationsScreen> {
               radius: 32,
               photoUrl: user.photoUrl,
               fallbackText: initialsFor(user.displayName, user.email),
+              colorKey: user.uid,
               textStyle: const TextStyle(fontSize: 24),
             ),
             const SizedBox(height: 8),
@@ -476,6 +479,7 @@ class _OrganizationsScreenState extends ConsumerState<OrganizationsScreen> {
                     radius: 18,
                     photoUrl: user.photoUrl,
                     fallbackText: initialsFor(user.displayName, user.email),
+              colorKey: user.uid,
                   ),
                 ),
               ),
@@ -487,7 +491,7 @@ class _OrganizationsScreenState extends ConsumerState<OrganizationsScreen> {
           // Nur im iPhone/iPad-Browser sichtbar (sonst SizedBox.shrink).
           const WebInstallHint(),
           Expanded(child: orgsAsync.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
+        loading: () => const ListSkeleton(),
         error: (e, _) => Center(child: Text(l.errorMessage(e.toString()))),
         data: (orgs) {
           final hasArchived = orgs.any((o) => o.isArchived);
@@ -497,17 +501,8 @@ class _OrganizationsScreenState extends ConsumerState<OrganizationsScreen> {
           final hiddenCount = orgs.length - visibleOrgs.length;
 
           if (visibleOrgs.isEmpty && !hasArchived) {
-            return Center(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(Icons.groups_outlined, size: 64, color: context.colors.onSurfaceVariant),
-                  const SizedBox(height: 16),
-                  Text(l.noOrganizations,
-                      style: TextStyle(color: context.colors.onSurfaceVariant)),
-                ],
-              ),
-            );
+            return EmptyState(
+                icon: Icons.groups_outlined, message: l.noOrganizations);
           }
           return Column(
             children: [

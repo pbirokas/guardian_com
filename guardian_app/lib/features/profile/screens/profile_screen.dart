@@ -162,6 +162,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                   UserAvatar(
                     radius: 48,
                     photoUrl: appUser?.photoUrl,
+                    colorKey: appUser?.uid,
                     overrideImage: _pickedImageBytes != null
                         ? MemoryImage(_pickedImageBytes!)
                         : null,

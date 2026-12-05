@@ -33,6 +33,8 @@ import '../../chat/providers/chat_provider.dart';
 import '../providers/organizations_provider.dart';
 import 'bulk_import_screen.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/empty_state.dart';
+import '../../../core/widgets/list_skeleton.dart';
 
 class OrganizationDetailScreen extends ConsumerStatefulWidget {
   final String orgId;
@@ -792,7 +794,7 @@ class _ChatsTabState extends ConsumerState<_ChatsTab> {
         ref.watch(chatListSortProvider).value ?? ChatListSortMode.grouped;
 
     return convsAsync.when(
-      loading: () => const Center(child: CircularProgressIndicator()),
+      loading: () => const ListSkeleton(),
       error: (e, _) => Center(child: Text(l.errorMessage(e.toString()))),
       data: (convs) {
         // Nur Conversations wo der User selbst Teilnehmer ist → reguläre Liste.
@@ -1023,20 +1025,9 @@ class _ChatsTabState extends ConsumerState<_ChatsTab> {
                 // Eigene genehmigte Chats
                 if (approved.isEmpty && allSupervisorConvs.isEmpty && ownPendingConvs.isEmpty)
                   SliverFillRemaining(
-                    child: Center(
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(Icons.chat_bubble_outline,
-                              size: 56, color: context.colors.outline),
-                          const SizedBox(height: 12),
-                          Text(
-                            l.noChatsGuardian,
-                            textAlign: TextAlign.center,
-                            style: TextStyle(color: context.colors.onSurfaceVariant),
-                          ),
-                        ],
-                      ),
+                    child: EmptyState(
+                      icon: Icons.chat_bubble_outline,
+                      message: l.noChatsGuardian,
                     ),
                   )
                 else ...[
@@ -1280,6 +1271,7 @@ Future<void> _showCreateGroupDialog(BuildContext context, WidgetRef ref,
                         radius: 16,
                         photoUrl: m.photoUrl,
                         fallbackText: initialsFor(m.displayName),
+                        colorKey: m.uid,
                       ),
                       dense: true,
                       contentPadding: EdgeInsets.zero,
@@ -1430,7 +1422,7 @@ class _MembersTab extends ConsumerWidget {
         : <MemberSuggestion>[];
 
     return membersAsync.when(
-      loading: () => const Center(child: CircularProgressIndicator()),
+      loading: () => const ListSkeleton(),
       error: (e, _) => Center(child: Text(l.errorMessage(e.toString()))),
       data: (members) {
         final currentUid = ref.read(authStateProvider).value!.uid;
@@ -2051,6 +2043,7 @@ class _MembersTab extends ConsumerWidget {
                             radius: 16,
                             photoUrl: m.photoUrl,
                             fallbackText: initialsFor(m.displayName),
+                        colorKey: m.uid,
                           ),
                           const SizedBox(width: 12),
                           Expanded(
@@ -2558,6 +2551,7 @@ class _ConversationTile extends StatelessWidget {
           radius: 18,
           photoUrl: photo,
           fallbackText: initial,
+          colorKey: m.uid,
           textStyle: const TextStyle(fontSize: 12),
         ),
         title: Text(m.displayName, style: const TextStyle(fontSize: 14)),
@@ -2720,6 +2714,7 @@ class _ConversationTile extends StatelessWidget {
       avatar = UserAvatar(
         photoUrl: photoUrl,
         fallbackText: initialsFor(title),
+        colorKey: other?.uid,
       );
     }
 
@@ -2864,9 +2859,12 @@ class _ConversationTile extends StatelessWidget {
 
   String _formatTime(DateTime dt) {
     final now = DateTime.now();
-    if (dt.day == now.day) {
+    // Ganzes Datum vergleichen — nur `day` hielt z. B. den 5.11. am 5.12.
+    // für heute.
+    if (dt.year == now.year && dt.month == now.month && dt.day == now.day) {
       return '${dt.hour.toString().padLeft(2, '0')}:${dt.minute.toString().padLeft(2, '0')}';
     }
+    if (dt.year != now.year) return '${dt.day}.${dt.month}.${dt.year % 100}';
     return '${dt.day}.${dt.month}.';
   }
 }
@@ -3368,6 +3366,7 @@ class _MemberTile extends StatelessWidget {
       leading: UserAvatar(
         photoUrl: member.photoUrl,
         fallbackText: initialsFor(member.displayName),
+        colorKey: member.uid,
       ),
       title: Text(member.displayName),
       subtitle: Column(
@@ -3701,7 +3700,7 @@ class _ReportsTabState extends ConsumerState<_ReportsTab> {
     final reportsAsync = ref.watch(_orgReportsProvider(widget.org.id));
 
     return reportsAsync.when(
-      loading: () => const Center(child: CircularProgressIndicator()),
+      loading: () => const ListSkeleton(),
       error: (e, _) => Center(child: Text(l.errorMessage(e.toString()))),
       data: (allReports) {
         final pending =
@@ -3742,13 +3741,10 @@ class _ReportsTabState extends ConsumerState<_ReportsTab> {
               ),
             Expanded(
               child: visible.isEmpty
-                  ? Center(
-                      child: Text(
-                        _showArchived
-                            ? l.noReports
-                            : l.noPendingReports,
-                        style: TextStyle(color: context.colors.onSurfaceVariant),
-                      ),
+                  ? EmptyState(
+                      icon: Icons.flag_outlined,
+                      message:
+                          _showArchived ? l.noReports : l.noPendingReports,
                     )
                   : ListView.separated(
                       padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
@@ -3985,14 +3981,14 @@ class _PinnwandTabState extends ConsumerState<_PinnwandTab> {
     final announcementsAsync = ref.watch(announcementsProvider(widget.orgId));
 
     return announcementsAsync.when(
-      loading: () => const Center(child: CircularProgressIndicator()),
+      loading: () => const ListSkeleton(),
       error: (e, _) => Center(child: Text(l.errorMessage(e.toString()))),
       data: (items) => Stack(
         children: [
           items.isEmpty
-              ? Center(
-                  child: Text(l.noAnnouncements,
-                      style: TextStyle(color: context.colors.onSurfaceVariant)),
+              ? EmptyState(
+                  icon: Icons.campaign_outlined,
+                  message: l.noAnnouncements,
                 )
               : ListView.separated(
                   padding: const EdgeInsets.fromLTRB(16, 16, 16, 80),

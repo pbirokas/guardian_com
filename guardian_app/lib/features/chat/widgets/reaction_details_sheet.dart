@@ -7,11 +7,13 @@ import '../../../core/utils/initials.dart';
 
 /// Ein Reagierender mit aufgelöstem Namen/Avatar.
 class _Reactor {
+  final String uid;
   final String name;
   final String? photoUrl;
   final String emoji;
 
-  const _Reactor({required this.name, this.photoUrl, required this.emoji});
+  const _Reactor(
+      {required this.uid, required this.name, this.photoUrl, required this.emoji});
 }
 
 /// Zeigt an, wer mit welchem Emoji auf eine Nachricht reagiert hat.
@@ -49,6 +51,7 @@ class _ReactionDetailsSheetState extends State<ReactionDetailsSheet> {
     final reactors = widget.reactions.entries.map((e) {
       final member = memberByUid[e.key];
       return _Reactor(
+        uid: e.key,
         name: member?.displayName ?? l.unknownUser,
         photoUrl: member?.photoUrl,
         emoji: e.value,
@@ -107,6 +110,7 @@ class _ReactionDetailsSheetState extends State<ReactionDetailsSheet> {
                 return ListTile(
                   leading: UserAvatar(
                     photoUrl: r.photoUrl,
+                    colorKey: r.uid,
                     fallbackText:
                         initialsFor(r.name),
                   ),

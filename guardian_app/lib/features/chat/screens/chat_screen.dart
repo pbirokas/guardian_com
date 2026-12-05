@@ -427,7 +427,6 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
             maxLength: 2000,
             decoration: InputDecoration(
               hintText: l.messageHint,
-              border: const OutlineInputBorder(),
             ),
           ),
           actions: [
@@ -551,7 +550,6 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                     maxLength: 200,
                     decoration: InputDecoration(
                       labelText: ld.pollQuestion,
-                      border: const OutlineInputBorder(),
                     ),
                   ),
                   const SizedBox(height: 12),
@@ -568,7 +566,6 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                                 maxLength: 100,
                                 decoration: InputDecoration(
                                   labelText: 'Option ${e.key + 1}',
-                                  border: const OutlineInputBorder(),
                                   counterText: '',
                                 ),
                               ),
@@ -1118,6 +1115,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                 decoration: InputDecoration(
                   hintText: l.searchHint,
                   border: InputBorder.none,
+                  filled: false,
                 ),
                 onChanged: (v) => setState(() => _searchQuery = v.trim()),
               ),
@@ -1152,7 +1150,6 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                     showModalBottomSheet(
                       context: context,
                       isScrollControlled: true,
-                      backgroundColor: Colors.transparent,
                       builder: (_) => HelpSheet(
                         screenTitle: l.helpChatTitle,
                         topics: [
@@ -1577,7 +1574,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
             autofocus: true,
             maxLines: null,
             maxLength: 2000,
-            decoration: const InputDecoration(border: OutlineInputBorder()),
+            decoration: const InputDecoration(),
           ),
           actions: [
             TextButton(

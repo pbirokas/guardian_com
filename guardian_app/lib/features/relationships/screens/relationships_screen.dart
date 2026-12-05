@@ -367,7 +367,6 @@ class _RelationshipsScreenState extends ConsumerState<RelationshipsScreen> {
             onPressed: () => showModalBottomSheet<void>(
               context: context,
               isScrollControlled: true,
-              backgroundColor: Colors.transparent,
               builder: (_) => HelpSheet(
                 screenTitle: l.helpRelTitle,
                 topics: [
@@ -474,7 +473,6 @@ class _RelationshipsScreenState extends ConsumerState<RelationshipsScreen> {
                     decoration: InputDecoration(
                       labelText: l.emailAddress,
                       hintText: l.connectChildHint,
-                      border: const OutlineInputBorder(),
                     ),
                     keyboardType: TextInputType.emailAddress,
                     onSubmitted: (_) => _sendClaimRequest(),

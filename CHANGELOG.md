@@ -4,6 +4,10 @@ Alle nennenswerten Änderungen an diesem Projekt werden hier dokumentiert.
 
 ---
 
+## 2026-12-05
+
+- **Moderneres Erscheinungsbild (Schritt 1).** Die App hat jetzt ein eigenes, einheitliches Design statt der Flutter-Standardoptik. Das Blau ist kräftiger und entspricht dem App-Icon. Eingabefelder sind gefüllt und abgerundet, beim Tippen erscheint eine blaue Linie. Untere Auswahlfenster haben einheitlich einen Griff oben und größere Rundungen. Hinweise unten im Bildschirm schweben als abgerundete Karte, Dialoge und Menüs sind runder, Überschriften etwas kräftiger. Hell- und Dunkelmodus nutzen dieselben Regeln. Die Tabs einer Organisation (Mitglieder, Chats, Pinnwand, Meldungen) sitzen jetzt in einem farblich abgesetzten Band, der aktive Tab ist blau hinterlegt, und alle Tab-Beschriftungen sind gleich groß.
+
 ## 2026-12-03
 
 - **Technik: App-Bibliotheken auf den neuesten Stand gebracht (ohne Versionssprünge).** 97 Pakete wurden innerhalb ihrer bisherigen Hauptversion aktualisiert, darunter Firebase (Push, Absturzberichte), Bildauswahl, Bild-Zwischenspeicher, Navigation und Sprachaufnahme. Für Nutzer ändert sich nichts Sichtbares. Ausnahme: Das Kalender-Paket bleibt auf 3.1.0, weil 3.1.1 eine neuere Android-Build-Umgebung voraussetzt. Das Appwrite-SDK bleibt bei 26.1.0, weil neuere Versionen für Appwrite 2.x gebaut sind.

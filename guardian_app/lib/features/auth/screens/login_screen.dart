@@ -142,7 +142,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
           decoration: InputDecoration(
             labelText: l.emailAddress,
             hintText: l.emailHint,
-            border: const OutlineInputBorder(),
             prefixIcon: const Icon(Icons.email_outlined),
           ),
         ),
@@ -189,7 +188,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 color: Theme.of(context).colorScheme.outlineVariant,
                 letterSpacing: 8,
                 fontSize: 28),
-            border: const OutlineInputBorder(),
             counterText: '',
           ),
         ),

@@ -267,7 +267,6 @@ class _BulkImportScreenState extends ConsumerState<BulkImportScreen> {
             onPressed: () => showModalBottomSheet<void>(
               context: context,
               isScrollControlled: true,
-              backgroundColor: Colors.transparent,
               builder: (_) => HelpSheet(
                 screenTitle: l.helpImportTitle,
                 topics: [

@@ -180,7 +180,6 @@ class _OrganizationsScreenState extends ConsumerState<OrganizationsScreen> {
                   maxLength: 40,
                   decoration: InputDecoration(
                     labelText: l.orgNameLabel,
-                    border: const OutlineInputBorder(),
                   ),
                   textCapitalization: TextCapitalization.words,
                 ),
@@ -296,24 +295,11 @@ class _OrganizationsScreenState extends ConsumerState<OrganizationsScreen> {
     final l = AppLocalizations.of(context);
     showModalBottomSheet(
       context: context,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
-      ),
       builder: (_) => SafeArea(
         child: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-            const SizedBox(height: 8),
-            Container(
-              width: 40,
-              height: 4,
-              decoration: BoxDecoration(
-                color: Colors.grey[300],
-                borderRadius: BorderRadius.circular(2),
-              ),
-            ),
-            const SizedBox(height: 16),
             UserAvatar(
               radius: 32,
               photoUrl: user.photoUrl,
@@ -408,9 +394,6 @@ class _OrganizationsScreenState extends ConsumerState<OrganizationsScreen> {
           showModalBottomSheet<void>(
             context: innerContext,
             isScrollControlled: true,
-            shape: const RoundedRectangleBorder(
-              borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
-            ),
             builder: (_) => HelpSheet(
               screenTitle: l.myOrganizations,
               topics: [
@@ -468,10 +451,6 @@ class _OrganizationsScreenState extends ConsumerState<OrganizationsScreen> {
                 onPressed: () => showModalBottomSheet<void>(
                   context: context,
                   isScrollControlled: true,
-                  shape: const RoundedRectangleBorder(
-                    borderRadius:
-                        BorderRadius.vertical(top: Radius.circular(16)),
-                  ),
                   builder: (_) => const FamilyTreeSheet(),
                 ),
                 icon: Badge(

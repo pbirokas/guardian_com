@@ -16,6 +16,7 @@ import '../../../core/models/org_audit_entry.dart';
 import '../../../core/models/app_user.dart';
 import '../../../core/dialogs/edit_group_dialog.dart';
 import '../../../core/widgets/group_avatar.dart';
+import '../../../core/widgets/app_tab_bar.dart';
 import '../../../core/widgets/user_avatar.dart';
 import '../../../core/utils/export_file.dart';
 import '../../../core/utils/initials.dart';
@@ -184,7 +185,6 @@ class _OrganizationDetailScreenState
                                 showModalBottomSheet<void>(
                                   context: context,
                                   isScrollControlled: true,
-                                  backgroundColor: Colors.transparent,
                                   builder: (_) => _AuditLogSheet(orgId: orgId),
                                 );
                             }
@@ -225,19 +225,21 @@ class _OrganizationDetailScreenState
                         ),
                       ),
                   ],
-                  bottom: TabBar(
-                    labelPadding: const EdgeInsets.symmetric(horizontal: 8),
+                  bottom: AppTabBar(
                     tabs: [
                       Showcase(
                         key: _tourMembersKey,
                         title: l.tourOrgMembersTitle,
                         description: l.tourOrgMembersDesc,
                         child: Tab(
-                          icon: _MembersTabIcon(
-                            orgId: orgId,
-                            isAdminOrMod: isAdmin || isModerator,
+                          height: AppTabBar.tabHeight,
+                          child: TabIconLabel(
+                            icon: _MembersTabIcon(
+                              orgId: orgId,
+                              isAdminOrMod: isAdmin || isModerator,
+                            ),
+                            text: l.tabMembers,
                           ),
-                          text: l.tabMembers,
                         ),
                       ),
                       Showcase(
@@ -249,6 +251,7 @@ class _OrganizationDetailScreenState
                             ? l.tourOrgGuardianChatDesc
                             : l.tourOrgChatDesc,
                         child: Tab(
+                          height: AppTabBar.tabHeight,
                           child: _ChatTabLabel(
                             orgId: orgId,
                             isAdminOrMod: isAdmin || isModerator,
@@ -259,14 +262,18 @@ class _OrganizationDetailScreenState
                         key: _tourPinnwandKey,
                         title: l.tourOrgPinnwandTitle,
                         description: l.tourOrgPinnwandDesc,
-                        child: Tab(child: _PinnwandTabLabel(orgId: orgId)),
+                        child: Tab(
+                            height: AppTabBar.tabHeight,
+                            child: _PinnwandTabLabel(orgId: orgId)),
                       ),
                       if (isAdmin || isModerator)
                         Showcase(
                           key: _tourReportsKey,
                           title: l.tourOrgReportsTitle,
                           description: l.tourOrgReportsDesc,
-                          child: Tab(child: _ReportsTabLabel(orgId: orgId)),
+                          child: Tab(
+                              height: AppTabBar.tabHeight,
+                              child: _ReportsTabLabel(orgId: orgId)),
                         ),
                     ],
                   ),
@@ -302,9 +309,6 @@ class _OrganizationDetailScreenState
     showModalBottomSheet<void>(
       context: innerCtx,
       isScrollControlled: true,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
-      ),
       builder: (_) => HelpSheet(
         screenTitle: org.name,
         topics: [
@@ -385,7 +389,6 @@ class _OrganizationDetailScreenState
                     maxLength: 40,
                     decoration: InputDecoration(
                       labelText: ld.orgName,
-                      border: const OutlineInputBorder(),
                     ),
                     textCapitalization: TextCapitalization.words,
                   ),
@@ -592,7 +595,6 @@ class _OrganizationDetailScreenState
                           controller: controller,
                           decoration: InputDecoration(
                             hintText: ld.addKeywordHint,
-                            border: const OutlineInputBorder(),
                             isDense: true,
                           ),
                           textCapitalization: TextCapitalization.none,
@@ -1259,7 +1261,6 @@ Future<void> _showCreateGroupDialog(BuildContext context, WidgetRef ref,
                   maxLength: 40,
                   decoration: InputDecoration(
                     labelText: ld.groupName,
-                    border: const OutlineInputBorder(),
                   ),
                   textCapitalization: TextCapitalization.words,
                 ),
@@ -1341,13 +1342,8 @@ class _ChatTabLabel extends ConsumerWidget {
     return Stack(
       clipBehavior: Clip.none,
       children: [
-        Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Icon(Icons.chat_outlined),
-            Text(l.tabChats, style: const TextStyle(fontSize: 10)),
-          ],
-        ),
+        TabIconLabel(
+            icon: const Icon(Icons.chat_outlined), text: l.tabChats),
         // Ungelesene eigene Chats — Zahl in Primärfarbe (rechts).
         if (unreadCount > 0)
           _countBadge(unreadCount, Theme.of(context).colorScheme.primary,
@@ -1718,7 +1714,6 @@ class _MembersTab extends ConsumerWidget {
                   }),
                   decoration: InputDecoration(
                     labelText: ld.emailAddress,
-                    border: const OutlineInputBorder(),
                     prefixIcon: const Icon(Icons.email_outlined),
                     errorText: emailController.text.isNotEmpty && !emailValid
                         ? ld.invalidEmailAddress
@@ -2171,7 +2166,6 @@ class _MembersTab extends ConsumerWidget {
                     }),
                     decoration: InputDecoration(
                       labelText: ld.emailAddress,
-                      border: const OutlineInputBorder(),
                       prefixIcon: const Icon(Icons.email_outlined),
                       errorText: emailController.text.isNotEmpty && !emailValid
                           ? ld.invalidEmailAddress
@@ -2216,7 +2210,6 @@ class _MembersTab extends ConsumerWidget {
                         initialValue: selectedGuardian,
                         hint: const Text('Guardian wählen'),
                         decoration: const InputDecoration(
-                          border: OutlineInputBorder(),
                           prefixIcon: Icon(Icons.shield_outlined),
                         ),
                         items: possibleGuardians
@@ -2408,9 +2401,6 @@ class _OrgNotificationToggle extends ConsumerWidget {
       BuildContext context, WidgetRef ref, MessageAlertInterval current) {
     showModalBottomSheet<void>(
       context: context,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
-      ),
       builder: (ctx) {
         final ld = AppLocalizations.of(ctx);
         return SafeArea(
@@ -2584,8 +2574,6 @@ class _ConversationTile extends StatelessWidget {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(16))),
       builder: (ctx) => DraggableScrollableSheet(
         expand: false,
         initialChildSize: 0.5,
@@ -2593,17 +2581,8 @@ class _ConversationTile extends StatelessWidget {
         maxChildSize: 0.85,
         builder: (_, scrollController) => Column(
           children: [
-            const SizedBox(height: 8),
-            Container(
-              width: 40,
-              height: 4,
-              decoration: BoxDecoration(
-                color: Colors.grey[400],
-                borderRadius: BorderRadius.circular(2),
-              ),
-            ),
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
               child: Row(children: [
                 const Icon(Icons.group_outlined, size: 18),
                 const SizedBox(width: 8),
@@ -3641,13 +3620,8 @@ class _PinnwandTabLabel extends ConsumerWidget {
       children: [
         Padding(
           padding: EdgeInsets.only(right: hasActive ? 8 : 0),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Icon(Icons.campaign_outlined, size: 24),
-              Text(l.tabPinboard, style: const TextStyle(fontSize: 10)),
-            ],
-          ),
+          child: TabIconLabel(
+              icon: const Icon(Icons.campaign_outlined), text: l.tabPinboard),
         ),
         if (hasActive)
           Positioned(
@@ -3680,13 +3654,8 @@ class _ReportsTabLabel extends ConsumerWidget {
       children: [
         Padding(
           padding: EdgeInsets.only(right: count > 0 ? 8 : 0),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Icon(Icons.flag_outlined, size: 24),
-              Text(l.tabReports, style: const TextStyle(fontSize: 10)),
-            ],
-          ),
+          child: TabIconLabel(
+              icon: const Icon(Icons.flag_outlined), text: l.tabReports),
         ),
         if (count > 0)
           Positioned(
@@ -4121,7 +4090,6 @@ Future<void> _showAnnouncementDialog(BuildContext context, WidgetRef ref,
                   maxLength: 120,
                   decoration: InputDecoration(
                     labelText: ld.announcementTitleLabel,
-                    border: const OutlineInputBorder(),
                   ),
                 ),
                 const SizedBox(height: 12),
@@ -4131,7 +4099,6 @@ Future<void> _showAnnouncementDialog(BuildContext context, WidgetRef ref,
                   maxLength: 2000,
                   decoration: InputDecoration(
                     labelText: ld.announcementContentLabel,
-                    border: const OutlineInputBorder(),
                     alignLabelWithHint: true,
                   ),
                 ),
@@ -4279,7 +4246,6 @@ Future<void> _showEventDialog(BuildContext context, WidgetRef ref,
                   },
                   decoration: InputDecoration(
                     labelText: ld.announcementTitleLabel,
-                    border: const OutlineInputBorder(),
                     errorText: titleMissing ? '' : null,
                   ),
                 ),
@@ -4361,7 +4327,6 @@ Future<void> _showEventDialog(BuildContext context, WidgetRef ref,
                   maxLength: 200,
                   decoration: InputDecoration(
                     labelText: ld.eventLocation,
-                    border: const OutlineInputBorder(),
                     prefixIcon: const Icon(Icons.location_on_outlined),
                   ),
                 ),
@@ -4372,7 +4337,6 @@ Future<void> _showEventDialog(BuildContext context, WidgetRef ref,
                   maxLength: 1000,
                   decoration: InputDecoration(
                     labelText: ld.eventDescription,
-                    border: const OutlineInputBorder(),
                     alignLabelWithHint: true,
                   ),
                 ),
@@ -4931,16 +4895,6 @@ class _EventDetailSheet extends ConsumerWidget {
       expand: false,
       builder: (ctx, scrollCtrl) => Column(
         children: [
-          // Drag handle
-          Container(
-            margin: const EdgeInsets.symmetric(vertical: 8),
-            width: 40,
-            height: 4,
-            decoration: BoxDecoration(
-              color: colorScheme.outlineVariant,
-              borderRadius: BorderRadius.circular(2),
-            ),
-          ),
           Expanded(
             child: ListView(
               controller: scrollCtrl,
@@ -5489,12 +5443,11 @@ class _AuditLogSheet extends ConsumerWidget {
       maxChildSize: 0.92,
       expand: false,
       builder: (_, controller) => Material(
-        color: Theme.of(context).colorScheme.surface,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
+        type: MaterialType.transparency,
         child: Column(
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(20, 16, 16, 8),
+              padding: const EdgeInsets.fromLTRB(20, 0, 16, 8),
               child: Row(
                 children: [
                   const Icon(Icons.history_outlined),

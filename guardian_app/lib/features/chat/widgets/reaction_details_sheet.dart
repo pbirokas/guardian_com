@@ -44,7 +44,6 @@ class _ReactionDetailsSheetState extends State<ReactionDetailsSheet> {
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
-    final theme = Theme.of(context);
 
     final memberByUid = {for (final m in widget.members) m.uid: m};
     final reactors = widget.reactions.entries.map((e) {
@@ -73,15 +72,6 @@ class _ReactionDetailsSheetState extends State<ReactionDetailsSheet> {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Container(
-            width: 40,
-            height: 4,
-            margin: const EdgeInsets.symmetric(vertical: 12),
-            decoration: BoxDecoration(
-              color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.4),
-              borderRadius: BorderRadius.circular(2),
-            ),
-          ),
           SizedBox(
             height: 52,
             child: ListView(

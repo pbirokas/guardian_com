@@ -37,19 +37,7 @@ class FamilyTreeSheet extends ConsumerWidget {
       builder: (_, scrollController) {
         return Column(
           children: [
-            // ── Handle + title ────────────────────────────────────────────
-            const SizedBox(height: 8),
-            Center(
-              child: Container(
-                width: 40,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: Colors.grey[300],
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-            ),
-            const SizedBox(height: 12),
+            // ── Title ─────────────────────────────────────────────────────
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16),
               child: Row(

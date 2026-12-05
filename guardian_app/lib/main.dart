@@ -27,6 +27,7 @@ import 'core/providers/scale_provider.dart';
 import 'core/providers/theme_provider.dart';
 import 'core/router/app_router.dart';
 import 'core/router/chat_navigation.dart';
+import 'core/theme/app_theme.dart';
 import 'core/services/desktop_notification_service_stub.dart'
     if (dart.library.io) 'core/services/desktop_notification_service.dart';
 import 'core/services/notification_service.dart';
@@ -232,7 +233,6 @@ class _GuardianAppState extends ConsumerState<GuardianApp>
       }
     });
 
-    const seedColor = Colors.blue;
     final isOnline = ref.watch(connectivityProvider).value ?? true;
 
     return MaterialApp.router(
@@ -242,20 +242,8 @@ class _GuardianAppState extends ConsumerState<GuardianApp>
       locale: locale,
       supportedLocales: AppLocalizations.supportedLocales,
       localizationsDelegates: AppLocalizations.localizationsDelegates,
-      theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: seedColor,
-          brightness: Brightness.light,
-        ),
-        useMaterial3: true,
-      ),
-      darkTheme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: seedColor,
-          brightness: Brightness.dark,
-        ),
-        useMaterial3: true,
-      ),
+      theme: AppTheme.light(),
+      darkTheme: AppTheme.dark(),
       routerConfig: router,
       builder: (context, child) {
         final l = AppLocalizations.of(context);

@@ -111,7 +111,6 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
             onPressed: () => showModalBottomSheet<void>(
               context: context,
               isScrollControlled: true,
-              backgroundColor: Colors.transparent,
               builder: (_) => HelpSheet(
                 screenTitle: l.helpProfileTitle,
                 topics: [
@@ -205,7 +204,6 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
             controller: _nameController,
             decoration: InputDecoration(
               labelText: l.displayName,
-              border: const OutlineInputBorder(),
               prefixIcon: const Icon(Icons.person_outline),
             ),
           ),

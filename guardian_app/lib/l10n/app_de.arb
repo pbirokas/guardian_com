@@ -261,6 +261,7 @@
   "orgNotificationsTitle": "Benachrichtigungen dieser Org",
   "noMessages": "Noch keine Nachrichten",
   "loadingLabel": "Wird geladen …",
+  "selectChatHint": "Wähle links einen Chat aus, um ihn hier zu öffnen.",
   "hideArchived": "Archivierte ausblenden",
   "showArchived": "Archivierte anzeigen ({count})",
   "@showArchived": {

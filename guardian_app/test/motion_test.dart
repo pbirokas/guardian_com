@@ -42,8 +42,16 @@ void main() {
         ),
       );
       expect(g.avatar!.isGroup, isTrue);
-      expect(parseChatRouteExtra('Bob'), (title: 'Bob', avatar: null));
-      expect(parseChatRouteExtra(null), (title: null, avatar: null));
+      expect(parseChatRouteExtra('Bob'), (
+        title: 'Bob',
+        avatar: null,
+        orgId: null,
+      ));
+      expect(parseChatRouteExtra(null), (
+        title: null,
+        avatar: null,
+        orgId: null,
+      ));
     });
   });
 

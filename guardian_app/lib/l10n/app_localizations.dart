@@ -1370,6 +1370,12 @@ abstract class AppLocalizations {
   /// **'Wird geladen …'**
   String get loadingLabel;
 
+  /// No description provided for @selectChatHint.
+  ///
+  /// In de, this message translates to:
+  /// **'Wähle links einen Chat aus, um ihn hier zu öffnen.'**
+  String get selectChatHint;
+
   /// No description provided for @hideArchived.
   ///
   /// In de, this message translates to:

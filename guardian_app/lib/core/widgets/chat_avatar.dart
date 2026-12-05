@@ -91,21 +91,31 @@ class ChatAvatar extends StatelessWidget {
 
 /// `extra` der Route `/chat/:id`. JSON-fähig, damit GoRouter es im Web in
 /// der Browser-History ablegen kann (sonst geht es bei Zurück/Vor verloren).
+/// [orgId] erspart der geteilten Ansicht das Warten auf das Conversation-Doc.
 Map<String, Object?> chatRouteExtra({
   required String title,
   ChatAvatarData? avatar,
-}) => {'title': title, if (avatar != null) 'avatar': avatar.toJson()};
+  String? orgId,
+}) => {
+  'title': title,
+  if (avatar != null) 'avatar': avatar.toJson(),
+  'org': ?orgId,
+};
 
 /// Liest das `extra` von `/chat/:id` — ältere Aufrufer geben nur den Titel
 /// als String mit.
-({String? title, ChatAvatarData? avatar}) parseChatRouteExtra(Object? extra) {
-  if (extra is String) return (title: extra, avatar: null);
+({String? title, ChatAvatarData? avatar, String? orgId}) parseChatRouteExtra(
+  Object? extra,
+) {
+  if (extra is String) return (title: extra, avatar: null, orgId: null);
   if (extra is Map) {
     final title = extra['title'];
+    final org = extra['org'];
     return (
       title: title is String ? title : null,
       avatar: ChatAvatarData.fromJson(extra['avatar']),
+      orgId: org is String ? org : null,
     );
   }
-  return (title: null, avatar: null);
+  return (title: null, avatar: null, orgId: null);
 }

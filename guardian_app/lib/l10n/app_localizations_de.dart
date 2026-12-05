@@ -721,6 +721,10 @@ class AppLocalizationsDe extends AppLocalizations {
   String get loadingLabel => 'Wird geladen …';
 
   @override
+  String get selectChatHint =>
+      'Wähle links einen Chat aus, um ihn hier zu öffnen.';
+
+  @override
   String get hideArchived => 'Archivierte ausblenden';
 
   @override

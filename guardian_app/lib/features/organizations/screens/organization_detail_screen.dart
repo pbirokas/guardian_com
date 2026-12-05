@@ -36,6 +36,7 @@ import '../../../core/widgets/empty_state.dart';
 import '../../../core/widgets/list_skeleton.dart';
 import '../../../core/widgets/chat_avatar.dart';
 import '../../../core/widgets/motion.dart';
+import '../../../core/layout/split_view.dart';
 
 class OrganizationDetailScreen extends ConsumerStatefulWidget {
   final String orgId;
@@ -68,7 +69,8 @@ class _OrganizationDetailScreenState
   void initState() {
     super.initState();
     _membersRefreshTimer = Timer.periodic(const Duration(seconds: 15), (_) {
-      if (mounted) ref.invalidate(orgMembersProvider(orgId));
+      if (!mounted || isCoveredSplitPane(context)) return;
+      ref.invalidate(orgMembersProvider(orgId));
     });
   }
 
@@ -127,6 +129,10 @@ class _OrganizationDetailScreenState
               initialIndex: 1,
               child: Scaffold(
                 appBar: AppBar(
+                  leading: ChatSplitScope.maybeOf(context) == null
+                      ? null
+                      : BackButton(
+                          onPressed: () => context.go('/organizations')),
                   toolbarHeight: kToolbarHeight + 16,
                   title: Column(
                     mainAxisSize: MainAxisSize.min,
@@ -713,7 +719,7 @@ class _ChatsTabState extends ConsumerState<_ChatsTab> {
   }
 
   void _refresh() {
-    if (!mounted) return;
+    if (!mounted || isCoveredSplitPane(context)) return;
     ref.invalidate(orgConversationsProvider(org.id));
     ref.invalidate(adminConversationsProvider(org.id));
     ref.invalidate(pendingRequestsProvider(org.id));
@@ -864,6 +870,9 @@ class _ChatsTabState extends ConsumerState<_ChatsTab> {
         return Stack(
           children: [
             CustomScrollView(
+              // Scroll-Position überlebt den Chat-Wechsel in der geteilten
+              // Ansicht (siehe orgPaneStorage).
+              key: const PageStorageKey('org-chats'),
               slivers: [
                 // Ausstehende Anfragen der Kinder (für Guardians)
                 if (!isAdmin && guardianPending.isNotEmpty)
@@ -1443,6 +1452,7 @@ class _MembersTab extends ConsumerWidget {
         return Stack(
           children: [
             CustomScrollView(
+              key: const PageStorageKey('org-members'),
               slivers: [
                 // Ausstehende Mitglied-Vorschläge (nur für Admin/Moderator)
                 if ((isAdmin || isModerator) && pendingSuggestions.isNotEmpty)
@@ -2730,7 +2740,9 @@ class _ConversationTile extends StatelessWidget {
     }
     final Widget avatar = ChatAvatar(
       data: avatarData,
-      heroTag: heroAvatar ? chatHeroTag(conv.id) : null,
+      heroTag: heroAvatar && !isSplitView(context)
+          ? chatHeroTag(conv.id)
+          : null,
     );
 
     Widget leading = isSupervisor
@@ -2782,6 +2794,9 @@ class _ConversationTile extends StatelessWidget {
     final hasUnread = !isArchived && conv.hasUnreadWith(currentUid, receipts);
 
     return ListTile(
+      selected: ChatSplitScope.maybeOf(context)?.selectedChatId == conv.id,
+      selectedTileColor: context.colors.secondaryContainer,
+      selectedColor: context.colors.onSecondaryContainer,
       leading: leading,
       title: Text(title,
           style: isArchived
@@ -2868,8 +2883,9 @@ class _ConversationTile extends StatelessWidget {
           ],
         ],
       ),
-      onTap: () => context.push('/chat/${conv.id}',
-          extra: chatRouteExtra(title: title, avatar: avatarData)),
+      onTap: () => openChat(context, conv.id,
+          extra: chatRouteExtra(
+              title: title, avatar: avatarData, orgId: conv.orgId)),
       onLongPress: (!conv.isGroup && conv.participantUids.contains(currentUid) && !isAdminOrMod)
           ? () => _showRenameDialog(context)
           : null,
@@ -3185,8 +3201,9 @@ class _MemberTile extends StatelessWidget {
       ref.invalidate(orgConversationsProvider(org.id));
       ref.invalidate(adminConversationsProvider(org.id));
       if (context.mounted) {
-        context.push('/chat/${conv.id}',
+        openChat(context, conv.id,
             extra: chatRouteExtra(
+              orgId: org.id,
               title: member.displayName,
               avatar: ChatAvatarData.person(
                 imageUrl: member.photoUrl,
@@ -3862,7 +3879,7 @@ class _ReportsTabState extends ConsumerState<_ReportsTab> {
                           ),
                           onTap: () {
                             final convId = report['convId'] as String?;
-                            if (convId != null) context.push('/chat/$convId');
+                            if (convId != null) openChat(context, convId);
                           },
                         );
                       },

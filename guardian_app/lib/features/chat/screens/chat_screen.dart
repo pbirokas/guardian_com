@@ -54,8 +54,17 @@ class ChatScreen extends ConsumerStatefulWidget {
   /// Hero-Übergangs, bis das Conversation-Doc geladen ist.
   final ChatAvatarData? initialAvatar;
 
-  const ChatScreen(
-      {super.key, required this.chatId, this.partnerName, this.initialAvatar});
+  /// Rechts neben der Organisation (geteilte Ansicht): kein Zurück-Pfeil
+  /// (die linke Spalte navigiert) und kein Hero-Flug.
+  final bool embedded;
+
+  const ChatScreen({
+    super.key,
+    required this.chatId,
+    this.partnerName,
+    this.initialAvatar,
+    this.embedded = false,
+  });
 
   @override
   ConsumerState<ChatScreen> createState() => _ChatScreenState();
@@ -1153,14 +1162,16 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
               ],
             )
           : AppBar(
-              titleSpacing: 0,
+              automaticallyImplyLeading: !widget.embedded,
+              titleSpacing: widget.embedded ? null : 0,
               title: Row(
                 children: [
                   if (avatar != null) ...[
                     ChatAvatar(
                       data: avatar,
                       radius: 18,
-                      heroTag: chatHeroTag(widget.chatId),
+                      heroTag:
+                          widget.embedded ? null : chatHeroTag(widget.chatId),
                     ),
                     const SizedBox(width: 12),
                   ],

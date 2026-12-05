@@ -26,6 +26,7 @@ Alle nennenswerten Änderungen an diesem Projekt werden hier dokumentiert.
   - **Zähler:** Ungelesen-Punkte und Zähler-Badges (Organisationen, Tabs) wachsen beim Erscheinen auf und schrumpfen beim Verschwinden.
   - **Hinweise im Chat:** „Anfrage ausstehend“/„Archiviert“, die angeheftete Nachricht und die Eingabezeile klappen auf und zu, wenn sich der Zustand eines Chats ändert.
   - Wer in den Systemeinstellungen Animationen reduziert hat, bekommt die Wechsel sofort und ohne Bewegung.
+- **Geteilte Ansicht auf großen Bildschirmen (Schritt 6).** Ist das Fenster mindestens 840 Pixel breit (iPad quer, Web-App und Windows am Rechner, Android-Tablets), zeigt eine Organisation links ihre Tabs mit der Chat-Liste und rechts den gewählten Chat. Ein Klick auf einen anderen Chat wechselt nur die rechte Seite, der offene Chat ist links hervorgehoben. Ohne gewählten Chat steht rechts ein Hinweis. „Zurück“ in der linken Spalte führt zur Übersicht der Organisationen; die Zurück-Taste oder -Geste des Geräts schließt den Chat. Auf schmalen Bildschirmen und beim Verkleinern des Fensters bleibt alles wie bisher, ein offener Chat bleibt dabei offen.
 
 ## 2026-12-03
 

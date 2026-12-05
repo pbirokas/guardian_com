@@ -4,6 +4,10 @@ Alle nennenswerten Änderungen an diesem Projekt werden hier dokumentiert.
 
 ---
 
+## 2026-12-05
+
+- **Technik: Die App liest und schreibt Daten über die neue Appwrite-Schnittstelle (TablesDB).** Die bisherige Schnittstelle (Collections/Documents) ist seit Appwrite 1.8 veraltet; die Umstellung bereitet das Upgrade auf Appwrite 2.x vor. Für Nutzer ändert sich nichts Sichtbares. Push-Benachrichtigungen und Live-Aktualisierungen laufen unverändert weiter, weil der Server für beide Schnittstellen dieselben Ereignisse auslöst; geprüft wird das mit `appwrite/check-tablesdb-events.mjs`, das nach jedem Server-Upgrade erneut laufen soll.
+
 ## 2026-12-03
 
 - **Technik: App-Bibliotheken auf den neuesten Stand gebracht (ohne Versionssprünge).** 97 Pakete wurden innerhalb ihrer bisherigen Hauptversion aktualisiert, darunter Firebase (Push, Absturzberichte), Bildauswahl, Bild-Zwischenspeicher, Navigation und Sprachaufnahme. Für Nutzer ändert sich nichts Sichtbares. Ausnahme: Das Kalender-Paket bleibt auf 3.1.0, weil 3.1.1 eine neuere Android-Build-Umgebung voraussetzt. Das Appwrite-SDK bleibt bei 26.1.0, weil neuere Versionen für Appwrite 2.x gebaut sind.

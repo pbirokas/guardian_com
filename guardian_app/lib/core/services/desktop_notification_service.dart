@@ -27,7 +27,7 @@ class DesktopNotificationService {
 
   static bool _initialized = false;
 
-  Databases? _db;
+  TablesDB? _db;
   RealtimeBroadcaster? _broadcaster;
 
   StreamSubscription? _convSub;
@@ -49,7 +49,7 @@ class DesktopNotificationService {
 
   void startListening(Client client, RealtimeBroadcaster broadcaster, String uid) {
     stopListening();
-    _db = Databases(client);
+    _db = TablesDB(client);
     _broadcaster = broadcaster;
     _startConversationTracking(uid);
     _startUnreadTracking(uid);
@@ -79,18 +79,18 @@ class DesktopNotificationService {
 
     Future<void> refresh() async {
       try {
-        final result = await db.listDocuments(
+        final result = await db.listRows(
           databaseId: 'guardian',
-          collectionId: 'conversations',
+          tableId: 'conversations',
           queries: [
             Query.contains('participantUids', [uid]),
             Query.equal('status', 'approved'),
             Query.limit(200),
           ],
         );
-        final currentIds = result.documents.map((d) => d.$id).toSet();
+        final currentIds = result.rows.map((d) => d.$id).toSet();
 
-        for (final doc in result.documents) {
+        for (final doc in result.rows) {
           if (!_msgSubs.containsKey(doc.$id)) {
             _watchMessages(
               convId: doc.$id,
@@ -199,25 +199,25 @@ class DesktopNotificationService {
       try {
         // Conversations und Receipts parallel laden
         final results = await Future.wait([
-          db.listDocuments(
+          db.listRows(
             databaseId: 'guardian',
-            collectionId: 'conversations',
+            tableId: 'conversations',
             queries: [
               Query.contains('participantUids', [uid]),
               Query.equal('status', 'approved'),
               Query.limit(200),
             ],
           ),
-          db.listDocuments(
+          db.listRows(
             databaseId: 'guardian',
-            collectionId: 'read_receipts',
+            tableId: 'read_receipts',
             queries: [Query.equal('uid', uid), Query.limit(500)],
           ),
         ]);
 
         // read_receipts → Map<convId, readAt>
         final receiptMap = <String, DateTime>{};
-        for (final doc in results[1].documents) {
+        for (final doc in results[1].rows) {
           final convId = doc.data['convId'] as String?;
           final raw = doc.data['readAt'] as String?;
           if (convId != null && raw != null) {
@@ -227,7 +227,7 @@ class DesktopNotificationService {
         }
 
         int count = 0;
-        for (final doc in results[0].documents) {
+        for (final doc in results[0].rows) {
           final lastMessageAtRaw = doc.data['lastMessageAt'] as String?;
           if (lastMessageAtRaw == null) continue;
           final lastMessageAt = DateTime.tryParse(lastMessageAtRaw);

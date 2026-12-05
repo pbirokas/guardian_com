@@ -9,6 +9,7 @@ import '../../../core/services/auth_service.dart';
 import '../../../core/utils/launch_url.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../../organizations/providers/organizations_provider.dart';
+import '../../../core/theme/app_theme.dart';
 
 class PrivacyScreen extends ConsumerStatefulWidget {
   const PrivacyScreen({super.key});
@@ -80,10 +81,10 @@ class _PrivacyScreenState extends ConsumerState<PrivacyScreen> {
           const Divider(),
           _SectionHeader(l.data),
           ListTile(
-            leading: const Icon(Icons.delete_outline, color: Colors.red),
+            leading: Icon(Icons.delete_outline, color: context.colors.error),
             title: Text(
               l.deleteAccount,
-              style: const TextStyle(color: Colors.red),
+              style: TextStyle(color: context.colors.error),
             ),
             subtitle: Text(l.deleteAccountSubtitle),
             trailing: _deleteBusy
@@ -158,7 +159,7 @@ class _PrivacyScreenState extends ConsumerState<PrivacyScreen> {
             child: Text(l.cancel),
           ),
           FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: Colors.red),
+            style: FilledButton.styleFrom(backgroundColor: context.colors.error, foregroundColor: context.colors.onError),
             onPressed: () => Navigator.pop(ctx, true),
             child: Text(l.delete),
           ),

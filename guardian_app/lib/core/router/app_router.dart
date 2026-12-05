@@ -15,6 +15,7 @@ import '../../features/relationships/screens/relationships_screen.dart';
 import '../../features/relationships/screens/child_summary_screen.dart';
 import '../../features/update/update_required_screen.dart';
 import '../providers/app_update_provider.dart';
+import '../widgets/chat_avatar.dart';
 import '../services/app_update_service.dart';
 
 class _AuthNotifier extends ChangeNotifier {
@@ -109,10 +110,14 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: '/chat/:chatId',
-        builder: (context, state) => ChatScreen(
-          chatId: state.pathParameters['chatId']!,
-          partnerName: state.extra as String?,
-        ),
+        builder: (context, state) {
+          final extra = parseChatRouteExtra(state.extra);
+          return ChatScreen(
+            chatId: state.pathParameters['chatId']!,
+            partnerName: extra.title,
+            initialAvatar: extra.avatar,
+          );
+        },
       ),
       GoRoute(
         path: '/profile',

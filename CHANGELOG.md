@@ -19,6 +19,13 @@ Alle nennenswerten Änderungen an diesem Projekt werden hier dokumentiert.
   - **Leere Seiten:** Keine Organisationen, keine Chats, keine Nachrichten, keine Ankündigungen oder Meldungen zeigen jetzt einheitlich ein Symbol im Kreis mit Text.
   - **Laden:** Beim ersten Laden von Organisationen, Chats, Mitgliedern, Pinnwand, Meldungen und Nachrichten erscheinen graue Platzhalter in der Form der Einträge statt eines Drehkreises. Wer in den Systemeinstellungen Animationen reduziert hat, sieht sie ohne Pulsieren.
   - **Fehler behoben:** In der Chat-Liste zeigte eine Nachricht vom selben Tag eines früheren Monats (z. B. 5.11. am 5.12.) nur die Uhrzeit, als wäre sie von heute. Jetzt steht dort das Datum, bei älteren Jahren mit Jahr.
+- **Sanfte Übergänge (Schritt 5).**
+  - **Chat öffnen:** Das Bild des Chats fliegt aus der Liste in die Kopfzeile. Die Kopfzeile zeigt jetzt bei jedem Chat ein Bild, auch bei Einzel-Chats (Profilbild oder Initialen) und bei Gruppen ohne eigenes Bild.
+  - **Seitenwechsel:** Am PC und in der Web-App am Rechner gleiten Seiten jetzt wie unter Android von rechts herein, statt heranzuzoomen. Android und iPhone/iPad behalten ihre gewohnten Übergänge samt Wischgeste.
+  - **Listen:** Nach dem Laden blenden die Einträge weich ein, statt abrupt die Platzhalter zu ersetzen.
+  - **Zähler:** Ungelesen-Punkte und Zähler-Badges (Organisationen, Tabs) wachsen beim Erscheinen auf und schrumpfen beim Verschwinden.
+  - **Hinweise im Chat:** „Anfrage ausstehend“/„Archiviert“, die angeheftete Nachricht und die Eingabezeile klappen auf und zu, wenn sich der Zustand eines Chats ändert.
+  - Wer in den Systemeinstellungen Animationen reduziert hat, bekommt die Wechsel sofort und ohne Bewegung.
 
 ## 2026-12-03
 

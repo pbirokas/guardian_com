@@ -32,7 +32,6 @@ import '../../../core/providers/share_provider.dart';
 import '../../../core/appwrite_client.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/router/chat_navigation.dart';
-import '../../../core/widgets/group_avatar.dart';
 import '../../../core/widgets/user_avatar.dart';
 import '../../../core/utils/initials.dart';
 import '../../../core/utils/launch_url.dart';
@@ -44,12 +43,19 @@ import '../providers/chat_provider.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/empty_state.dart';
 import '../../../core/widgets/list_skeleton.dart';
+import '../../../core/widgets/chat_avatar.dart';
+import '../../../core/widgets/motion.dart';
 
 class ChatScreen extends ConsumerStatefulWidget {
   final String chatId;
   final String? partnerName;
 
-  const ChatScreen({super.key, required this.chatId, this.partnerName});
+  /// Avatar aus der Chat-Liste (Route-`extra`): sofort sichtbar und Ziel des
+  /// Hero-Übergangs, bis das Conversation-Doc geladen ist.
+  final ChatAvatarData? initialAvatar;
+
+  const ChatScreen(
+      {super.key, required this.chatId, this.partnerName, this.initialAvatar});
 
   @override
   ConsumerState<ChatScreen> createState() => _ChatScreenState();
@@ -1079,10 +1085,12 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
 
 
     String title;
+    ChatAvatarData? avatar = widget.initialAvatar;
     if (conv == null) {
       title = widget.partnerName ?? 'Chat';
     } else if (conv.isGroup) {
       title = conv.name ?? 'Gruppe';
+      avatar = ChatAvatarData.group(conv.imageUrl);
     } else {
       final otherUid = conv.participantUids.firstWhere(
           (uid) => uid != currentUid,
@@ -1092,6 +1100,14 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       title = (personalName != null && personalName.isNotEmpty)
           ? personalName
           : (other?.displayName ?? widget.partnerName ?? 'Chat');
+      // Bis die Mitglieder geladen sind, bleibt der Avatar aus der Liste.
+      if (other != null) {
+        avatar = ChatAvatarData.person(
+          imageUrl: other.photoUrl,
+          initials: initialsFor(title),
+          colorKey: other.uid,
+        );
+      }
     }
 
     final currentMember = members?.where((m) => m.uid == currentUid).firstOrNull;
@@ -1137,17 +1153,22 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
               ],
             )
           : AppBar(
-              title: conv != null && conv.isGroup && conv.imageUrl != null
-                  ? Row(
-                      children: [
-                        GroupAvatar(imageUrl: conv.imageUrl, radius: 16),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(title, overflow: TextOverflow.ellipsis),
-                        ),
-                      ],
-                    )
-                  : Text(title),
+              titleSpacing: 0,
+              title: Row(
+                children: [
+                  if (avatar != null) ...[
+                    ChatAvatar(
+                      data: avatar,
+                      radius: 18,
+                      heroTag: chatHeroTag(widget.chatId),
+                    ),
+                    const SizedBox(width: 12),
+                  ],
+                  Expanded(
+                    child: Text(title, overflow: TextOverflow.ellipsis),
+                  ),
+                ],
+              ),
               actions: [
                 IconButton(
                   icon: const Icon(Icons.help_outline),
@@ -1265,40 +1286,58 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
             ),
       body: Column(
         children: [
-          if (isReadOnly)
-            Container(
-              width: double.infinity,
-              color: context.colors.surfaceContainerHighest,
-              padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 12),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(isPending ? Icons.hourglass_top : Icons.archive_outlined,
-                      size: 14, color: context.colors.onSurfaceVariant),
-                  const SizedBox(width: 6),
-                  Flexible(
-                    child: Text(
-                        isPending ? l.pendingReadOnly : l.archivedReadOnly,
-                        textAlign: TextAlign.center,
-                        style: TextStyle(fontSize: 12, color: context.colors.onSurfaceVariant)),
+          Reveal(
+            child: !isReadOnly
+                ? null
+                : Container(
+                    width: double.infinity,
+                    color: context.colors.surfaceContainerHighest,
+                    padding:
+                        const EdgeInsets.symmetric(vertical: 6, horizontal: 12),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(
+                            isPending
+                                ? Icons.hourglass_top
+                                : Icons.archive_outlined,
+                            size: 14,
+                            color: context.colors.onSurfaceVariant),
+                        const SizedBox(width: 6),
+                        Flexible(
+                          child: Text(
+                              isPending
+                                  ? l.pendingReadOnly
+                                  : l.archivedReadOnly,
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                  fontSize: 12,
+                                  color: context.colors.onSurfaceVariant)),
+                        ),
+                      ],
+                    ),
                   ),
-                ],
-              ),
-            ),
-          if (conv != null && conv.pinnedMessageId != null)
-            _PinnedMessageBanner(
-              text: conv.pinnedMessageText ?? '',
-              canManage: isModeratorOrAdmin,
-              onUnpin: () => runReportingErrors(context,
-                  () => ref.read(chatServiceProvider).unpinMessage(widget.chatId)),
-            ),
+          ),
+          Reveal(
+            child: conv == null || conv.pinnedMessageId == null
+                ? null
+                : _PinnedMessageBanner(
+                    text: conv.pinnedMessageText ?? '',
+                    canManage: isModeratorOrAdmin,
+                    onUnpin: () => runReportingErrors(
+                        context,
+                        () => ref
+                            .read(chatServiceProvider)
+                            .unpinMessage(widget.chatId)),
+                  ),
+          ),
           if (scheduledMessages.isNotEmpty)
             _ScheduledMessagesBanner(
               messages: scheduledMessages,
               convId: widget.chatId,
             ),
           Expanded(
-            child: messagesAsync.when(
+            child: FadeSwitcher(child: messagesAsync.when(
               loading: () => const ListSkeleton.bubbles(),
               error: (e, _) => Center(child: Text(l.errorMessage(e.toString()))),
               data: (messages) {
@@ -1499,9 +1538,11 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
             ],
           );
               },
-            ),
+            )),
           ),
-          if (!isReadOnly) ...[
+          Reveal(child: isReadOnly ? null : Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
             if (conv != null)
               _TypingIndicator(
                 conv: conv,
@@ -1538,7 +1579,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                   ),
                 ),
               ),
-          ],
+          ])),
         ],
       ),
     );

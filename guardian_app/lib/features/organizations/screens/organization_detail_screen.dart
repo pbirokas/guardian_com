@@ -15,7 +15,6 @@ import '../../../core/models/announcement.dart';
 import '../../../core/models/org_audit_entry.dart';
 import '../../../core/models/app_user.dart';
 import '../../../core/dialogs/edit_group_dialog.dart';
-import '../../../core/widgets/group_avatar.dart';
 import '../../../core/widgets/app_tab_bar.dart';
 import '../../../core/widgets/user_avatar.dart';
 import '../../../core/utils/export_file.dart';
@@ -35,6 +34,8 @@ import 'bulk_import_screen.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/empty_state.dart';
 import '../../../core/widgets/list_skeleton.dart';
+import '../../../core/widgets/chat_avatar.dart';
+import '../../../core/widgets/motion.dart';
 
 class OrganizationDetailScreen extends ConsumerStatefulWidget {
   final String orgId;
@@ -755,6 +756,7 @@ class _ChatsTabState extends ConsumerState<_ChatsTab> {
             currentUid: currentUid,
             ref: ref,
             isAdminOrMod: canModerate,
+            heroAvatar: true,
             onArchive: canModerate
                 ? () => runReportingErrors(context, () => ref.read(chatServiceProvider).archiveConversation(convs[i].id))
                 : null,
@@ -793,7 +795,7 @@ class _ChatsTabState extends ConsumerState<_ChatsTab> {
     final sortMode =
         ref.watch(chatListSortProvider).value ?? ChatListSortMode.grouped;
 
-    return convsAsync.when(
+    return FadeSwitcher(child: convsAsync.when(
       loading: () => const ListSkeleton(),
       error: (e, _) => Center(child: Text(l.errorMessage(e.toString()))),
       data: (convs) {
@@ -1219,7 +1221,7 @@ class _ChatsTabState extends ConsumerState<_ChatsTab> {
           ],
         );
       },
-    );
+    ));
   }
 }
 
@@ -1338,33 +1340,37 @@ class _ChatTabLabel extends ConsumerWidget {
         TabIconLabel(
             icon: const Icon(Icons.chat_outlined), text: l.tabChats),
         // Ungelesene eigene Chats — Zahl in Primärfarbe (rechts).
-        if (unreadCount > 0)
-          _countBadge(unreadCount, context.colors.primary, context.colors.onPrimary,
-              left: false),
+        _countBadge(unreadCount, context.colors.primary, context.colors.onPrimary,
+            left: false),
         // Offene Anfragen (nur Admin/Mod) — eigenes rotes Badge (links),
         // getrennt vom Ungelesen-Zähler, damit die Zahl eindeutig bleibt.
-        if (pendingCount > 0) _countBadge(pendingCount, context.colors.error, context.colors.onError,
-              left: true),
+        _countBadge(pendingCount, context.colors.error, context.colors.onError,
+            left: true),
       ],
     );
   }
 
   /// Kleines Zähler-Badge in der Ecke des Tab-Icons (links = Anfragen,
   /// rechts = Ungelesene).
+  /// Bei `count == 0` ausgeblendet (schrumpft weg).
   static Widget _countBadge(int count, Color color, Color onColor,
       {required bool left}) {
     return Positioned(
       top: -4,
       left: left ? -10 : null,
       right: left ? null : -10,
-      child: Container(
-        padding: const EdgeInsets.all(3),
-        decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-        child: Text('$count',
-            style: TextStyle(
-                fontSize: 11,
-                color: onColor,
-                fontWeight: FontWeight.bold)),
+      child: PopIn(
+        child: count <= 0
+            ? null
+            : Container(
+                padding: const EdgeInsets.all(3),
+                decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+                child: Text('$count',
+                    style: TextStyle(
+                        fontSize: 11,
+                        color: onColor,
+                        fontWeight: FontWeight.bold)),
+              ),
       ),
     );
   }
@@ -1421,7 +1427,7 @@ class _MembersTab extends ConsumerWidget {
         ? widgetRef.watch(pendingMemberSuggestionsProvider(org.id)).value ?? []
         : <MemberSuggestion>[];
 
-    return membersAsync.when(
+    return FadeSwitcher(child: membersAsync.when(
       loading: () => const ListSkeleton(),
       error: (e, _) => Center(child: Text(l.errorMessage(e.toString()))),
       data: (members) {
@@ -1596,7 +1602,7 @@ class _MembersTab extends ConsumerWidget {
         ],
       );
     },
-  );
+  ));
   }
 
   Future<void> _showInviteDialog(
@@ -2452,6 +2458,11 @@ class _ConversationTile extends StatelessWidget {
   final VoidCallback? onUnarchive;
   final VoidCallback? onDelete;
 
+  /// Avatar fliegt beim Öffnen in die Kopfzeile des Chats. Nur setzen, wo
+  /// jeder Chat genau einmal gelistet ist (doppelte Hero-Tags auf einer
+  /// Seite sind ein Fehler) — hier: eigene genehmigte Chats.
+  final bool heroAvatar;
+
   const _ConversationTile({
     required this.conv,
     required this.members,
@@ -2462,6 +2473,7 @@ class _ConversationTile extends StatelessWidget {
     this.onArchive,
     this.onUnarchive,
     this.onDelete,
+    this.heroAvatar = false,
   });
 
   void _showOptions(BuildContext context) {
@@ -2680,11 +2692,11 @@ class _ConversationTile extends StatelessWidget {
     final l = AppLocalizations.of(context);
     final isArchived = conv.status == ConversationStatus.archived;
     final String title;
-    final Widget avatar;
+    final ChatAvatarData avatarData;
 
     if (conv.isGroup) {
       title = conv.name ?? 'Gruppe';
-      avatar = GroupAvatar(imageUrl: conv.imageUrl);
+      avatarData = ChatAvatarData.group(conv.imageUrl);
     } else {
       // Bei überwachten Chats immer das Kind anzeigen, unabhängig davon wer
       // schaut – sonst sehen Guardians zufällig den anderen Erwachsenen.
@@ -2710,13 +2722,16 @@ class _ConversationTile extends StatelessWidget {
       title = (personalName != null && personalName.isNotEmpty)
           ? personalName
           : (other?.displayName ?? 'Unbekannt');
-      final photoUrl = other?.photoUrl;
-      avatar = UserAvatar(
-        photoUrl: photoUrl,
-        fallbackText: initialsFor(title),
+      avatarData = ChatAvatarData.person(
+        imageUrl: other?.photoUrl,
+        initials: initialsFor(title),
         colorKey: other?.uid,
       );
     }
+    final Widget avatar = ChatAvatar(
+      data: avatarData,
+      heroTag: heroAvatar ? chatHeroTag(conv.id) : null,
+    );
 
     Widget leading = isSupervisor
         ? Stack(
@@ -2814,16 +2829,19 @@ class _ConversationTile extends StatelessWidget {
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          if (hasUnread)
-            Container(
-              width: 10,
-              height: 10,
-              margin: const EdgeInsets.only(right: 6),
-              decoration: BoxDecoration(
-                color: Theme.of(context).colorScheme.primary,
-                shape: BoxShape.circle,
-              ),
-            ),
+          PopIn(
+            child: !hasUnread
+                ? null
+                : Container(
+                    width: 10,
+                    height: 10,
+                    margin: const EdgeInsets.only(right: 6),
+                    decoration: BoxDecoration(
+                      color: Theme.of(context).colorScheme.primary,
+                      shape: BoxShape.circle,
+                    ),
+                  ),
+          ),
           if (conv.lastMessageAt != null)
             Text(_formatTime(conv.lastMessageAt!),
                 style: TextStyle(
@@ -2850,7 +2868,8 @@ class _ConversationTile extends StatelessWidget {
           ],
         ],
       ),
-      onTap: () => context.push('/chat/${conv.id}', extra: title),
+      onTap: () => context.push('/chat/${conv.id}',
+          extra: chatRouteExtra(title: title, avatar: avatarData)),
       onLongPress: (!conv.isGroup && conv.participantUids.contains(currentUid) && !isAdminOrMod)
           ? () => _showRenameDialog(context)
           : null,
@@ -3166,7 +3185,15 @@ class _MemberTile extends StatelessWidget {
       ref.invalidate(orgConversationsProvider(org.id));
       ref.invalidate(adminConversationsProvider(org.id));
       if (context.mounted) {
-        context.push('/chat/${conv.id}', extra: member.displayName);
+        context.push('/chat/${conv.id}',
+            extra: chatRouteExtra(
+              title: member.displayName,
+              avatar: ChatAvatarData.person(
+                imageUrl: member.photoUrl,
+                initials: initialsFor(member.displayName),
+                colorKey: member.uid,
+              ),
+            ));
       }
     } catch (e) {
       if (context.mounted) {
@@ -3699,7 +3726,7 @@ class _ReportsTabState extends ConsumerState<_ReportsTab> {
     final l = AppLocalizations.of(context);
     final reportsAsync = ref.watch(_orgReportsProvider(widget.org.id));
 
-    return reportsAsync.when(
+    return FadeSwitcher(child: reportsAsync.when(
       loading: () => const ListSkeleton(),
       error: (e, _) => Center(child: Text(l.errorMessage(e.toString()))),
       data: (allReports) {
@@ -3844,7 +3871,7 @@ class _ReportsTabState extends ConsumerState<_ReportsTab> {
           ],
         );
       },
-    );
+    ));
   }
 
   Future<void> _deleteMessage(
@@ -3980,7 +4007,7 @@ class _PinnwandTabState extends ConsumerState<_PinnwandTab> {
     final l = AppLocalizations.of(context);
     final announcementsAsync = ref.watch(announcementsProvider(widget.orgId));
 
-    return announcementsAsync.when(
+    return FadeSwitcher(child: announcementsAsync.when(
       loading: () => const ListSkeleton(),
       error: (e, _) => Center(child: Text(l.errorMessage(e.toString()))),
       data: (items) => Stack(
@@ -4050,7 +4077,7 @@ class _PinnwandTabState extends ConsumerState<_PinnwandTab> {
             ),
         ],
       ),
-    );
+    ));
   }
 }
 

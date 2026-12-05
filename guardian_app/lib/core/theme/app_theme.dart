@@ -166,6 +166,20 @@ abstract final class AppTheme {
       dividerTheme: DividerThemeData(
         color: scheme.outlineVariant.withValues(alpha: 0.6),
       ),
+
+      // Seitenwechsel: Android behält den Flutter-Standard (Predictive Back
+      // mit Wischgeste, sonst „Fade Forwards“ wie Android 14), Windows/Linux
+      // und die Web-App am PC bekommen denselben Übergang statt des älteren
+      // Zooms. iPhone/iPad (auch im Browser): iOS-Wischen von links.
+      pageTransitionsTheme: const PageTransitionsTheme(
+        builders: {
+          TargetPlatform.android: PredictiveBackPageTransitionsBuilder(),
+          TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
+          TargetPlatform.macOS: CupertinoPageTransitionsBuilder(),
+          TargetPlatform.windows: FadeForwardsPageTransitionsBuilder(),
+          TargetPlatform.linux: FadeForwardsPageTransitionsBuilder(),
+        },
+      ),
     );
   }
 }

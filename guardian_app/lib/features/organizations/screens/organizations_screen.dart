@@ -22,6 +22,7 @@ import '../../../core/widgets/web_install_hint.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/empty_state.dart';
 import '../../../core/widgets/list_skeleton.dart';
+import '../../../core/widgets/motion.dart';
 
 const _kGithubUrl = 'https://github.com/pbirokas/guardian_com';
 
@@ -490,7 +491,7 @@ class _OrganizationsScreenState extends ConsumerState<OrganizationsScreen> {
         children: [
           // Nur im iPhone/iPad-Browser sichtbar (sonst SizedBox.shrink).
           const WebInstallHint(),
-          Expanded(child: orgsAsync.when(
+          Expanded(child: FadeSwitcher(child: orgsAsync.when(
         loading: () => const ListSkeleton(),
         error: (e, _) => Center(child: Text(l.errorMessage(e.toString()))),
         data: (orgs) {
@@ -569,25 +570,28 @@ class _OrganizationsScreenState extends ConsumerState<OrganizationsScreen> {
                           color: org.isArchived ? context.colors.onSurfaceVariant : org.tag.color,
                         ),
                       ),
-                      if (unreadCount > 0)
-                        Positioned(
-                          top: -4,
-                          right: -4,
-                          child: Container(
-                            padding: const EdgeInsets.all(4),
-                            decoration: BoxDecoration(
-                              color: Theme.of(context).colorScheme.primary,
-                              shape: BoxShape.circle,
-                            ),
-                            child: Text(
-                              '$unreadCount',
-                              style: TextStyle(
-                                  fontSize: 11,
-                                  color: context.colors.onPrimary,
-                                  fontWeight: FontWeight.bold),
-                            ),
-                          ),
+                      Positioned(
+                        top: -4,
+                        right: -4,
+                        child: PopIn(
+                          child: unreadCount <= 0
+                              ? null
+                              : Container(
+                                  padding: const EdgeInsets.all(4),
+                                  decoration: BoxDecoration(
+                                    color: Theme.of(context).colorScheme.primary,
+                                    shape: BoxShape.circle,
+                                  ),
+                                  child: Text(
+                                    '$unreadCount',
+                                    style: TextStyle(
+                                        fontSize: 11,
+                                        color: context.colors.onPrimary,
+                                        fontWeight: FontWeight.bold),
+                                  ),
+                                ),
                         ),
+                      ),
                     ],
                   ),
                   title: Text(org.name,
@@ -715,7 +719,7 @@ class _OrganizationsScreenState extends ConsumerState<OrganizationsScreen> {
 ],                    // closes Column children
 );                    // closes Column
         },            // closes data:
-          )),         // closes orgsAsync.when( + Expanded
+          ))),         // closes orgsAsync.when( + Expanded
         ],
       ),              // closes body Column
       floatingActionButton: FutureBuilder<PackageInfo>(

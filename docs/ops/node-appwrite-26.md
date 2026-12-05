@@ -105,4 +105,24 @@ Alle Builds `ready` auf `node-16.0`, ohne `EBADENGINE`/`npm ERR`; aktive `deploy
 
 **Auffälligkeit:** Der allererste Aufruf von `daily-error-report` nach dem Deploy (synchron, per API-Key) lief ohne eine einzige Log-Zeile in das 30-s-Limit für synchrone Executions (`failed`, 408). Der direkt folgende asynchrone Lauf derselben Deployment war nach 1,0 s fertig, die anderen fünf Functions starteten beim ersten Aufruf in < 1 s. Ursache unklar (einmaliger Hänger beim Start oder beim ersten `functions.list`). Beobachten: der geplante Lauf am 2026-12-04 um 07:00 und dessen Bericht. Tritt es erneut auf, vor Welle 2 klären.
 
-**Nächster Schritt:** Welle 2 frühestens am 2026-12-04, wenn der 07:00-Bericht keine neuen Fehler der Welle-1-Functions zeigt.
+**Beobachtung bis 2026-12-05:** Geplante Läufe von `daily-error-report` am 2026-12-04 (2,8 s) und 2026-12-05 (2,5 s) auf der neuen Deployment `completed`; der 30-s-Hänger trat nicht wieder auf. Bericht vom 2026-12-04: 2 Fehler, beide nicht vom neuen SDK: der oben beschriebene manuelle Aufruf und ein `self-service`-Timeout (14 s) am 2026-12-03 09:05 auf der alten Deployment. Bericht vom 2026-12-05: keine Fehler (keine Mail). Seit dem Deploy keine fehlgeschlagene Execution der Welle-1-Functions; `cleanup-expired-*` liefen je 3× per Zeitplan.
+
+### Welle 2 — 2026-12-05 (live)
+
+| Function | neues Deployment | Rollback auf | Test |
+|---|---|---|---|
+| `on-claim-request` | `6b14019a85334dde7d05` | `6b1046cc451db372bf39` | nur Build (Event) |
+| `on-claim-confirmed` | `6b1401a5b1c4b4483b10` | `6b1046d756823d2f9d6c` | nur Build (Event) |
+| `on-child-org-invite` | `6b1401b0adf343daacb9` | `6a61cdb287626d0ce507` | nur Build (Event) |
+| `on-new-invitation` | `6b1401bbc246bb2c9daf` | `6b0ea8e8e4e81a08b1b8` | nur Build (Event) |
+| `on-parent-consent` | `6b1401c6c8ce5178c418` | `6b1046e8481e9dd1342a` | nur Build (Event) |
+| `process-my-invitations` | `6b1401d1e322cf3f1f6c` | `6b111d09e2b62f619973` | Aufruf ohne Nutzer: 401 in 0,7 s |
+| `on-new-report` | `6b1401dcf1f954c75123` | `6b111d1ae501a3964080` | nur Build (Event) |
+| `on-new-announcement` | `6b1401e81b6f2e490894` | `6b0ed001afb7e25f2ee0` | nur Build (Event) |
+| `on-poll-vote` | `6b1401f32e5ee6bc69d2` | `6a61cdb0c44d36bee998` | nur Build (Event) |
+| `on-new-conversation-request` | `6b1401fe41752a246f5a` | `6a61cdb09fed9f006913` | nur Build (Event) |
+| `delete-account` | `6b1402095040c9c5e3eb` | `6b0ea8ffb2cf85920df7` | Aufruf ohne Nutzer: 401 in 1,4 s; Zeitplan-Lauf 12:30 UTC (`resumeStale` → `listDocuments` auf `users`): `completed` 200 in 0,1 s |
+
+Alle Builds `ready` (6–8 s) auf `node-16.0`, ohne `EBADENGINE`/`npm ERR`/`SyntaxError`; aktive `deploymentId` jeweils kontrolliert. Die Event-Functions werden erst durch echte Ereignisse (Eltern-Anfragen, Einladungen, Meldungen, Pinnwand, Umfragen, Chat-Anfragen) geprüft — die Nutzung ist gering, deshalb vor Welle 3 die Executions dieser Functions ansehen, nicht nur den Bericht.
+
+**Nächster Schritt:** Welle 3 (Callables) frühestens am 2026-12-06, wenn der 07:00-Bericht keine Fehler der Welle-2-Functions zeigt.

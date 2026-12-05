@@ -21,12 +21,12 @@ class ParentClaimService {
     required Client client,
     required RealtimeBroadcaster broadcaster,
     required String uid,
-  })  : _db = Databases(client),
+  })  : _db = TablesDB(client),
         _broadcaster = broadcaster,
         _functions = Functions(client),
         _uid = uid;
 
-  final Databases _db;
+  final TablesDB _db;
   final RealtimeBroadcaster _broadcaster;
   final Functions _functions;
   final String _uid;
@@ -49,12 +49,12 @@ class ParentClaimService {
     Future<void> reload() async {
       if (ctrl.isClosed) return;
       try {
-        final result = await _db.listDocuments(
+        final result = await _db.listRows(
           databaseId: _dbId,
-          collectionId: collectionId,
+          tableId: collectionId,
           queries: [...queries, Query.limit(200)],
         );
-        final items = result.documents
+        final items = result.rows
             .map((d) => fromDoc({r'$id': d.$id, ...d.data}))
             .toList();
         if (!ctrl.isClosed) ctrl.add(items);
@@ -261,10 +261,10 @@ class ParentClaimService {
   }
 
   Future<void> approveOrgConsent(String consentId) async {
-    await _db.updateDocument(
+    await _db.updateRow(
       databaseId: _dbId,
-      collectionId: _colConsents,
-      documentId: consentId,
+      tableId: _colConsents,
+      rowId: consentId,
       data: {
         'status': OrgInviteConsentStatus.approved.name,
         'approvedBy': _uid,
@@ -273,10 +273,10 @@ class ParentClaimService {
   }
 
   Future<void> vetoOrgConsent(String consentId) async {
-    await _db.updateDocument(
+    await _db.updateRow(
       databaseId: _dbId,
-      collectionId: _colConsents,
-      documentId: consentId,
+      tableId: _colConsents,
+      rowId: consentId,
       data: {
         'status': OrgInviteConsentStatus.vetoed.name,
         'vetoedBy': _uid,

@@ -300,7 +300,7 @@ Die Schritt-für-Schritt-Tour auf der Organisations-Übersicht hebt die wichtigs
 - **Kinderkonto löschen** (Meine Verknüpfungen → ⋮ beim Kind): Ein verifizierter Elternteil (gegenseitige Verknüpfung) löscht das Konto seines Kindes mit derselben Löschung wie oben; die Sperre „Kind mit verknüpften Eltern“ entfällt dabei. Ein Elternteil reicht, weitere verknüpfte Eltern bekommen einen Push. Am Ende verschwindet das Kind aus `verifiedChildUids` aller Eltern.
 - **E-Mail-Datenschutz:** Schalter „E-Mail-Adresse verbergen" in den Datenschutz-Einstellungen (Profil → Datenschutz) — ersetzt die Adresse in der Mitgliederliste durch ein Datenschutz-Icon
 - **Automatische Datenaktualisierung:** Alle Chats und Organisationen werden nach einer Netzwerkunterbrechung oder Rückkehr aus dem Hintergrund automatisch neu geladen
-- Dark / Light Mode mit eigenem, einheitlichem Design (Markenfarbe aus dem App-Icon, zentral in `core/theme/app_theme.dart`)
+- Dark / Light Mode mit eigenem, einheitlichem Design (Markenfarbe aus dem App-Icon, Schrift Inter gebündelt in `assets/fonts/`, zentral in `core/theme/app_theme.dart`)
 - **UI-Skalierung (Windows/Linux)** — 100 % bis 200 % in Schritten, einstellbar im Profil — optimiert für 4K-Monitore
 - **„Über die App"-Dialog** — zeigt Versionsnummer, Open-Source-Lizenzen und GitHub-Link
 - Organisations-Liste auf Desktop auf max. 640 px Breite begrenzt (linksbündig)

@@ -46,6 +46,7 @@ bool get _isDesktop =>
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  AppTheme.registerFontLicenses();
 
   final isDesktop = _isDesktop;
 
@@ -257,19 +258,19 @@ class _GuardianAppState extends ConsumerState<GuardianApp>
             AnimatedContainer(
               duration: const Duration(milliseconds: 300),
               height: isOnline ? 0 : 28,
-              color: Colors.red.shade700,
+              color: context.colors.error,
               child: isOnline
                   ? const SizedBox.shrink()
                   : Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        const Icon(Icons.wifi_off,
-                            size: 14, color: Colors.white),
+                        Icon(Icons.wifi_off,
+                            size: 14, color: context.colors.onError),
                         const SizedBox(width: 6),
                         Text(
                           l.noConnection,
-                          style: const TextStyle(
-                            color: Colors.white,
+                          style: TextStyle(
+                            color: context.colors.onError,
                             fontSize: 12,
                             fontWeight: FontWeight.w500,
                           ),
@@ -344,7 +345,7 @@ class _ShareListener extends ConsumerWidget {
     } catch (e) {
       if (navContext.mounted) {
         ScaffoldMessenger.of(navContext).showSnackBar(
-          SnackBar(content: Text(e.toString()), backgroundColor: Colors.red),
+          SnackBar(content: Text(e.toString()), backgroundColor: navContext.colors.error),
         );
       }
     }

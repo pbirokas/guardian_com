@@ -12,6 +12,7 @@ import '../../../core/widgets/help_sheet.dart';
 import '../../../core/widgets/user_avatar.dart';
 import '../../../core/utils/initials.dart';
 import '../../../core/providers/chat_font_size_provider.dart';
+import '../../../core/theme/app_theme.dart';
 
 class ProfileScreen extends ConsumerStatefulWidget {
   const ProfileScreen({super.key});
@@ -176,8 +177,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                         color: Theme.of(context).colorScheme.primary,
                         shape: BoxShape.circle,
                       ),
-                      child: const Icon(Icons.camera_alt,
-                          size: 16, color: Colors.white),
+                      child: Icon(Icons.camera_alt,
+                          size: 16, color: context.colors.onPrimary),
                     ),
                   ),
                 ],
@@ -189,14 +190,14 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
               padding: const EdgeInsets.only(top: 6),
               child: Center(
                 child: Text(l.newImageSelected,
-                    style: TextStyle(fontSize: 12, color: Colors.grey[600])),
+                    style: TextStyle(fontSize: 12, color: context.colors.onSurfaceVariant)),
               ),
             ),
           const SizedBox(height: 8),
           Center(
             child: Text(
               appUser?.email ?? '',
-              style: const TextStyle(color: Colors.grey),
+              style: TextStyle(color: context.colors.onSurfaceVariant),
             ),
           ),
           const SizedBox(height: 32),
@@ -256,9 +257,9 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
           const SizedBox(height: 8),
           ListTile(
             contentPadding: EdgeInsets.zero,
-            leading: const Icon(Icons.logout, color: Colors.red),
+            leading: Icon(Icons.logout, color: context.colors.error),
             title: Text(l.signOut,
-                style: const TextStyle(color: Colors.red)),
+                style: TextStyle(color: context.colors.error)),
             onTap: () => ref.read(authStateProvider.notifier).signOut(),
           ),
         ],

@@ -140,6 +140,22 @@ flutter:
     - assets/icon/app_icon.ico
     - assets/icon/app_icon_badge.ico
     - assets/bulk_import_example.csv
+    - assets/fonts/Inter-LICENSE.txt
+
+  # App-Schrift Inter 4.1 (rsms/inter, SIL OFL; Lizenz wird in
+  # AppTheme.registerFontLicenses() für die Lizenzseite registriert).
+  # Statische Schnitte statt InterVariable: FontWeight wählt so zuverlässig
+  # den Schnitt auf allen Plattformen.
+  fonts:
+    - family: Inter
+      fonts:
+        - asset: assets/fonts/Inter-Regular.ttf
+        - asset: assets/fonts/Inter-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/Inter-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/Inter-Bold.ttf
+          weight: 700
 
   # An image asset can refer to one or more resolution-specific "variants", see
   # https://flutter.dev/to/resolution-aware-images

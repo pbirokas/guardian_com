@@ -9,6 +9,7 @@ import '../../../core/models/org_member.dart';
 import '../../../core/models/organization.dart';
 import '../providers/organizations_provider.dart';
 import '../../../core/widgets/help_sheet.dart';
+import '../../../core/theme/app_theme.dart';
 
 // ── CSV row model ─────────────────────────────────────────────────────────────
 
@@ -329,8 +330,8 @@ class _BulkImportScreenState extends ConsumerState<BulkImportScreen> {
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    const Icon(Icons.table_chart_outlined,
-                        size: 48, color: Colors.grey),
+                    Icon(Icons.table_chart_outlined,
+                        size: 48, color: context.colors.onSurfaceVariant),
                     const SizedBox(height: 16),
                     const Text(
                       'CSV-Datei mit folgenden Spalten:',
@@ -353,12 +354,12 @@ class _BulkImportScreenState extends ConsumerState<BulkImportScreen> {
                       ),
                     ),
                     const SizedBox(height: 12),
-                    const Text(
+                    Text(
                       'Rollen: mitglied · moderator · kind\n'
                       'Delimiter , oder ; wird automatisch erkannt\n'
                       'Guardians (Leerzeichen getrennt) nur für "kind" nötig\n'
                       'Guardians müssen bereits Org-Mitglieder sein',
-                      style: TextStyle(fontSize: 12, color: Colors.grey),
+                      style: TextStyle(fontSize: 12, color: context.colors.onSurfaceVariant),
                       textAlign: TextAlign.center,
                     ),
                   ],
@@ -373,7 +374,7 @@ class _BulkImportScreenState extends ConsumerState<BulkImportScreen> {
                 rows.length - validCount > 0
                     ? l.csvRowsErrors(rows.length, validCount, rows.length - validCount)
                     : l.csvRowsValid(rows.length, validCount),
-                style: const TextStyle(fontSize: 12, color: Colors.grey),
+                style: TextStyle(fontSize: 12, color: context.colors.onSurfaceVariant),
               ),
             ),
             Expanded(
@@ -407,7 +408,7 @@ class _BulkImportScreenState extends ConsumerState<BulkImportScreen> {
                       style: TextStyle(
                         fontFamily: 'monospace',
                         fontSize: 12,
-                        color: entry.startsWith('✓') ? Colors.green : Colors.red,
+                        color: entry.startsWith('✓') ? context.appColors.success : context.colors.error,
                       ),
                     ),
                   );
@@ -436,9 +437,9 @@ class _RowTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final (icon, color) = switch (status) {
-      _RowStatus.valid => (Icons.check_circle_outline, Colors.green),
-      _RowStatus.warning => (Icons.warning_amber_outlined, Colors.orange),
-      _RowStatus.error => (Icons.error_outline, Colors.red),
+      _RowStatus.valid => (Icons.check_circle_outline, context.appColors.success),
+      _RowStatus.warning => (Icons.warning_amber_outlined, context.appColors.warning),
+      _RowStatus.error => (Icons.error_outline, context.colors.error),
     };
 
     return ListTile(
@@ -447,8 +448,8 @@ class _RowTile extends StatelessWidget {
       title: Text(
         row.email.isEmpty ? '(leer)' : row.email,
         style: TextStyle(
-          fontSize: 13,
-          color: status == _RowStatus.error ? Colors.red : null,
+          fontSize: 12,
+          color: status == _RowStatus.error ? context.colors.error : null,
         ),
       ),
       subtitle: Text(
@@ -457,7 +458,7 @@ class _RowTile extends StatelessWidget {
       ),
       trailing: Text(
         'Z. ${row.lineIndex}',
-        style: const TextStyle(fontSize: 10, color: Colors.grey),
+        style: TextStyle(fontSize: 11, color: context.colors.onSurfaceVariant),
       ),
     );
   }

@@ -1,4 +1,6 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 /// Zentrales Erscheinungsbild der App (hell + dunkel).
 ///
@@ -9,6 +11,17 @@ import 'package:flutter/material.dart';
 abstract final class AppTheme {
   /// Markenfarbe (Hintergrund des Android-Adaptive-Icons).
   static const brandColor = Color(0xFF1565C0);
+
+  /// App-Schrift (assets/fonts, in pubspec.yaml eingetragen).
+  static const fontFamily = 'Inter';
+
+  /// Lizenz der gebündelten Schrift für `showLicensePage` registrieren.
+  static void registerFontLicenses() {
+    LicenseRegistry.addLicense(() async* {
+      final text = await rootBundle.loadString('assets/fonts/Inter-LICENSE.txt');
+      yield LicenseEntryWithLineBreaks(const ['Inter'], text);
+    });
+  }
 
   static ThemeData light() => _build(Brightness.light);
   static ThemeData dark() => _build(Brightness.dark);
@@ -24,7 +37,12 @@ abstract final class AppTheme {
       brightness: brightness,
       dynamicSchemeVariant: DynamicSchemeVariant.vibrant,
     );
-    final base = ThemeData(colorScheme: scheme, useMaterial3: true);
+    final base = ThemeData(
+      colorScheme: scheme,
+      useMaterial3: true,
+      fontFamily: fontFamily,
+      extensions: [AppColors.forBrightness(brightness)],
+    );
     final text = base.textTheme;
 
     final smallShape = RoundedRectangleBorder(
@@ -150,4 +168,102 @@ abstract final class AppTheme {
       ),
     );
   }
+}
+
+/// Zusätzliche Statusfarben, die das [ColorScheme] nicht kennt (Erfolg,
+/// Warnung). Wie die Scheme-Farben aus einem Grundton abgeleitet, damit sie
+/// in Hell und Dunkel lesbar sind — statt `Colors.green`/`Colors.orange`.
+@immutable
+class AppColors extends ThemeExtension<AppColors> {
+  final Color success;
+  final Color onSuccess;
+  final Color successContainer;
+  final Color onSuccessContainer;
+  final Color warning;
+  final Color onWarning;
+  final Color warningContainer;
+  final Color onWarningContainer;
+
+  const AppColors({
+    required this.success,
+    required this.onSuccess,
+    required this.successContainer,
+    required this.onSuccessContainer,
+    required this.warning,
+    required this.onWarning,
+    required this.warningContainer,
+    required this.onWarningContainer,
+  });
+
+  static const _successSeed = Color(0xFF2E7D32);
+  static const _warningSeed = Color(0xFFEF6C00);
+
+  factory AppColors.forBrightness(Brightness brightness) {
+    // Text/Icons kräftig (`fidelity`), Flächen ruhig (`tonalSpot`) —
+    // `vibrant` macht Grün grell (Neon im Dunkelmodus).
+    ColorScheme tones(Color seed, DynamicSchemeVariant variant) =>
+        ColorScheme.fromSeed(
+          seedColor: seed,
+          brightness: brightness,
+          dynamicSchemeVariant: variant,
+        );
+    final s = tones(_successSeed, DynamicSchemeVariant.fidelity);
+    final sc = tones(_successSeed, DynamicSchemeVariant.tonalSpot);
+    final w = tones(_warningSeed, DynamicSchemeVariant.fidelity);
+    final wc = tones(_warningSeed, DynamicSchemeVariant.tonalSpot);
+    return AppColors(
+      success: s.primary,
+      onSuccess: s.onPrimary,
+      successContainer: sc.primaryContainer,
+      onSuccessContainer: sc.onPrimaryContainer,
+      warning: w.primary,
+      onWarning: w.onPrimary,
+      warningContainer: wc.primaryContainer,
+      onWarningContainer: wc.onPrimaryContainer,
+    );
+  }
+
+  @override
+  AppColors copyWith({
+    Color? success,
+    Color? onSuccess,
+    Color? successContainer,
+    Color? onSuccessContainer,
+    Color? warning,
+    Color? onWarning,
+    Color? warningContainer,
+    Color? onWarningContainer,
+  }) =>
+      AppColors(
+        success: success ?? this.success,
+        onSuccess: onSuccess ?? this.onSuccess,
+        successContainer: successContainer ?? this.successContainer,
+        onSuccessContainer: onSuccessContainer ?? this.onSuccessContainer,
+        warning: warning ?? this.warning,
+        onWarning: onWarning ?? this.onWarning,
+        warningContainer: warningContainer ?? this.warningContainer,
+        onWarningContainer: onWarningContainer ?? this.onWarningContainer,
+      );
+
+  @override
+  AppColors lerp(AppColors? other, double t) {
+    if (other == null) return this;
+    Color l(Color a, Color b) => Color.lerp(a, b, t)!;
+    return AppColors(
+      success: l(success, other.success),
+      onSuccess: l(onSuccess, other.onSuccess),
+      successContainer: l(successContainer, other.successContainer),
+      onSuccessContainer: l(onSuccessContainer, other.onSuccessContainer),
+      warning: l(warning, other.warning),
+      onWarning: l(onWarning, other.onWarning),
+      warningContainer: l(warningContainer, other.warningContainer),
+      onWarningContainer: l(onWarningContainer, other.onWarningContainer),
+    );
+  }
+}
+
+/// Kurzzugriff in Widgets: `context.colors.error`, `context.appColors.success`.
+extension AppThemeContext on BuildContext {
+  ColorScheme get colors => Theme.of(this).colorScheme;
+  AppColors get appColors => Theme.of(this).extension<AppColors>()!;
 }

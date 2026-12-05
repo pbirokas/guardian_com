@@ -40,6 +40,7 @@ import '../widgets/reaction_details_sheet.dart';
 import '../../../features/organizations/providers/organizations_provider.dart';
 import '../../../core/services/chat_service.dart';
 import '../providers/chat_provider.dart';
+import '../../../core/theme/app_theme.dart';
 
 class ChatScreen extends ConsumerStatefulWidget {
   final String chatId;
@@ -153,7 +154,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(e.toString()), backgroundColor: Colors.red),
+          SnackBar(content: Text(e.toString()), backgroundColor: context.colors.error),
         );
       }
     }
@@ -554,7 +555,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                   ),
                   const SizedBox(height: 12),
                   Text(ld.pollOptions,
-                      style: const TextStyle(fontSize: 12, color: Colors.grey)),
+                      style: TextStyle(fontSize: 12, color: context.colors.onSurfaceVariant)),
                   const SizedBox(height: 6),
                   ...optionCtrls.asMap().entries.map((e) => Padding(
                         padding: const EdgeInsets.only(bottom: 8),
@@ -572,8 +573,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                             ),
                             if (optionCtrls.length > 2)
                               IconButton(
-                                icon: const Icon(Icons.remove_circle_outline,
-                                    color: Colors.red),
+                                icon: Icon(Icons.remove_circle_outline,
+                                    color: context.colors.error),
                                 onPressed: () => setState(() =>
                                     optionCtrls.removeAt(e.key)),
                               ),
@@ -602,8 +603,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                         Text(ld.anonymousPoll,
                             style: const TextStyle(fontSize: 14)),
                         const SizedBox(width: 6),
-                        const Icon(Icons.lock_outline, size: 14,
-                            color: Colors.grey),
+                        Icon(Icons.lock_outline, size: 14,
+                            color: context.colors.onSurfaceVariant),
                       ],
                     ),
                     contentPadding: EdgeInsets.zero,
@@ -612,7 +613,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                   Row(
                     children: [
                       Icon(Icons.schedule_outlined,
-                          size: 16, color: Colors.grey[600]),
+                          size: 16, color: context.colors.onSurfaceVariant),
                       const SizedBox(width: 6),
                       Expanded(
                         child: Text(
@@ -624,7 +625,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                                 '${expiresAt!.hour.toString().padLeft(2, '0')}:'
                                 '${expiresAt!.minute.toString().padLeft(2, '0')}',
                           style: TextStyle(
-                              fontSize: 13, color: Colors.grey[700]),
+                              fontSize: 12, color: context.colors.onSurfaceVariant),
                         ),
                       ),
                       TextButton(
@@ -662,8 +663,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                       ),
                       if (expiresAt != null)
                         IconButton(
-                          icon: const Icon(Icons.close,
-                              size: 16, color: Colors.grey),
+                          icon: Icon(Icons.close,
+                              size: 16, color: context.colors.onSurfaceVariant),
                           padding: EdgeInsets.zero,
                           constraints: const BoxConstraints(),
                           onPressed: () =>
@@ -976,8 +977,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                               style: const TextStyle(fontSize: 12)),
                           trailing: canManage && !isSelf
                               ? IconButton(
-                                  icon: const Icon(Icons.remove_circle_outline,
-                                      color: Colors.red),
+                                  icon: Icon(Icons.remove_circle_outline,
+                                      color: context.colors.error),
                                   tooltip: ld.remove,
                                   onPressed: () async {
                                     final confirmed =
@@ -996,7 +997,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                                             ),
                                             FilledButton(
                                               style: FilledButton.styleFrom(
-                                                  backgroundColor: Colors.red),
+                                                  backgroundColor: context.colors.error),
                                               onPressed: () =>
                                                   Navigator.pop(c, true),
                                               child: Text(lc.remove),
@@ -1262,19 +1263,19 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
           if (isReadOnly)
             Container(
               width: double.infinity,
-              color: Colors.grey[200],
+              color: context.colors.surfaceContainerHighest,
               padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 12),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   Icon(isPending ? Icons.hourglass_top : Icons.archive_outlined,
-                      size: 14, color: Colors.grey[600]),
+                      size: 14, color: context.colors.onSurfaceVariant),
                   const SizedBox(width: 6),
                   Flexible(
                     child: Text(
                         isPending ? l.pendingReadOnly : l.archivedReadOnly,
                         textAlign: TextAlign.center,
-                        style: TextStyle(fontSize: 12, color: Colors.grey[600])),
+                        style: TextStyle(fontSize: 12, color: context.colors.onSurfaceVariant)),
                   ),
                 ],
               ),
@@ -1329,7 +1330,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                   return Center(
                     child: Text(
                       query.isNotEmpty ? l.searchNoResults : l.noMessages,
-                      style: const TextStyle(color: Colors.grey),
+                      style: TextStyle(color: context.colors.onSurfaceVariant),
                     ),
                   );
                 }
@@ -1639,7 +1640,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                 child: Text(
                   msg.text,
                   style: TextStyle(
-                    fontSize: 13,
+                    fontSize: 12,
                     color: Theme.of(ctx).colorScheme.onSurface,
                   ),
                   maxLines: 3,
@@ -1654,7 +1655,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
               child: Text(ld.cancel),
             ),
             FilledButton(
-              style: FilledButton.styleFrom(backgroundColor: Colors.red),
+              style: FilledButton.styleFrom(backgroundColor: context.colors.error, foregroundColor: context.colors.onError),
               onPressed: () => Navigator.pop(ctx, true),
               child: const Text('Melden'),
             ),
@@ -1985,10 +1986,10 @@ class _MessageBubble extends ConsumerWidget {
                     ),
                   if (isMe && !message.isDeleted)
                     ListTile(
-                      leading: const Icon(Icons.delete_outline,
-                          color: Colors.red),
+                      leading: Icon(Icons.delete_outline,
+                          color: context.colors.error),
                       title: Text(l.deleteMessage,
-                          style: const TextStyle(color: Colors.red)),
+                          style: TextStyle(color: context.colors.error)),
                       onTap: () async {
                         Navigator.pop(context);
                         final confirmed = await showDialog<bool>(
@@ -2004,7 +2005,7 @@ class _MessageBubble extends ConsumerWidget {
                               TextButton(
                                 onPressed: () => Navigator.pop(ctx, true),
                                 child: Text(l.deleteMessage,
-                                    style: const TextStyle(color: Colors.red)),
+                                    style: TextStyle(color: context.colors.error)),
                               ),
                             ],
                           ),
@@ -2045,10 +2046,10 @@ class _MessageBubble extends ConsumerWidget {
                     ),
                   if (onReport != null)
                     ListTile(
-                      leading: const Icon(Icons.flag_outlined,
-                          color: Colors.red),
+                      leading: Icon(Icons.flag_outlined,
+                          color: context.colors.error),
                       title: Text(l.reportMessage,
-                          style: const TextStyle(color: Colors.red)),
+                          style: TextStyle(color: context.colors.error)),
                       onTap: () {
                         Navigator.pop(context);
                         onReport!();
@@ -2084,7 +2085,7 @@ class _MessageBubble extends ConsumerWidget {
             bottomRight: Radius.circular(isMe ? 4 : 16),
           ),
           border: message.isDeleted && isAdminOrMod
-              ? Border.all(color: Colors.red.withAlpha(180), width: 1.5)
+              ? Border.all(color: context.colors.error.withAlpha(180), width: 1.5)
               : null,
         ),
         child: message.isDeleted && !isAdminOrMod
@@ -2108,9 +2109,9 @@ class _MessageBubble extends ConsumerWidget {
                 child: _DeletedLabel(
                   icon: Icons.delete_outline,
                   text: l.deletedBadge,
-                  color: Colors.red.withAlpha(200),
+                  color: context.colors.error.withAlpha(200),
                   iconSize: 11,
-                  fontSize: 10,
+                  fontSize: 11,
                   bold: true,
                 ),
               ),
@@ -2232,7 +2233,7 @@ class _MessageBubble extends ConsumerWidget {
                           ? l.moderatedBy(message.archivedByName!)
                           : l.moderatedByModerator,
                       style: TextStyle(
-                        fontSize: 10,
+                        fontSize: 11,
                         fontStyle: FontStyle.italic,
                         color: isMe
                             ? colorScheme.onPrimary.withAlpha(160)
@@ -2250,7 +2251,7 @@ class _MessageBubble extends ConsumerWidget {
                   Text(
                     l.editedPrefix,
                     style: TextStyle(
-                      fontSize: 10,
+                      fontSize: 11,
                       fontStyle: FontStyle.italic,
                       color: isMe
                           ? colorScheme.onPrimary.withAlpha(160)
@@ -2260,7 +2261,7 @@ class _MessageBubble extends ConsumerWidget {
                 Text(
                   _formatTime(message.sentAt),
                   style: TextStyle(
-                    fontSize: 10,
+                    fontSize: 11,
                     color: isMe
                         ? colorScheme.onPrimary.withAlpha(180)
                         : colorScheme.onSecondaryContainer.withAlpha(180),
@@ -2314,7 +2315,7 @@ class _ScheduledMessagesBanner extends ConsumerWidget {
           size: 18, color: colorScheme.primary),
       title: Text(
         l.scheduledMessages(messages.length),
-        style: TextStyle(fontSize: 13, color: colorScheme.primary),
+        style: TextStyle(fontSize: 12, color: colorScheme.primary),
       ),
       tilePadding: const EdgeInsets.symmetric(horizontal: 16),
       childrenPadding: EdgeInsets.zero,
@@ -2329,7 +2330,7 @@ class _ScheduledMessagesBanner extends ConsumerWidget {
           title: Text(sm.text,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 13)),
+              style: const TextStyle(fontSize: 12)),
           subtitle: Text(l.scheduledAt(time),
               style: const TextStyle(fontSize: 11)),
           trailing: IconButton(
@@ -2464,7 +2465,7 @@ class _DateDivider extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 8),
             child: Text(label,
                 style:
-                    const TextStyle(fontSize: 12, color: Colors.grey)),
+                    TextStyle(fontSize: 12, color: context.colors.onSurfaceVariant)),
           ),
           const Expanded(child: Divider()),
         ],
@@ -2504,7 +2505,7 @@ class _PinnedMessageBanner extends StatelessWidget {
                 Text(
                   l.pinnedMessage,
                   style: TextStyle(
-                      fontSize: 10,
+                      fontSize: 11,
                       fontWeight: FontWeight.bold,
                       color: colorScheme.primary),
                 ),
@@ -2706,7 +2707,7 @@ class _ReactionChips extends StatelessWidget {
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text(e.key, style: const TextStyle(fontSize: 13)),
+                  Text(e.key, style: const TextStyle(fontSize: 12)),
                   if (e.value > 1) ...[
                     const SizedBox(width: 3),
                     Text(
@@ -2862,7 +2863,7 @@ class _InputBarState extends State<_InputBar> {
     return Row(
       children: [
         IconButton(
-          icon: const Icon(Icons.delete_outline, color: Colors.red),
+          icon: Icon(Icons.delete_outline, color: context.colors.error),
           tooltip: l.cancel,
           onPressed: widget.onCancelRecording,
         ),
@@ -2870,13 +2871,13 @@ class _InputBarState extends State<_InputBar> {
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
             decoration: BoxDecoration(
-              color: Colors.red.withAlpha(20),
+              color: context.colors.error.withAlpha(20),
               borderRadius: BorderRadius.circular(24),
-              border: Border.all(color: Colors.red.withAlpha(80)),
+              border: Border.all(color: context.colors.error.withAlpha(80)),
             ),
             child: Row(
               children: [
-                const Icon(Icons.circle, color: Colors.red, size: 10),
+                Icon(Icons.circle, color: context.colors.error, size: 10),
                 const SizedBox(width: 8),
                 Text(
                   _formatDuration(widget.recordingDuration),
@@ -2885,7 +2886,7 @@ class _InputBarState extends State<_InputBar> {
                 ),
                 const SizedBox(width: 8),
                 Text(l.recordingIndicator,
-                    style: const TextStyle(color: Colors.grey, fontSize: 13)),
+                    style: TextStyle(color: context.colors.onSurfaceVariant, fontSize: 12)),
               ],
             ),
           ),
@@ -3185,9 +3186,9 @@ class _LinkText extends StatelessWidget {
       spans.add(TextSpan(
         text: raw,
         style: (style ?? const TextStyle()).copyWith(
-          color: linkColor ?? Colors.blue,
+          color: linkColor ?? context.colors.primary,
           decoration: TextDecoration.underline,
-          decorationColor: linkColor ?? Colors.blue,
+          decorationColor: linkColor ?? context.colors.primary,
         ),
         recognizer: TapGestureRecognizer()..onTap = () => _launch(raw),
       ));
@@ -3288,7 +3289,7 @@ class _PollBubbleState extends ConsumerState<_PollBubble> {
         final hasVoted = poll.hasVoted(currentUid);
         final showResults = hasVoted || effectivelyClosed;
         final canClose = !effectivelyClosed && poll.createdBy == currentUid;
-        final dimColor = (onColor ?? Colors.grey).withAlpha(180);
+        final dimColor = (onColor ?? context.colors.onSurfaceVariant).withAlpha(180);
 
         void showAllVoters() {
           showDialog<void>(
@@ -3319,25 +3320,25 @@ class _PollBubbleState extends ConsumerState<_PollBubble> {
                                 child: Text(opt.text,
                                     style: const TextStyle(
                                         fontWeight: FontWeight.bold,
-                                        fontSize: 13)),
+                                        fontSize: 12)),
                               ),
                               Text('${voterUids.length}',
                                   style: TextStyle(
                                       fontSize: 12,
-                                      color: Colors.grey[600])),
+                                      color: context.colors.onSurfaceVariant)),
                             ]),
                             const SizedBox(height: 4),
                             if (names.isEmpty)
                               Padding(
                                 padding: const EdgeInsets.only(left: 8),
                                 child: Text('—',
-                                    style: TextStyle(color: Colors.grey[500])),
+                                    style: TextStyle(color: context.colors.onSurfaceVariant)),
                               )
                             else
                               ...names.map((n) => Padding(
                                     padding: const EdgeInsets.fromLTRB(8, 1, 0, 1),
                                     child: Text(n,
-                                        style: const TextStyle(fontSize: 13)),
+                                        style: const TextStyle(fontSize: 12)),
                                   )),
                           ],
                         ),
@@ -3382,7 +3383,7 @@ class _PollBubbleState extends ConsumerState<_PollBubble> {
                   GestureDetector(
                     onTap: _close,
                     child: Icon(Icons.stop_circle_outlined,
-                        size: 16, color: onColor ?? Colors.red),
+                        size: 16, color: onColor ?? context.colors.error),
                   ),
               ]),
               if (poll.expiresAt != null && !effectivelyClosed) ...[
@@ -3395,7 +3396,7 @@ class _PollBubbleState extends ConsumerState<_PollBubble> {
                     '${poll.expiresAt!.hour.toString().padLeft(2, '0')}:'
                     '${poll.expiresAt!.minute.toString().padLeft(2, '0')}',
                   ),
-                  style: TextStyle(fontSize: 10, color: dimColor),
+                  style: TextStyle(fontSize: 11, color: dimColor),
                 ),
               ],
               const SizedBox(height: 6),
@@ -3449,19 +3450,19 @@ class _PollBubbleState extends ConsumerState<_PollBubble> {
                                 ? Icons.check_circle
                                 : Icons.radio_button_unchecked,
                             size: 14,
-                            color: myVote ? barColor : (onColor ?? Colors.grey),
+                            color: myVote ? barColor : (onColor ?? context.colors.onSurfaceVariant),
                           ),
                           const SizedBox(width: 6),
                           Expanded(
                               child: Text(opt.text,
                                   style: TextStyle(
-                                      fontSize: 13, color: labelColor))),
+                                      fontSize: 12, color: labelColor))),
                           if (showResults)
                             Padding(
                               padding: const EdgeInsets.symmetric(horizontal: 6),
                               child: Text(
                                 '$count',
-                                style: TextStyle(fontSize: 13, color: dimColor),
+                                style: TextStyle(fontSize: 12, color: dimColor),
                               ),
                             ),
                         ]),
@@ -3631,7 +3632,7 @@ class _VoicePlayerState extends State<_VoicePlayer> {
               children: [
                 LinearProgressIndicator(
                   value: progress,
-                  backgroundColor: (onColor ?? Colors.grey).withAlpha(60),
+                  backgroundColor: (onColor ?? context.colors.onSurfaceVariant).withAlpha(60),
                   color: onColor ?? Theme.of(context).colorScheme.primary,
                   minHeight: 3,
                   borderRadius: BorderRadius.circular(2),
@@ -3639,7 +3640,7 @@ class _VoicePlayerState extends State<_VoicePlayer> {
                 const SizedBox(height: 2),
                 Text(
                   '${_fmt(_position)} / ${_fmt(_total)}',
-                  style: TextStyle(fontSize: 10, color: onColor ?? Colors.grey),
+                  style: TextStyle(fontSize: 11, color: onColor ?? context.colors.onSurfaceVariant),
                 ),
               ],
             ),

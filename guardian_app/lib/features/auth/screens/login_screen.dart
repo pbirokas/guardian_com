@@ -6,6 +6,7 @@ import 'package:guardian_app/l10n/app_localizations.dart';
 import '../../../core/utils/launch_url.dart';
 import '../../../core/widgets/web_install_hint.dart';
 import '../providers/auth_provider.dart';
+import '../../../core/theme/app_theme.dart';
 
 enum _Mode { main, otpPending }
 
@@ -94,7 +95,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
               children: [
                 // iPhone/iPad-Browser: Hinweis „Zum Home-Bildschirm“.
                 const WebInstallHint(),
-                const Icon(Icons.chat_bubble_outline, size: 80, color: Colors.blue),
+                Icon(Icons.chat_bubble_outline, size: 80, color: context.colors.primary),
                 const SizedBox(height: 24),
                 Text(l.appTitle,
                     style: const TextStyle(
@@ -102,7 +103,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 const SizedBox(height: 8),
                 Text(l.appSubtitle,
                     textAlign: TextAlign.center,
-                    style: const TextStyle(color: Colors.grey)),
+                    style: TextStyle(color: context.colors.onSurfaceVariant)),
                 const SizedBox(height: 48),
                 if (_loading)
                   const CircularProgressIndicator()
@@ -148,7 +149,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         const SizedBox(height: 8),
         Text(
           l.emailLinkHint,
-          style: const TextStyle(color: Colors.grey, fontSize: 13),
+          style: TextStyle(color: context.colors.onSurfaceVariant, fontSize: 12),
           textAlign: TextAlign.center,
         ),
         const SizedBox(height: 12),
@@ -163,7 +164,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   Widget _buildOtpPending(AppLocalizations l) {
     return Column(
       children: [
-        const Icon(Icons.mark_email_read_outlined, size: 64, color: Colors.green),
+        Icon(Icons.mark_email_read_outlined, size: 64, color: context.appColors.success),
         const SizedBox(height: 16),
         Text(l.linkSent,
             style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
@@ -171,7 +172,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         Text(
           l.linkSentDescription(_sentEmail),
           textAlign: TextAlign.center,
-          style: const TextStyle(color: Colors.grey),
+          style: TextStyle(color: context.colors.onSurfaceVariant),
         ),
         const SizedBox(height: 24),
         TextField(

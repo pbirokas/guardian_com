@@ -8,6 +8,7 @@ import '../../auth/providers/auth_provider.dart';
 import '../../organizations/providers/organizations_provider.dart';
 import '../providers/relationships_provider.dart';
 import 'load_error_tile.dart';
+import '../../../core/theme/app_theme.dart';
 
 /// Modal bottom sheet that gives a quick overview of the user's verified
 /// family connections:
@@ -159,7 +160,7 @@ class _EmptyHint extends StatelessWidget {
   Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      child: Text(text, style: TextStyle(color: Colors.grey[600], fontSize: 14)),
+      child: Text(text, style: TextStyle(color: context.colors.onSurfaceVariant, fontSize: 14)),
     );
   }
 }
@@ -252,11 +253,11 @@ class _ChildWithCoParentsTile extends StatelessWidget {
           ? Row(
               children: [
                 Icon(Icons.person_outlined,
-                    size: 12, color: Colors.grey[600]),
+                    size: 12, color: context.colors.onSurfaceVariant),
                 const SizedBox(width: 4),
                 Text(l.onlyParent,
                     style: TextStyle(
-                        fontSize: 12, color: Colors.grey[600])),
+                        fontSize: 12, color: context.colors.onSurfaceVariant)),
               ],
             )
           : _CoParentsSubtitle(names: coParentNames, l: l),

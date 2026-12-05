@@ -4,6 +4,7 @@ import 'package:guardian_app/l10n/app_localizations.dart';
 import '../../../core/models/notification_settings.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../../organizations/providers/organizations_provider.dart';
+import '../../../core/theme/app_theme.dart';
 
 String _intervalLabel(MessageAlertInterval interval, AppLocalizations l) =>
     switch (interval) {
@@ -45,7 +46,7 @@ class NotificationsScreen extends ConsumerWidget {
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
               child: Text(
                 l.notificationsHint,
-                style: TextStyle(fontSize: 12, color: Colors.grey[600]),
+                style: TextStyle(fontSize: 12, color: context.colors.onSurfaceVariant),
               ),
             ),
             _SectionHeader(l.messages),

@@ -10,7 +10,7 @@ import '../../auth/providers/auth_provider.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show ScrollDirection;
-import 'package:flutter/services.dart' show Clipboard, ClipboardData, KeyboardInsertedContent;
+import 'package:flutter/services.dart' show Clipboard, ClipboardData, HapticFeedback, KeyboardInsertedContent;
 import 'package:guardian_app/l10n/app_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -36,6 +36,7 @@ import '../../../core/widgets/group_avatar.dart';
 import '../../../core/widgets/user_avatar.dart';
 import '../../../core/utils/initials.dart';
 import '../../../core/utils/launch_url.dart';
+import '../widgets/message_menu.dart';
 import '../widgets/reaction_details_sheet.dart';
 import '../../../features/organizations/providers/organizations_provider.dart';
 import '../../../core/services/chat_service.dart';
@@ -1411,6 +1412,15 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                         !_sameDay(older.sentAt, msg.sentAt);
                     final showSender = !isMe &&
                         (older == null || older.senderUid != msg.senderUid);
+                    // Folge-Nachrichten derselben Person am selben Tag rücken
+                    // zusammen (kleinere Abstände/Ecken an der Verbindung).
+                    final newer = i > 0 ? filtered[i - 1] : null;
+                    bool sameRun(Message? a) =>
+                        a != null &&
+                        a.type != 'system' &&
+                        msg.type != 'system' &&
+                        a.senderUid == msg.senderUid &&
+                        _sameDay(a.sentAt, msg.sentAt);
                     return Column(
                       children: [
                         if (showDate) _DateDivider(date: msg.sentAt),
@@ -1421,6 +1431,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                           currentUid: currentUid,
                           showSenderName:
                               showSender && msg.senderName.isNotEmpty,
+                          groupedWithOlder: !showDate && sameRun(older),
+                          groupedWithNewer: sameRun(newer),
                           isModerating: isModeratorOrAdmin && !isMe,
                           isAdminOrMod: isModeratorOrAdmin,
                           readStatus: isMe && conv != null
@@ -1811,6 +1823,10 @@ class _MessageBubble extends ConsumerWidget {
   final Message message;
   final bool isMe;
   final bool showSenderName;
+  /// Gehört zur selben Folge wie die ältere (darüber) bzw. neuere (darunter)
+  /// Nachricht — steuert Abstand und Ecken.
+  final bool groupedWithOlder;
+  final bool groupedWithNewer;
   final bool isModerating;
   final bool isAdminOrMod;
   final VoidCallback? onReport;
@@ -1833,6 +1849,8 @@ class _MessageBubble extends ConsumerWidget {
     required this.convId,
     required this.currentUid,
     this.showSenderName = false,
+    this.groupedWithOlder = false,
+    this.groupedWithNewer = false,
     this.isModerating = false,
     this.isAdminOrMod = false,
     this.onReport,
@@ -1897,168 +1915,14 @@ class _MessageBubble extends ConsumerWidget {
 
     final myReaction = message.reactions[currentUid];
 
+    void openMenu() {
+      HapticFeedback.selectionClick();
+      _openMenu(context, ref, l, hasText: hasText, myReaction: myReaction);
+    }
+
     return GestureDetector(
-      onLongPress: () => showModalBottomSheet(
-            context: context,
-            builder: (_) => SafeArea(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (onReact != null) ...[
-                    Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 8),
-                      child: SingleChildScrollView(
-                        scrollDirection: Axis.horizontal,
-                        padding: const EdgeInsets.symmetric(horizontal: 16),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: ['👍', '❤️', '😂', '😮', '😢', '😡', '👎']
-                              .map((e) => GestureDetector(
-                                    onTap: () {
-                                      Navigator.pop(context);
-                                      onReact!(myReaction == e ? null : e);
-                                    },
-                                    child: Container(
-                                      padding: const EdgeInsets.all(8),
-                                      decoration: BoxDecoration(
-                                        color: myReaction == e
-                                            ? Theme.of(context)
-                                                .colorScheme
-                                                .primaryContainer
-                                            : null,
-                                        shape: BoxShape.circle,
-                                      ),
-                                      child: Text(e,
-                                          style: const TextStyle(fontSize: 26)),
-                                    ),
-                                  ))
-                              .toList(),
-                        ),
-                      ),
-                    ),
-                    const Divider(height: 1),
-                  ],
-                  if (onReply != null)
-                    ListTile(
-                      leading: const Icon(Icons.reply_outlined),
-                      title: Text(l.reply),
-                      onTap: () {
-                        Navigator.pop(context);
-                        onReply!();
-                      },
-                    ),
-                  if (onPin != null)
-                    ListTile(
-                      leading: Icon(isPinned
-                          ? Icons.push_pin
-                          : Icons.push_pin_outlined),
-                      title: Text(isPinned ? l.unpinMessage : l.pinMessage),
-                      onTap: () {
-                        Navigator.pop(context);
-                        onPin!();
-                      },
-                    ),
-                  if (hasText && !message.isDeleted)
-                    ListTile(
-                      leading: const Icon(Icons.copy_outlined),
-                      title: Text(l.copyText),
-                      onTap: () {
-                        Navigator.pop(context);
-                        Clipboard.setData(ClipboardData(text: message.text));
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                            content: Text('Text kopiert'),
-                            duration: Duration(seconds: 2),
-                          ),
-                        );
-                      },
-                    ),
-                  if (onEdit != null)
-                    ListTile(
-                      leading: Icon(isModerating
-                          ? Icons.shield_outlined
-                          : Icons.edit_outlined),
-                      title: Text(isModerating ? l.moderate : l.edit),
-                      onTap: () {
-                        Navigator.pop(context);
-                        onEdit!();
-                      },
-                    ),
-                  if (isMe && !message.isDeleted)
-                    ListTile(
-                      leading: Icon(Icons.delete_outline,
-                          color: context.colors.error),
-                      title: Text(l.deleteMessage,
-                          style: TextStyle(color: context.colors.error)),
-                      onTap: () async {
-                        Navigator.pop(context);
-                        final confirmed = await showDialog<bool>(
-                          context: context,
-                          builder: (ctx) => AlertDialog(
-                            title: Text(l.confirmDeleteMessage),
-                            content: Text(l.confirmDeleteMessageBody),
-                            actions: [
-                              TextButton(
-                                onPressed: () => Navigator.pop(ctx, false),
-                                child: Text(l.cancel),
-                              ),
-                              TextButton(
-                                onPressed: () => Navigator.pop(ctx, true),
-                                child: Text(l.deleteMessage,
-                                    style: TextStyle(color: context.colors.error)),
-                              ),
-                            ],
-                          ),
-                        );
-                        if (confirmed == true && context.mounted) {
-                          try {
-                            await ref
-                                .read(chatServiceProvider)
-                                .softDeleteMessage(convId, message.id);
-                          } catch (_) {
-                            if (context.mounted) {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(content: Text('Fehler beim Löschen der Nachricht.')),
-                              );
-                            }
-                          }
-                        }
-                      },
-                    ),
-                  if (isMe && message.isDeleted)
-                    ListTile(
-                      leading: const Icon(Icons.restore_outlined),
-                      title: Text(l.undoDeleteMessage),
-                      onTap: () async {
-                        Navigator.pop(context);
-                        try {
-                          await ref
-                              .read(chatServiceProvider)
-                              .undoDeleteMessage(convId, message.id);
-                        } catch (_) {
-                          if (context.mounted) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(content: Text('Fehler beim Wiederherstellen der Nachricht.')),
-                            );
-                          }
-                        }
-                      },
-                    ),
-                  if (onReport != null)
-                    ListTile(
-                      leading: Icon(Icons.flag_outlined,
-                          color: context.colors.error),
-                      title: Text(l.reportMessage,
-                          style: TextStyle(color: context.colors.error)),
-                      onTap: () {
-                        Navigator.pop(context);
-                        onReport!();
-                      },
-                    ),
-                ],
-              ),
-            ),
-          ),
+      onLongPress: openMenu,
+      onSecondaryTap: openMenu,
       child: Align(
         alignment: isMe ? Alignment.centerRight : Alignment.centerLeft,
         child: Column(
@@ -2067,8 +1931,8 @@ class _MessageBubble extends ConsumerWidget {
           children: [
         Container(
         margin: EdgeInsets.only(
-          top: 2,
-          bottom: 2,
+          top: groupedWithOlder ? 1 : 6,
+          bottom: 1,
           left: isMe ? 64 : 0,
           right: isMe ? 0 : 64,
         ),
@@ -2078,12 +1942,7 @@ class _MessageBubble extends ConsumerWidget {
           color: isMe
               ? colorScheme.primary
               : colorScheme.secondaryContainer,
-          borderRadius: BorderRadius.only(
-            topLeft: const Radius.circular(16),
-            topRight: const Radius.circular(16),
-            bottomLeft: Radius.circular(isMe ? 16 : 4),
-            bottomRight: Radius.circular(isMe ? 4 : 16),
-          ),
+          borderRadius: _bubbleRadius(),
           border: message.isDeleted && isAdminOrMod
               ? Border.all(color: context.colors.error.withAlpha(180), width: 1.5)
               : null,
@@ -2294,6 +2153,133 @@ class _MessageBubble extends ConsumerWidget {
 
   String _formatTime(DateTime dt) =>
       '${dt.hour.toString().padLeft(2, '0')}:${dt.minute.toString().padLeft(2, '0')}';
+
+  /// Rund (18) außen, klein (6) an der Seite, an der die Blase an eine
+  /// Nachricht derselben Folge anschließt.
+  BorderRadius _bubbleRadius() {
+    const big = Radius.circular(18);
+    const small = Radius.circular(6);
+    final sideTop = groupedWithOlder ? small : big;
+    final sideBottom = groupedWithNewer ? small : big;
+    return BorderRadius.only(
+      topLeft: isMe ? big : sideTop,
+      bottomLeft: isMe ? big : sideBottom,
+      topRight: isMe ? sideTop : big,
+      bottomRight: isMe ? sideBottom : big,
+    );
+  }
+
+  void _openMenu(
+    BuildContext context,
+    WidgetRef ref,
+    AppLocalizations l, {
+    required bool hasText,
+    required String? myReaction,
+  }) {
+    showMessageMenu(
+      context: context,
+      alignRight: isMe,
+      myReaction: myReaction,
+      onReact: onReact,
+      actions: [
+        if (onReply != null)
+          MessageMenuAction(
+              icon: Icons.reply_outlined, label: l.reply, onTap: onReply!),
+        if (onPin != null)
+          MessageMenuAction(
+            icon: isPinned ? Icons.push_pin : Icons.push_pin_outlined,
+            label: isPinned ? l.unpinMessage : l.pinMessage,
+            onTap: onPin!,
+          ),
+        if (hasText && !message.isDeleted)
+          MessageMenuAction(
+            icon: Icons.copy_outlined,
+            label: l.copyText,
+            onTap: () {
+              Clipboard.setData(ClipboardData(text: message.text));
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(
+                  content: Text('Text kopiert'),
+                  duration: Duration(seconds: 2),
+                ),
+              );
+            },
+          ),
+        if (onEdit != null)
+          MessageMenuAction(
+            icon: isModerating ? Icons.shield_outlined : Icons.edit_outlined,
+            label: isModerating ? l.moderate : l.edit,
+            onTap: onEdit!,
+          ),
+        if (isMe && !message.isDeleted)
+          MessageMenuAction(
+            icon: Icons.delete_outline,
+            label: l.deleteMessage,
+            destructive: true,
+            onTap: () => _confirmDelete(context, ref, l),
+          ),
+        if (isMe && message.isDeleted)
+          MessageMenuAction(
+            icon: Icons.restore_outlined,
+            label: l.undoDeleteMessage,
+            onTap: () => _undoDelete(context, ref),
+          ),
+        if (onReport != null)
+          MessageMenuAction(
+            icon: Icons.flag_outlined,
+            label: l.reportMessage,
+            destructive: true,
+            onTap: onReport!,
+          ),
+      ],
+    );
+  }
+
+  Future<void> _confirmDelete(
+      BuildContext context, WidgetRef ref, AppLocalizations l) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(l.confirmDeleteMessage),
+        content: Text(l.confirmDeleteMessageBody),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text(l.cancel),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(l.deleteMessage,
+                style: TextStyle(color: context.colors.error)),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true && context.mounted) {
+      try {
+        await ref.read(chatServiceProvider).softDeleteMessage(convId, message.id);
+      } catch (_) {
+        if (context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Fehler beim Löschen der Nachricht.')),
+          );
+        }
+      }
+    }
+  }
+
+  Future<void> _undoDelete(BuildContext context, WidgetRef ref) async {
+    try {
+      await ref.read(chatServiceProvider).undoDeleteMessage(convId, message.id);
+    } catch (_) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+              content: Text('Fehler beim Wiederherstellen der Nachricht.')),
+        );
+      }
+    }
+  }
 }
 
 // ── Geplante Nachrichten Banner ───────────────────────────────────────────────
@@ -2446,29 +2432,35 @@ class _DateDivider extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
+    // Kalendertage in UTC vergleichen: robust gegen Monatswechsel,
+    // Jahreswechsel und Sommerzeit (23-h-Tage).
     final now = DateTime.now();
-    String label;
-    if (date.day == now.day && date.month == now.month) {
-      label = l.today;
-    } else if (date.day == now.day - 1 && date.month == now.month) {
-      label = l.yesterday;
-    } else {
-      label = '${date.day}.${date.month}.${date.year}';
-    }
+    final days = DateTime.utc(now.year, now.month, now.day)
+        .difference(DateTime.utc(date.year, date.month, date.day))
+        .inDays;
+    final label = switch (days) {
+      0 => l.today,
+      1 => l.yesterday,
+      _ => '${date.day}.${date.month}.${date.year}',
+    };
 
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 12),
-      child: Row(
-        children: [
-          const Expanded(child: Divider()),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 8),
-            child: Text(label,
-                style:
-                    TextStyle(fontSize: 12, color: context.colors.onSurfaceVariant)),
+      child: Center(
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+          decoration: BoxDecoration(
+            color: context.colors.surfaceContainerHigh,
+            borderRadius: BorderRadius.circular(12),
           ),
-          const Expanded(child: Divider()),
-        ],
+          child: Text(
+            label,
+            style: Theme.of(context)
+                .textTheme
+                .labelMedium
+                ?.copyWith(color: context.colors.onSurfaceVariant),
+          ),
+        ),
       ),
     );
   }
@@ -2968,74 +2960,99 @@ class _InputBarState extends State<_InputBar> {
 
   Widget _buildNormalBar(BuildContext context) {
     final l = AppLocalizations.of(context);
+    final scheme = context.colors;
     return Row(
       crossAxisAlignment: CrossAxisAlignment.end,
       children: [
-        Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            IconButton(
-              icon: Icon(widget.showEmojiIcon ? Icons.keyboard : Icons.emoji_emotions_outlined),
-              onPressed: widget.onToggleEmoji,
-              iconSize: 20,
-              padding: const EdgeInsets.all(4),
-              constraints: const BoxConstraints(),
-            ),
-            IconButton(
-              icon: const Icon(Icons.add_circle_outline),
-              tooltip: l.attachmentTooltip,
-              onPressed: () => _showAttachMenu(context),
-              iconSize: 20,
-              padding: const EdgeInsets.all(4),
-              constraints: const BoxConstraints(),
-            ),
-          ],
-        ),
-        const SizedBox(width: 4),
+        // Pille: Emoji | Text | Anhang
         Expanded(
-          child: Scrollbar(
-            controller: _inputScrollController,
-            thumbVisibility: true,
-            child: TextField(
-              controller: widget.controller,
-              focusNode: widget.focusNode,
-              scrollController: _inputScrollController,
-              textCapitalization: TextCapitalization.sentences,
-              minLines: 1,
-              maxLines: 12,
-              contentInsertionConfiguration: widget.onContentInserted != null
-                  ? ContentInsertionConfiguration(
-                      allowedMimeTypes: const [
-                        'image/gif',
-                        'image/png',
-                        'image/jpeg',
-                        'image/webp',
-                      ],
-                      onContentInserted: widget.onContentInserted!,
-                    )
-                  : null,
-              decoration: InputDecoration(
-                hintText: l.messageHint,
-                filled: true,
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(24),
-                  borderSide: BorderSide.none,
+          child: Container(
+            decoration: BoxDecoration(
+              color: scheme.surfaceContainerHighest,
+              borderRadius: BorderRadius.circular(24),
+            ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                IconButton(
+                  icon: Icon(widget.showEmojiIcon
+                      ? Icons.keyboard
+                      : Icons.emoji_emotions_outlined),
+                  color: scheme.onSurfaceVariant,
+                  onPressed: widget.onToggleEmoji,
                 ),
-                contentPadding:
-                    const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-              ),
-              onSubmitted: (_) => widget.onSend(),
+                Expanded(
+                  child: Scrollbar(
+                    controller: _inputScrollController,
+                    thumbVisibility: true,
+                    child: TextField(
+                      controller: widget.controller,
+                      focusNode: widget.focusNode,
+                      scrollController: _inputScrollController,
+                      textCapitalization: TextCapitalization.sentences,
+                      minLines: 1,
+                      maxLines: 12,
+                      contentInsertionConfiguration:
+                          widget.onContentInserted != null
+                              ? ContentInsertionConfiguration(
+                                  allowedMimeTypes: const [
+                                    'image/gif',
+                                    'image/png',
+                                    'image/jpeg',
+                                    'image/webp',
+                                  ],
+                                  onContentInserted: widget.onContentInserted!,
+                                )
+                              : null,
+                      decoration: InputDecoration(
+                        hintText: l.messageHint,
+                        border: InputBorder.none,
+                        filled: false,
+                        isDense: true,
+                        contentPadding:
+                            const EdgeInsets.symmetric(vertical: 14),
+                      ),
+                      onSubmitted: (_) => widget.onSend(),
+                    ),
+                  ),
+                ),
+                IconButton(
+                  icon: const Icon(Icons.add_circle_outline),
+                  tooltip: l.attachmentTooltip,
+                  color: scheme.onSurfaceVariant,
+                  onPressed: () => _showAttachMenu(context),
+                ),
+              ],
             ),
           ),
         ),
         const SizedBox(width: 8),
-        FilledButton(
-          onPressed: widget.onSend,
-          style: FilledButton.styleFrom(
-            shape: const CircleBorder(),
-            padding: const EdgeInsets.all(14),
-          ),
-          child: const Icon(Icons.send),
+        // Leeres Feld: Mikrofon (Sprachnachricht), sonst Senden. Im Web gibt
+        // es noch keine Sprachaufnahme (siehe _showAttachMenu) — dort immer
+        // Senden.
+        ValueListenableBuilder<TextEditingValue>(
+          valueListenable: widget.controller,
+          builder: (context, value, _) {
+            final showMic = !kIsWeb && value.text.trim().isEmpty;
+            return FilledButton(
+              onPressed: showMic ? widget.onStartRecording : widget.onSend,
+              style: FilledButton.styleFrom(
+                shape: const CircleBorder(),
+                padding: const EdgeInsets.all(12),
+                minimumSize: const Size(48, 48),
+              ),
+              child: AnimatedSwitcher(
+                duration: const Duration(milliseconds: 180),
+                transitionBuilder: (child, animation) =>
+                    ScaleTransition(scale: animation, child: child),
+                child: Icon(
+                  showMic ? Icons.mic : Icons.send,
+                  key: ValueKey(showMic),
+                  semanticLabel: showMic ? l.voiceRecording : null,
+                ),
+              ),
+            );
+          },
         ),
       ],
     );

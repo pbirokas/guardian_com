@@ -45,24 +45,9 @@ class HelpSheet extends StatelessWidget {
       maxChildSize: 0.92,
       expand: false,
       builder: (_, scrollController) => Material(
-        color: Theme.of(context).colorScheme.surface,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
+        type: MaterialType.transparency,
         child: Column(
         children: [
-          // ── Handle ────────────────────────────────────────────────────────
-          const SizedBox(height: 8),
-          Center(
-            child: Container(
-              width: 40,
-              height: 4,
-              decoration: BoxDecoration(
-                color: colorScheme.outlineVariant,
-                borderRadius: BorderRadius.circular(2),
-              ),
-            ),
-          ),
-          const SizedBox(height: 12),
-
           // ── Header: title + tour button ───────────────────────────────────
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),

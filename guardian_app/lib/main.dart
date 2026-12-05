@@ -27,6 +27,7 @@ import 'core/providers/scale_provider.dart';
 import 'core/providers/theme_provider.dart';
 import 'core/router/app_router.dart';
 import 'core/router/chat_navigation.dart';
+import 'core/theme/app_theme.dart';
 import 'core/services/desktop_notification_service_stub.dart'
     if (dart.library.io) 'core/services/desktop_notification_service.dart';
 import 'core/services/notification_service.dart';
@@ -45,6 +46,7 @@ bool get _isDesktop =>
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  AppTheme.registerFontLicenses();
 
   final isDesktop = _isDesktop;
 
@@ -232,7 +234,6 @@ class _GuardianAppState extends ConsumerState<GuardianApp>
       }
     });
 
-    const seedColor = Colors.blue;
     final isOnline = ref.watch(connectivityProvider).value ?? true;
 
     return MaterialApp.router(
@@ -242,20 +243,8 @@ class _GuardianAppState extends ConsumerState<GuardianApp>
       locale: locale,
       supportedLocales: AppLocalizations.supportedLocales,
       localizationsDelegates: AppLocalizations.localizationsDelegates,
-      theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: seedColor,
-          brightness: Brightness.light,
-        ),
-        useMaterial3: true,
-      ),
-      darkTheme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: seedColor,
-          brightness: Brightness.dark,
-        ),
-        useMaterial3: true,
-      ),
+      theme: AppTheme.light(),
+      darkTheme: AppTheme.dark(),
       routerConfig: router,
       builder: (context, child) {
         final l = AppLocalizations.of(context);
@@ -269,19 +258,19 @@ class _GuardianAppState extends ConsumerState<GuardianApp>
             AnimatedContainer(
               duration: const Duration(milliseconds: 300),
               height: isOnline ? 0 : 28,
-              color: Colors.red.shade700,
+              color: context.colors.error,
               child: isOnline
                   ? const SizedBox.shrink()
                   : Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        const Icon(Icons.wifi_off,
-                            size: 14, color: Colors.white),
+                        Icon(Icons.wifi_off,
+                            size: 14, color: context.colors.onError),
                         const SizedBox(width: 6),
                         Text(
                           l.noConnection,
-                          style: const TextStyle(
-                            color: Colors.white,
+                          style: TextStyle(
+                            color: context.colors.onError,
                             fontSize: 12,
                             fontWeight: FontWeight.w500,
                           ),
@@ -356,7 +345,7 @@ class _ShareListener extends ConsumerWidget {
     } catch (e) {
       if (navContext.mounted) {
         ScaffoldMessenger.of(navContext).showSnackBar(
-          SnackBar(content: Text(e.toString()), backgroundColor: Colors.red),
+          SnackBar(content: Text(e.toString()), backgroundColor: navContext.colors.error),
         );
       }
     }

@@ -8,6 +8,7 @@ import '../../auth/providers/auth_provider.dart';
 import '../../organizations/providers/organizations_provider.dart';
 import '../providers/relationships_provider.dart';
 import 'load_error_tile.dart';
+import '../../../core/theme/app_theme.dart';
 
 /// Modal bottom sheet that gives a quick overview of the user's verified
 /// family connections:
@@ -37,19 +38,7 @@ class FamilyTreeSheet extends ConsumerWidget {
       builder: (_, scrollController) {
         return Column(
           children: [
-            // ── Handle + title ────────────────────────────────────────────
-            const SizedBox(height: 8),
-            Center(
-              child: Container(
-                width: 40,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: Colors.grey[300],
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-            ),
-            const SizedBox(height: 12),
+            // ── Title ─────────────────────────────────────────────────────
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16),
               child: Row(
@@ -92,6 +81,7 @@ class FamilyTreeSheet extends ConsumerWidget {
                         }
                         return parents
                             .map((p) => _PersonTile(
+                                  uid: p['uid'] as String?,
                                   name: p['displayName'] as String? ?? '',
                                   email: p['email'] as String? ?? '',
                                   photoUrl: p['photoUrl'] as String?,
@@ -171,7 +161,7 @@ class _EmptyHint extends StatelessWidget {
   Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      child: Text(text, style: TextStyle(color: Colors.grey[600], fontSize: 14)),
+      child: Text(text, style: TextStyle(color: context.colors.onSurfaceVariant, fontSize: 14)),
     );
   }
 }
@@ -193,6 +183,7 @@ class _LoadingTile extends StatelessWidget {
 // ─── Generic person tile ─────────────────────────────────────────────────────
 
 class _PersonTile extends StatelessWidget {
+  final String? uid;
   final String name;
   final String email;
   final String? photoUrl;
@@ -200,6 +191,7 @@ class _PersonTile extends StatelessWidget {
   final IconData subtitleIcon;
 
   const _PersonTile({
+    this.uid,
     required this.name,
     required this.email,
     required this.photoUrl,
@@ -212,7 +204,8 @@ class _PersonTile extends StatelessWidget {
     final initials =
         initialsFor(name, email);
     return ListTile(
-      leading: UserAvatar(photoUrl: photoUrl, fallbackText: initials),
+      leading: UserAvatar(
+          photoUrl: photoUrl, fallbackText: initials, colorKey: uid),
       title: Text(name.isNotEmpty ? name : email),
       subtitle: Row(
         children: [
@@ -258,17 +251,20 @@ class _ChildWithCoParentsTile extends StatelessWidget {
         initialsFor(name, email);
 
     return ListTile(
-      leading: UserAvatar(photoUrl: photoUrl, fallbackText: initials),
+      leading: UserAvatar(
+          photoUrl: photoUrl,
+          fallbackText: initials,
+          colorKey: child['uid'] as String?),
       title: Text(name.isNotEmpty ? name : email),
       subtitle: coParentNames.isEmpty
           ? Row(
               children: [
                 Icon(Icons.person_outlined,
-                    size: 12, color: Colors.grey[600]),
+                    size: 12, color: context.colors.onSurfaceVariant),
                 const SizedBox(width: 4),
                 Text(l.onlyParent,
                     style: TextStyle(
-                        fontSize: 12, color: Colors.grey[600])),
+                        fontSize: 12, color: context.colors.onSurfaceVariant)),
               ],
             )
           : _CoParentsSubtitle(names: coParentNames, l: l),

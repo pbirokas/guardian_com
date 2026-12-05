@@ -19,6 +19,10 @@ import '../../../features/relationships/providers/relationships_provider.dart';
 import '../../../features/relationships/widgets/family_tree_sheet.dart';
 import '../providers/organizations_provider.dart';
 import '../../../core/widgets/web_install_hint.dart';
+import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/empty_state.dart';
+import '../../../core/widgets/list_skeleton.dart';
+import '../../../core/widgets/motion.dart';
 
 const _kGithubUrl = 'https://github.com/pbirokas/guardian_com';
 
@@ -96,7 +100,7 @@ class _OrganizationsScreenState extends ConsumerState<OrganizationsScreen> {
               if (ctx.mounted) Navigator.pop(ctx);
             },
             child: Text(l.neverShowAgain,
-                style: TextStyle(color: Colors.grey[600], fontSize: 12)),
+                style: TextStyle(color: context.colors.onSurfaceVariant, fontSize: 12)),
           ),
           TextButton(
             onPressed: () => Navigator.pop(ctx),
@@ -126,7 +130,7 @@ class _OrganizationsScreenState extends ConsumerState<OrganizationsScreen> {
       builder: (ctx) => AlertDialog(
         title: Row(
           children: [
-            const Icon(Icons.battery_alert_outlined, color: Colors.orange),
+            Icon(Icons.battery_alert_outlined, color: context.appColors.warning),
             const SizedBox(width: 10),
             Expanded(child: Text(l.batteryOptTitle)),
           ],
@@ -141,7 +145,7 @@ class _OrganizationsScreenState extends ConsumerState<OrganizationsScreen> {
               if (ctx.mounted) Navigator.pop(ctx);
             },
             child: Text(l.batteryOptDontAsk,
-                style: TextStyle(color: Colors.grey[600], fontSize: 12)),
+                style: TextStyle(color: context.colors.onSurfaceVariant, fontSize: 12)),
           ),
           TextButton(
             onPressed: () => Navigator.pop(ctx),
@@ -180,13 +184,12 @@ class _OrganizationsScreenState extends ConsumerState<OrganizationsScreen> {
                   maxLength: 40,
                   decoration: InputDecoration(
                     labelText: l.orgNameLabel,
-                    border: const OutlineInputBorder(),
                   ),
                   textCapitalization: TextCapitalization.words,
                 ),
                 const SizedBox(height: 16),
                 Text(l.category,
-                    style: const TextStyle(fontSize: 12, color: Colors.grey)),
+                    style: TextStyle(fontSize: 12, color: context.colors.onSurfaceVariant)),
                 const SizedBox(height: 8),
                 Wrap(
                   spacing: 8,
@@ -260,7 +263,7 @@ class _OrganizationsScreenState extends ConsumerState<OrganizationsScreen> {
               Text(
                 'v${info.version} (Build ${info.buildNumber})',
                 style: TextStyle(
-                    fontSize: 13, color: Colors.grey[600]),
+                    fontSize: 12, color: context.colors.onSurfaceVariant),
               ),
             const SizedBox(height: 12),
             Text(l.aboutAppDescription),
@@ -296,35 +299,23 @@ class _OrganizationsScreenState extends ConsumerState<OrganizationsScreen> {
     final l = AppLocalizations.of(context);
     showModalBottomSheet(
       context: context,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
-      ),
       builder: (_) => SafeArea(
         child: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-            const SizedBox(height: 8),
-            Container(
-              width: 40,
-              height: 4,
-              decoration: BoxDecoration(
-                color: Colors.grey[300],
-                borderRadius: BorderRadius.circular(2),
-              ),
-            ),
-            const SizedBox(height: 16),
             UserAvatar(
               radius: 32,
               photoUrl: user.photoUrl,
               fallbackText: initialsFor(user.displayName, user.email),
+              colorKey: user.uid,
               textStyle: const TextStyle(fontSize: 24),
             ),
             const SizedBox(height: 8),
             Text(user.displayName,
                 style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
             Text(user.email,
-                style: const TextStyle(color: Colors.grey, fontSize: 13)),
+                style: TextStyle(color: context.colors.onSurfaceVariant, fontSize: 12)),
             const Divider(height: 32),
             ListTile(
               leading: const Icon(Icons.person_outline),
@@ -343,8 +334,8 @@ class _OrganizationsScreenState extends ConsumerState<OrganizationsScreen> {
             ),
             const Divider(height: 8),
             ListTile(
-              leading: const Icon(Icons.logout, color: Colors.red),
-              title: Text(l.signOut, style: const TextStyle(color: Colors.red)),
+              leading: Icon(Icons.logout, color: context.colors.error),
+              title: Text(l.signOut, style: TextStyle(color: context.colors.error)),
               onTap: () { Navigator.pop(context); ref.read(authStateProvider.notifier).signOut(); },
             ),
             const SizedBox(height: 8),
@@ -408,9 +399,6 @@ class _OrganizationsScreenState extends ConsumerState<OrganizationsScreen> {
           showModalBottomSheet<void>(
             context: innerContext,
             isScrollControlled: true,
-            shape: const RoundedRectangleBorder(
-              borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
-            ),
             builder: (_) => HelpSheet(
               screenTitle: l.myOrganizations,
               topics: [
@@ -468,10 +456,6 @@ class _OrganizationsScreenState extends ConsumerState<OrganizationsScreen> {
                 onPressed: () => showModalBottomSheet<void>(
                   context: context,
                   isScrollControlled: true,
-                  shape: const RoundedRectangleBorder(
-                    borderRadius:
-                        BorderRadius.vertical(top: Radius.circular(16)),
-                  ),
                   builder: (_) => const FamilyTreeSheet(),
                 ),
                 icon: Badge(
@@ -496,6 +480,7 @@ class _OrganizationsScreenState extends ConsumerState<OrganizationsScreen> {
                     radius: 18,
                     photoUrl: user.photoUrl,
                     fallbackText: initialsFor(user.displayName, user.email),
+              colorKey: user.uid,
                   ),
                 ),
               ),
@@ -506,8 +491,8 @@ class _OrganizationsScreenState extends ConsumerState<OrganizationsScreen> {
         children: [
           // Nur im iPhone/iPad-Browser sichtbar (sonst SizedBox.shrink).
           const WebInstallHint(),
-          Expanded(child: orgsAsync.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
+          Expanded(child: FadeSwitcher(child: orgsAsync.when(
+        loading: () => const ListSkeleton(),
         error: (e, _) => Center(child: Text(l.errorMessage(e.toString()))),
         data: (orgs) {
           final hasArchived = orgs.any((o) => o.isArchived);
@@ -517,17 +502,8 @@ class _OrganizationsScreenState extends ConsumerState<OrganizationsScreen> {
           final hiddenCount = orgs.length - visibleOrgs.length;
 
           if (visibleOrgs.isEmpty && !hasArchived) {
-            return Center(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  const Icon(Icons.groups_outlined, size: 64, color: Colors.grey),
-                  const SizedBox(height: 16),
-                  Text(l.noOrganizations,
-                      style: const TextStyle(color: Colors.grey)),
-                ],
-              ),
-            );
+            return EmptyState(
+                icon: Icons.groups_outlined, message: l.noOrganizations);
           }
           return Column(
             children: [
@@ -544,7 +520,7 @@ class _OrganizationsScreenState extends ConsumerState<OrganizationsScreen> {
                               ? Icons.visibility_off_outlined
                               : Icons.archive_outlined,
                           size: 16,
-                          color: Colors.grey[600],
+                          color: context.colors.onSurfaceVariant,
                         ),
                         const SizedBox(width: 8),
                         Text(
@@ -552,7 +528,7 @@ class _OrganizationsScreenState extends ConsumerState<OrganizationsScreen> {
                               ? l.hideArchived
                               : l.showArchived(hiddenCount),
                           style: TextStyle(
-                              fontSize: 13, color: Colors.grey[600]),
+                              fontSize: 12, color: context.colors.onSurfaceVariant),
                         ),
                       ],
                     ),
@@ -580,51 +556,54 @@ class _OrganizationsScreenState extends ConsumerState<OrganizationsScreen> {
               final isOrgAdmin = org.adminUid == currentUid;
               final unreadCount = ref.watch(unreadOrgCountProvider(org.id));
               final card = Card(
-                color: org.isArchived ? Colors.grey[100] : null,
+                color: org.isArchived ? context.colors.surfaceContainerHighest : null,
                 child: ListTile(
                   leading: Stack(
                     clipBehavior: Clip.none,
                     children: [
                       CircleAvatar(
                         backgroundColor: org.isArchived
-                            ? Colors.grey[300]
+                            ? context.colors.outlineVariant
                             : org.tag.color.withAlpha(30),
                         child: Icon(
                           org.isArchived ? Icons.archive_outlined : org.tag.icon,
-                          color: org.isArchived ? Colors.grey : org.tag.color,
+                          color: org.isArchived ? context.colors.onSurfaceVariant : org.tag.color,
                         ),
                       ),
-                      if (unreadCount > 0)
-                        Positioned(
-                          top: -4,
-                          right: -4,
-                          child: Container(
-                            padding: const EdgeInsets.all(4),
-                            decoration: BoxDecoration(
-                              color: Theme.of(context).colorScheme.primary,
-                              shape: BoxShape.circle,
-                            ),
-                            child: Text(
-                              '$unreadCount',
-                              style: const TextStyle(
-                                  fontSize: 10,
-                                  color: Colors.white,
-                                  fontWeight: FontWeight.bold),
-                            ),
-                          ),
+                      Positioned(
+                        top: -4,
+                        right: -4,
+                        child: PopIn(
+                          child: unreadCount <= 0
+                              ? null
+                              : Container(
+                                  padding: const EdgeInsets.all(4),
+                                  decoration: BoxDecoration(
+                                    color: Theme.of(context).colorScheme.primary,
+                                    shape: BoxShape.circle,
+                                  ),
+                                  child: Text(
+                                    '$unreadCount',
+                                    style: TextStyle(
+                                        fontSize: 11,
+                                        color: context.colors.onPrimary,
+                                        fontWeight: FontWeight.bold),
+                                  ),
+                                ),
                         ),
+                      ),
                     ],
                   ),
                   title: Text(org.name,
                       style: org.isArchived
-                          ? TextStyle(color: Colors.grey[500])
+                          ? TextStyle(color: context.colors.onSurfaceVariant)
                           : null),
                   subtitle: Row(
                     children: [
                       if (org.isArchived)
                         Text(l.archivedBadge,
                             style: TextStyle(
-                                fontSize: 11, color: Colors.grey[500]))
+                                fontSize: 11, color: context.colors.onSurfaceVariant))
                       else ...[
                         Container(
                           padding: const EdgeInsets.symmetric(
@@ -664,7 +643,7 @@ class _OrganizationsScreenState extends ConsumerState<OrganizationsScreen> {
                                     ),
                                     FilledButton(
                                       style: FilledButton.styleFrom(
-                                          backgroundColor: Colors.red),
+                                          backgroundColor: context.colors.error),
                                       onPressed: () =>
                                           Navigator.pop(ctx, true),
                                       child: Text(l.delete),
@@ -707,10 +686,10 @@ class _OrganizationsScreenState extends ConsumerState<OrganizationsScreen> {
                             PopupMenuItem(
                                 value: 'delete',
                                 child: ListTile(
-                                    leading: const Icon(Icons.delete_outline,
-                                        color: Colors.red),
+                                    leading: Icon(Icons.delete_outline,
+                                        color: context.colors.error),
                                     title: Text(l.delete,
-                                        style: const TextStyle(color: Colors.red)),
+                                        style: TextStyle(color: context.colors.error)),
                                     contentPadding: EdgeInsets.zero)),
                           ],
                         )
@@ -740,7 +719,7 @@ class _OrganizationsScreenState extends ConsumerState<OrganizationsScreen> {
 ],                    // closes Column children
 );                    // closes Column
         },            // closes data:
-          )),         // closes orgsAsync.when( + Expanded
+          ))),         // closes orgsAsync.when( + Expanded
         ],
       ),              // closes body Column
       floatingActionButton: FutureBuilder<PackageInfo>(

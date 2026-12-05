@@ -10,7 +10,7 @@ import '../../auth/providers/auth_provider.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show ScrollDirection;
-import 'package:flutter/services.dart' show Clipboard, ClipboardData, KeyboardInsertedContent;
+import 'package:flutter/services.dart' show Clipboard, ClipboardData, HapticFeedback, KeyboardInsertedContent;
 import 'package:guardian_app/l10n/app_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -32,20 +32,39 @@ import '../../../core/providers/share_provider.dart';
 import '../../../core/appwrite_client.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/router/chat_navigation.dart';
-import '../../../core/widgets/group_avatar.dart';
 import '../../../core/widgets/user_avatar.dart';
 import '../../../core/utils/initials.dart';
 import '../../../core/utils/launch_url.dart';
+import '../widgets/message_menu.dart';
 import '../widgets/reaction_details_sheet.dart';
 import '../../../features/organizations/providers/organizations_provider.dart';
 import '../../../core/services/chat_service.dart';
 import '../providers/chat_provider.dart';
+import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/empty_state.dart';
+import '../../../core/widgets/list_skeleton.dart';
+import '../../../core/widgets/chat_avatar.dart';
+import '../../../core/widgets/motion.dart';
 
 class ChatScreen extends ConsumerStatefulWidget {
   final String chatId;
   final String? partnerName;
 
-  const ChatScreen({super.key, required this.chatId, this.partnerName});
+  /// Avatar aus der Chat-Liste (Route-`extra`): sofort sichtbar und Ziel des
+  /// Hero-Übergangs, bis das Conversation-Doc geladen ist.
+  final ChatAvatarData? initialAvatar;
+
+  /// Rechts neben der Organisation (geteilte Ansicht): kein Zurück-Pfeil
+  /// (die linke Spalte navigiert) und kein Hero-Flug.
+  final bool embedded;
+
+  const ChatScreen({
+    super.key,
+    required this.chatId,
+    this.partnerName,
+    this.initialAvatar,
+    this.embedded = false,
+  });
 
   @override
   ConsumerState<ChatScreen> createState() => _ChatScreenState();
@@ -153,7 +172,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(e.toString()), backgroundColor: Colors.red),
+          SnackBar(content: Text(e.toString()), backgroundColor: context.colors.error),
         );
       }
     }
@@ -427,7 +446,6 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
             maxLength: 2000,
             decoration: InputDecoration(
               hintText: l.messageHint,
-              border: const OutlineInputBorder(),
             ),
           ),
           actions: [
@@ -551,12 +569,11 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                     maxLength: 200,
                     decoration: InputDecoration(
                       labelText: ld.pollQuestion,
-                      border: const OutlineInputBorder(),
                     ),
                   ),
                   const SizedBox(height: 12),
                   Text(ld.pollOptions,
-                      style: const TextStyle(fontSize: 12, color: Colors.grey)),
+                      style: TextStyle(fontSize: 12, color: context.colors.onSurfaceVariant)),
                   const SizedBox(height: 6),
                   ...optionCtrls.asMap().entries.map((e) => Padding(
                         padding: const EdgeInsets.only(bottom: 8),
@@ -568,15 +585,14 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                                 maxLength: 100,
                                 decoration: InputDecoration(
                                   labelText: 'Option ${e.key + 1}',
-                                  border: const OutlineInputBorder(),
                                   counterText: '',
                                 ),
                               ),
                             ),
                             if (optionCtrls.length > 2)
                               IconButton(
-                                icon: const Icon(Icons.remove_circle_outline,
-                                    color: Colors.red),
+                                icon: Icon(Icons.remove_circle_outline,
+                                    color: context.colors.error),
                                 onPressed: () => setState(() =>
                                     optionCtrls.removeAt(e.key)),
                               ),
@@ -605,8 +621,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                         Text(ld.anonymousPoll,
                             style: const TextStyle(fontSize: 14)),
                         const SizedBox(width: 6),
-                        const Icon(Icons.lock_outline, size: 14,
-                            color: Colors.grey),
+                        Icon(Icons.lock_outline, size: 14,
+                            color: context.colors.onSurfaceVariant),
                       ],
                     ),
                     contentPadding: EdgeInsets.zero,
@@ -615,7 +631,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                   Row(
                     children: [
                       Icon(Icons.schedule_outlined,
-                          size: 16, color: Colors.grey[600]),
+                          size: 16, color: context.colors.onSurfaceVariant),
                       const SizedBox(width: 6),
                       Expanded(
                         child: Text(
@@ -627,7 +643,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                                 '${expiresAt!.hour.toString().padLeft(2, '0')}:'
                                 '${expiresAt!.minute.toString().padLeft(2, '0')}',
                           style: TextStyle(
-                              fontSize: 13, color: Colors.grey[700]),
+                              fontSize: 12, color: context.colors.onSurfaceVariant),
                         ),
                       ),
                       TextButton(
@@ -665,8 +681,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                       ),
                       if (expiresAt != null)
                         IconButton(
-                          icon: const Icon(Icons.close,
-                              size: 16, color: Colors.grey),
+                          icon: Icon(Icons.close,
+                              size: 16, color: context.colors.onSurfaceVariant),
                           padding: EdgeInsets.zero,
                           constraints: const BoxConstraints(),
                           onPressed: () =>
@@ -895,6 +911,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                             radius: 16,
                             photoUrl: m.photoUrl,
                             fallbackText: initialsFor(m.displayName),
+                            colorKey: m.uid,
                           ),
                           dense: true,
                           contentPadding: EdgeInsets.zero,
@@ -972,6 +989,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                             radius: 18,
                             photoUrl: m.photoUrl,
                             fallbackText: initialsFor(m.displayName),
+                            colorKey: m.uid,
                             textStyle: const TextStyle(fontSize: 14),
                           ),
                           title: Text(m.displayName),
@@ -979,8 +997,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                               style: const TextStyle(fontSize: 12)),
                           trailing: canManage && !isSelf
                               ? IconButton(
-                                  icon: const Icon(Icons.remove_circle_outline,
-                                      color: Colors.red),
+                                  icon: Icon(Icons.remove_circle_outline,
+                                      color: context.colors.error),
                                   tooltip: ld.remove,
                                   onPressed: () async {
                                     final confirmed =
@@ -999,7 +1017,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                                             ),
                                             FilledButton(
                                               style: FilledButton.styleFrom(
-                                                  backgroundColor: Colors.red),
+                                                  backgroundColor: context.colors.error),
                                               onPressed: () =>
                                                   Navigator.pop(c, true),
                                               child: Text(lc.remove),
@@ -1076,10 +1094,12 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
 
 
     String title;
+    ChatAvatarData? avatar = widget.initialAvatar;
     if (conv == null) {
       title = widget.partnerName ?? 'Chat';
     } else if (conv.isGroup) {
       title = conv.name ?? 'Gruppe';
+      avatar = ChatAvatarData.group(conv.imageUrl);
     } else {
       final otherUid = conv.participantUids.firstWhere(
           (uid) => uid != currentUid,
@@ -1089,6 +1109,14 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       title = (personalName != null && personalName.isNotEmpty)
           ? personalName
           : (other?.displayName ?? widget.partnerName ?? 'Chat');
+      // Bis die Mitglieder geladen sind, bleibt der Avatar aus der Liste.
+      if (other != null) {
+        avatar = ChatAvatarData.person(
+          imageUrl: other.photoUrl,
+          initials: initialsFor(title),
+          colorKey: other.uid,
+        );
+      }
     }
 
     final currentMember = members?.where((m) => m.uid == currentUid).firstOrNull;
@@ -1118,6 +1146,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                 decoration: InputDecoration(
                   hintText: l.searchHint,
                   border: InputBorder.none,
+                  filled: false,
                 ),
                 onChanged: (v) => setState(() => _searchQuery = v.trim()),
               ),
@@ -1133,17 +1162,24 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
               ],
             )
           : AppBar(
-              title: conv != null && conv.isGroup && conv.imageUrl != null
-                  ? Row(
-                      children: [
-                        GroupAvatar(imageUrl: conv.imageUrl, radius: 16),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(title, overflow: TextOverflow.ellipsis),
-                        ),
-                      ],
-                    )
-                  : Text(title),
+              automaticallyImplyLeading: !widget.embedded,
+              titleSpacing: widget.embedded ? null : 0,
+              title: Row(
+                children: [
+                  if (avatar != null) ...[
+                    ChatAvatar(
+                      data: avatar,
+                      radius: 18,
+                      heroTag:
+                          widget.embedded ? null : chatHeroTag(widget.chatId),
+                    ),
+                    const SizedBox(width: 12),
+                  ],
+                  Expanded(
+                    child: Text(title, overflow: TextOverflow.ellipsis),
+                  ),
+                ],
+              ),
               actions: [
                 IconButton(
                   icon: const Icon(Icons.help_outline),
@@ -1152,7 +1188,6 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                     showModalBottomSheet(
                       context: context,
                       isScrollControlled: true,
-                      backgroundColor: Colors.transparent,
                       builder: (_) => HelpSheet(
                         screenTitle: l.helpChatTitle,
                         topics: [
@@ -1262,42 +1297,59 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
             ),
       body: Column(
         children: [
-          if (isReadOnly)
-            Container(
-              width: double.infinity,
-              color: Colors.grey[200],
-              padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 12),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(isPending ? Icons.hourglass_top : Icons.archive_outlined,
-                      size: 14, color: Colors.grey[600]),
-                  const SizedBox(width: 6),
-                  Flexible(
-                    child: Text(
-                        isPending ? l.pendingReadOnly : l.archivedReadOnly,
-                        textAlign: TextAlign.center,
-                        style: TextStyle(fontSize: 12, color: Colors.grey[600])),
+          Reveal(
+            child: !isReadOnly
+                ? null
+                : Container(
+                    width: double.infinity,
+                    color: context.colors.surfaceContainerHighest,
+                    padding:
+                        const EdgeInsets.symmetric(vertical: 6, horizontal: 12),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(
+                            isPending
+                                ? Icons.hourglass_top
+                                : Icons.archive_outlined,
+                            size: 14,
+                            color: context.colors.onSurfaceVariant),
+                        const SizedBox(width: 6),
+                        Flexible(
+                          child: Text(
+                              isPending
+                                  ? l.pendingReadOnly
+                                  : l.archivedReadOnly,
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                  fontSize: 12,
+                                  color: context.colors.onSurfaceVariant)),
+                        ),
+                      ],
+                    ),
                   ),
-                ],
-              ),
-            ),
-          if (conv != null && conv.pinnedMessageId != null)
-            _PinnedMessageBanner(
-              text: conv.pinnedMessageText ?? '',
-              canManage: isModeratorOrAdmin,
-              onUnpin: () => runReportingErrors(context,
-                  () => ref.read(chatServiceProvider).unpinMessage(widget.chatId)),
-            ),
+          ),
+          Reveal(
+            child: conv == null || conv.pinnedMessageId == null
+                ? null
+                : _PinnedMessageBanner(
+                    text: conv.pinnedMessageText ?? '',
+                    canManage: isModeratorOrAdmin,
+                    onUnpin: () => runReportingErrors(
+                        context,
+                        () => ref
+                            .read(chatServiceProvider)
+                            .unpinMessage(widget.chatId)),
+                  ),
+          ),
           if (scheduledMessages.isNotEmpty)
             _ScheduledMessagesBanner(
               messages: scheduledMessages,
               convId: widget.chatId,
             ),
           Expanded(
-            child: messagesAsync.when(
-              loading: () =>
-                  const Center(child: CircularProgressIndicator()),
+            child: FadeSwitcher(child: messagesAsync.when(
+              loading: () => const ListSkeleton.bubbles(),
               error: (e, _) => Center(child: Text(l.errorMessage(e.toString()))),
               data: (messages) {
                 final isFirstLoad = _knownMessageCount == 0;
@@ -1329,11 +1381,12 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                         .toList();
 
                 if (filtered.isEmpty) {
-                  return Center(
-                    child: Text(
-                      query.isNotEmpty ? l.searchNoResults : l.noMessages,
-                      style: const TextStyle(color: Colors.grey),
-                    ),
+                  return EmptyState(
+                    icon: query.isNotEmpty
+                        ? Icons.search_off
+                        : Icons.chat_bubble_outline,
+                    message:
+                        query.isNotEmpty ? l.searchNoResults : l.noMessages,
                   );
                 }
                 final mayHaveMore =
@@ -1413,6 +1466,15 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                         !_sameDay(older.sentAt, msg.sentAt);
                     final showSender = !isMe &&
                         (older == null || older.senderUid != msg.senderUid);
+                    // Folge-Nachrichten derselben Person am selben Tag rücken
+                    // zusammen (kleinere Abstände/Ecken an der Verbindung).
+                    final newer = i > 0 ? filtered[i - 1] : null;
+                    bool sameRun(Message? a) =>
+                        a != null &&
+                        a.type != 'system' &&
+                        msg.type != 'system' &&
+                        a.senderUid == msg.senderUid &&
+                        _sameDay(a.sentAt, msg.sentAt);
                     return Column(
                       children: [
                         if (showDate) _DateDivider(date: msg.sentAt),
@@ -1423,6 +1485,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                           currentUid: currentUid,
                           showSenderName:
                               showSender && msg.senderName.isNotEmpty,
+                          groupedWithOlder: !showDate && sameRun(older),
+                          groupedWithNewer: sameRun(newer),
                           isModerating: isModeratorOrAdmin && !isMe,
                           isAdminOrMod: isModeratorOrAdmin,
                           readStatus: isMe && conv != null
@@ -1485,9 +1549,11 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
             ],
           );
               },
-            ),
+            )),
           ),
-          if (!isReadOnly) ...[
+          Reveal(child: isReadOnly ? null : Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
             if (conv != null)
               _TypingIndicator(
                 conv: conv,
@@ -1524,7 +1590,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                   ),
                 ),
               ),
-          ],
+          ])),
         ],
       ),
     );
@@ -1577,7 +1643,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
             autofocus: true,
             maxLines: null,
             maxLength: 2000,
-            decoration: const InputDecoration(border: OutlineInputBorder()),
+            decoration: const InputDecoration(),
           ),
           actions: [
             TextButton(
@@ -1642,7 +1708,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                 child: Text(
                   msg.text,
                   style: TextStyle(
-                    fontSize: 13,
+                    fontSize: 12,
                     color: Theme.of(ctx).colorScheme.onSurface,
                   ),
                   maxLines: 3,
@@ -1657,7 +1723,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
               child: Text(ld.cancel),
             ),
             FilledButton(
-              style: FilledButton.styleFrom(backgroundColor: Colors.red),
+              style: FilledButton.styleFrom(backgroundColor: context.colors.error, foregroundColor: context.colors.onError),
               onPressed: () => Navigator.pop(ctx, true),
               child: const Text('Melden'),
             ),
@@ -1813,6 +1879,10 @@ class _MessageBubble extends ConsumerWidget {
   final Message message;
   final bool isMe;
   final bool showSenderName;
+  /// Gehört zur selben Folge wie die ältere (darüber) bzw. neuere (darunter)
+  /// Nachricht — steuert Abstand und Ecken.
+  final bool groupedWithOlder;
+  final bool groupedWithNewer;
   final bool isModerating;
   final bool isAdminOrMod;
   final VoidCallback? onReport;
@@ -1835,6 +1905,8 @@ class _MessageBubble extends ConsumerWidget {
     required this.convId,
     required this.currentUid,
     this.showSenderName = false,
+    this.groupedWithOlder = false,
+    this.groupedWithNewer = false,
     this.isModerating = false,
     this.isAdminOrMod = false,
     this.onReport,
@@ -1899,168 +1971,14 @@ class _MessageBubble extends ConsumerWidget {
 
     final myReaction = message.reactions[currentUid];
 
+    void openMenu() {
+      HapticFeedback.selectionClick();
+      _openMenu(context, ref, l, hasText: hasText, myReaction: myReaction);
+    }
+
     return GestureDetector(
-      onLongPress: () => showModalBottomSheet(
-            context: context,
-            builder: (_) => SafeArea(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (onReact != null) ...[
-                    Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 8),
-                      child: SingleChildScrollView(
-                        scrollDirection: Axis.horizontal,
-                        padding: const EdgeInsets.symmetric(horizontal: 16),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: ['👍', '❤️', '😂', '😮', '😢', '😡', '👎']
-                              .map((e) => GestureDetector(
-                                    onTap: () {
-                                      Navigator.pop(context);
-                                      onReact!(myReaction == e ? null : e);
-                                    },
-                                    child: Container(
-                                      padding: const EdgeInsets.all(8),
-                                      decoration: BoxDecoration(
-                                        color: myReaction == e
-                                            ? Theme.of(context)
-                                                .colorScheme
-                                                .primaryContainer
-                                            : null,
-                                        shape: BoxShape.circle,
-                                      ),
-                                      child: Text(e,
-                                          style: const TextStyle(fontSize: 26)),
-                                    ),
-                                  ))
-                              .toList(),
-                        ),
-                      ),
-                    ),
-                    const Divider(height: 1),
-                  ],
-                  if (onReply != null)
-                    ListTile(
-                      leading: const Icon(Icons.reply_outlined),
-                      title: Text(l.reply),
-                      onTap: () {
-                        Navigator.pop(context);
-                        onReply!();
-                      },
-                    ),
-                  if (onPin != null)
-                    ListTile(
-                      leading: Icon(isPinned
-                          ? Icons.push_pin
-                          : Icons.push_pin_outlined),
-                      title: Text(isPinned ? l.unpinMessage : l.pinMessage),
-                      onTap: () {
-                        Navigator.pop(context);
-                        onPin!();
-                      },
-                    ),
-                  if (hasText && !message.isDeleted)
-                    ListTile(
-                      leading: const Icon(Icons.copy_outlined),
-                      title: Text(l.copyText),
-                      onTap: () {
-                        Navigator.pop(context);
-                        Clipboard.setData(ClipboardData(text: message.text));
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                            content: Text('Text kopiert'),
-                            duration: Duration(seconds: 2),
-                          ),
-                        );
-                      },
-                    ),
-                  if (onEdit != null)
-                    ListTile(
-                      leading: Icon(isModerating
-                          ? Icons.shield_outlined
-                          : Icons.edit_outlined),
-                      title: Text(isModerating ? l.moderate : l.edit),
-                      onTap: () {
-                        Navigator.pop(context);
-                        onEdit!();
-                      },
-                    ),
-                  if (isMe && !message.isDeleted)
-                    ListTile(
-                      leading: const Icon(Icons.delete_outline,
-                          color: Colors.red),
-                      title: Text(l.deleteMessage,
-                          style: const TextStyle(color: Colors.red)),
-                      onTap: () async {
-                        Navigator.pop(context);
-                        final confirmed = await showDialog<bool>(
-                          context: context,
-                          builder: (ctx) => AlertDialog(
-                            title: Text(l.confirmDeleteMessage),
-                            content: Text(l.confirmDeleteMessageBody),
-                            actions: [
-                              TextButton(
-                                onPressed: () => Navigator.pop(ctx, false),
-                                child: Text(l.cancel),
-                              ),
-                              TextButton(
-                                onPressed: () => Navigator.pop(ctx, true),
-                                child: Text(l.deleteMessage,
-                                    style: const TextStyle(color: Colors.red)),
-                              ),
-                            ],
-                          ),
-                        );
-                        if (confirmed == true && context.mounted) {
-                          try {
-                            await ref
-                                .read(chatServiceProvider)
-                                .softDeleteMessage(convId, message.id);
-                          } catch (_) {
-                            if (context.mounted) {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(content: Text('Fehler beim Löschen der Nachricht.')),
-                              );
-                            }
-                          }
-                        }
-                      },
-                    ),
-                  if (isMe && message.isDeleted)
-                    ListTile(
-                      leading: const Icon(Icons.restore_outlined),
-                      title: Text(l.undoDeleteMessage),
-                      onTap: () async {
-                        Navigator.pop(context);
-                        try {
-                          await ref
-                              .read(chatServiceProvider)
-                              .undoDeleteMessage(convId, message.id);
-                        } catch (_) {
-                          if (context.mounted) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(content: Text('Fehler beim Wiederherstellen der Nachricht.')),
-                            );
-                          }
-                        }
-                      },
-                    ),
-                  if (onReport != null)
-                    ListTile(
-                      leading: const Icon(Icons.flag_outlined,
-                          color: Colors.red),
-                      title: Text(l.reportMessage,
-                          style: const TextStyle(color: Colors.red)),
-                      onTap: () {
-                        Navigator.pop(context);
-                        onReport!();
-                      },
-                    ),
-                ],
-              ),
-            ),
-          ),
+      onLongPress: openMenu,
+      onSecondaryTap: openMenu,
       child: Align(
         alignment: isMe ? Alignment.centerRight : Alignment.centerLeft,
         child: Column(
@@ -2069,8 +1987,8 @@ class _MessageBubble extends ConsumerWidget {
           children: [
         Container(
         margin: EdgeInsets.only(
-          top: 2,
-          bottom: 2,
+          top: groupedWithOlder ? 1 : 6,
+          bottom: 1,
           left: isMe ? 64 : 0,
           right: isMe ? 0 : 64,
         ),
@@ -2080,14 +1998,9 @@ class _MessageBubble extends ConsumerWidget {
           color: isMe
               ? colorScheme.primary
               : colorScheme.secondaryContainer,
-          borderRadius: BorderRadius.only(
-            topLeft: const Radius.circular(16),
-            topRight: const Radius.circular(16),
-            bottomLeft: Radius.circular(isMe ? 16 : 4),
-            bottomRight: Radius.circular(isMe ? 4 : 16),
-          ),
+          borderRadius: _bubbleRadius(),
           border: message.isDeleted && isAdminOrMod
-              ? Border.all(color: Colors.red.withAlpha(180), width: 1.5)
+              ? Border.all(color: context.colors.error.withAlpha(180), width: 1.5)
               : null,
         ),
         child: message.isDeleted && !isAdminOrMod
@@ -2111,9 +2024,9 @@ class _MessageBubble extends ConsumerWidget {
                 child: _DeletedLabel(
                   icon: Icons.delete_outline,
                   text: l.deletedBadge,
-                  color: Colors.red.withAlpha(200),
+                  color: context.colors.error.withAlpha(200),
                   iconSize: 11,
-                  fontSize: 10,
+                  fontSize: 11,
                   bold: true,
                 ),
               ),
@@ -2235,7 +2148,7 @@ class _MessageBubble extends ConsumerWidget {
                           ? l.moderatedBy(message.archivedByName!)
                           : l.moderatedByModerator,
                       style: TextStyle(
-                        fontSize: 10,
+                        fontSize: 11,
                         fontStyle: FontStyle.italic,
                         color: isMe
                             ? colorScheme.onPrimary.withAlpha(160)
@@ -2253,7 +2166,7 @@ class _MessageBubble extends ConsumerWidget {
                   Text(
                     l.editedPrefix,
                     style: TextStyle(
-                      fontSize: 10,
+                      fontSize: 11,
                       fontStyle: FontStyle.italic,
                       color: isMe
                           ? colorScheme.onPrimary.withAlpha(160)
@@ -2263,7 +2176,7 @@ class _MessageBubble extends ConsumerWidget {
                 Text(
                   _formatTime(message.sentAt),
                   style: TextStyle(
-                    fontSize: 10,
+                    fontSize: 11,
                     color: isMe
                         ? colorScheme.onPrimary.withAlpha(180)
                         : colorScheme.onSecondaryContainer.withAlpha(180),
@@ -2296,6 +2209,133 @@ class _MessageBubble extends ConsumerWidget {
 
   String _formatTime(DateTime dt) =>
       '${dt.hour.toString().padLeft(2, '0')}:${dt.minute.toString().padLeft(2, '0')}';
+
+  /// Rund (18) außen, klein (6) an der Seite, an der die Blase an eine
+  /// Nachricht derselben Folge anschließt.
+  BorderRadius _bubbleRadius() {
+    const big = Radius.circular(18);
+    const small = Radius.circular(6);
+    final sideTop = groupedWithOlder ? small : big;
+    final sideBottom = groupedWithNewer ? small : big;
+    return BorderRadius.only(
+      topLeft: isMe ? big : sideTop,
+      bottomLeft: isMe ? big : sideBottom,
+      topRight: isMe ? sideTop : big,
+      bottomRight: isMe ? sideBottom : big,
+    );
+  }
+
+  void _openMenu(
+    BuildContext context,
+    WidgetRef ref,
+    AppLocalizations l, {
+    required bool hasText,
+    required String? myReaction,
+  }) {
+    showMessageMenu(
+      context: context,
+      alignRight: isMe,
+      myReaction: myReaction,
+      onReact: onReact,
+      actions: [
+        if (onReply != null)
+          MessageMenuAction(
+              icon: Icons.reply_outlined, label: l.reply, onTap: onReply!),
+        if (onPin != null)
+          MessageMenuAction(
+            icon: isPinned ? Icons.push_pin : Icons.push_pin_outlined,
+            label: isPinned ? l.unpinMessage : l.pinMessage,
+            onTap: onPin!,
+          ),
+        if (hasText && !message.isDeleted)
+          MessageMenuAction(
+            icon: Icons.copy_outlined,
+            label: l.copyText,
+            onTap: () {
+              Clipboard.setData(ClipboardData(text: message.text));
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(
+                  content: Text('Text kopiert'),
+                  duration: Duration(seconds: 2),
+                ),
+              );
+            },
+          ),
+        if (onEdit != null)
+          MessageMenuAction(
+            icon: isModerating ? Icons.shield_outlined : Icons.edit_outlined,
+            label: isModerating ? l.moderate : l.edit,
+            onTap: onEdit!,
+          ),
+        if (isMe && !message.isDeleted)
+          MessageMenuAction(
+            icon: Icons.delete_outline,
+            label: l.deleteMessage,
+            destructive: true,
+            onTap: () => _confirmDelete(context, ref, l),
+          ),
+        if (isMe && message.isDeleted)
+          MessageMenuAction(
+            icon: Icons.restore_outlined,
+            label: l.undoDeleteMessage,
+            onTap: () => _undoDelete(context, ref),
+          ),
+        if (onReport != null)
+          MessageMenuAction(
+            icon: Icons.flag_outlined,
+            label: l.reportMessage,
+            destructive: true,
+            onTap: onReport!,
+          ),
+      ],
+    );
+  }
+
+  Future<void> _confirmDelete(
+      BuildContext context, WidgetRef ref, AppLocalizations l) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(l.confirmDeleteMessage),
+        content: Text(l.confirmDeleteMessageBody),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text(l.cancel),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(l.deleteMessage,
+                style: TextStyle(color: context.colors.error)),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true && context.mounted) {
+      try {
+        await ref.read(chatServiceProvider).softDeleteMessage(convId, message.id);
+      } catch (_) {
+        if (context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Fehler beim Löschen der Nachricht.')),
+          );
+        }
+      }
+    }
+  }
+
+  Future<void> _undoDelete(BuildContext context, WidgetRef ref) async {
+    try {
+      await ref.read(chatServiceProvider).undoDeleteMessage(convId, message.id);
+    } catch (_) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+              content: Text('Fehler beim Wiederherstellen der Nachricht.')),
+        );
+      }
+    }
+  }
 }
 
 // ── Geplante Nachrichten Banner ───────────────────────────────────────────────
@@ -2317,7 +2357,7 @@ class _ScheduledMessagesBanner extends ConsumerWidget {
           size: 18, color: colorScheme.primary),
       title: Text(
         l.scheduledMessages(messages.length),
-        style: TextStyle(fontSize: 13, color: colorScheme.primary),
+        style: TextStyle(fontSize: 12, color: colorScheme.primary),
       ),
       tilePadding: const EdgeInsets.symmetric(horizontal: 16),
       childrenPadding: EdgeInsets.zero,
@@ -2332,7 +2372,7 @@ class _ScheduledMessagesBanner extends ConsumerWidget {
           title: Text(sm.text,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 13)),
+              style: const TextStyle(fontSize: 12)),
           subtitle: Text(l.scheduledAt(time),
               style: const TextStyle(fontSize: 11)),
           trailing: IconButton(
@@ -2448,29 +2488,35 @@ class _DateDivider extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
+    // Kalendertage in UTC vergleichen: robust gegen Monatswechsel,
+    // Jahreswechsel und Sommerzeit (23-h-Tage).
     final now = DateTime.now();
-    String label;
-    if (date.day == now.day && date.month == now.month) {
-      label = l.today;
-    } else if (date.day == now.day - 1 && date.month == now.month) {
-      label = l.yesterday;
-    } else {
-      label = '${date.day}.${date.month}.${date.year}';
-    }
+    final days = DateTime.utc(now.year, now.month, now.day)
+        .difference(DateTime.utc(date.year, date.month, date.day))
+        .inDays;
+    final label = switch (days) {
+      0 => l.today,
+      1 => l.yesterday,
+      _ => '${date.day}.${date.month}.${date.year}',
+    };
 
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 12),
-      child: Row(
-        children: [
-          const Expanded(child: Divider()),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 8),
-            child: Text(label,
-                style:
-                    const TextStyle(fontSize: 12, color: Colors.grey)),
+      child: Center(
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+          decoration: BoxDecoration(
+            color: context.colors.surfaceContainerHigh,
+            borderRadius: BorderRadius.circular(12),
           ),
-          const Expanded(child: Divider()),
-        ],
+          child: Text(
+            label,
+            style: Theme.of(context)
+                .textTheme
+                .labelMedium
+                ?.copyWith(color: context.colors.onSurfaceVariant),
+          ),
+        ),
       ),
     );
   }
@@ -2507,7 +2553,7 @@ class _PinnedMessageBanner extends StatelessWidget {
                 Text(
                   l.pinnedMessage,
                   style: TextStyle(
-                      fontSize: 10,
+                      fontSize: 11,
                       fontWeight: FontWeight.bold,
                       color: colorScheme.primary),
                 ),
@@ -2709,7 +2755,7 @@ class _ReactionChips extends StatelessWidget {
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text(e.key, style: const TextStyle(fontSize: 13)),
+                  Text(e.key, style: const TextStyle(fontSize: 12)),
                   if (e.value > 1) ...[
                     const SizedBox(width: 3),
                     Text(
@@ -2865,7 +2911,7 @@ class _InputBarState extends State<_InputBar> {
     return Row(
       children: [
         IconButton(
-          icon: const Icon(Icons.delete_outline, color: Colors.red),
+          icon: Icon(Icons.delete_outline, color: context.colors.error),
           tooltip: l.cancel,
           onPressed: widget.onCancelRecording,
         ),
@@ -2873,13 +2919,13 @@ class _InputBarState extends State<_InputBar> {
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
             decoration: BoxDecoration(
-              color: Colors.red.withAlpha(20),
+              color: context.colors.error.withAlpha(20),
               borderRadius: BorderRadius.circular(24),
-              border: Border.all(color: Colors.red.withAlpha(80)),
+              border: Border.all(color: context.colors.error.withAlpha(80)),
             ),
             child: Row(
               children: [
-                const Icon(Icons.circle, color: Colors.red, size: 10),
+                Icon(Icons.circle, color: context.colors.error, size: 10),
                 const SizedBox(width: 8),
                 Text(
                   _formatDuration(widget.recordingDuration),
@@ -2888,7 +2934,7 @@ class _InputBarState extends State<_InputBar> {
                 ),
                 const SizedBox(width: 8),
                 Text(l.recordingIndicator,
-                    style: const TextStyle(color: Colors.grey, fontSize: 13)),
+                    style: TextStyle(color: context.colors.onSurfaceVariant, fontSize: 12)),
               ],
             ),
           ),
@@ -2970,74 +3016,99 @@ class _InputBarState extends State<_InputBar> {
 
   Widget _buildNormalBar(BuildContext context) {
     final l = AppLocalizations.of(context);
+    final scheme = context.colors;
     return Row(
       crossAxisAlignment: CrossAxisAlignment.end,
       children: [
-        Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            IconButton(
-              icon: Icon(widget.showEmojiIcon ? Icons.keyboard : Icons.emoji_emotions_outlined),
-              onPressed: widget.onToggleEmoji,
-              iconSize: 20,
-              padding: const EdgeInsets.all(4),
-              constraints: const BoxConstraints(),
-            ),
-            IconButton(
-              icon: const Icon(Icons.add_circle_outline),
-              tooltip: l.attachmentTooltip,
-              onPressed: () => _showAttachMenu(context),
-              iconSize: 20,
-              padding: const EdgeInsets.all(4),
-              constraints: const BoxConstraints(),
-            ),
-          ],
-        ),
-        const SizedBox(width: 4),
+        // Pille: Emoji | Text | Anhang
         Expanded(
-          child: Scrollbar(
-            controller: _inputScrollController,
-            thumbVisibility: true,
-            child: TextField(
-              controller: widget.controller,
-              focusNode: widget.focusNode,
-              scrollController: _inputScrollController,
-              textCapitalization: TextCapitalization.sentences,
-              minLines: 1,
-              maxLines: 12,
-              contentInsertionConfiguration: widget.onContentInserted != null
-                  ? ContentInsertionConfiguration(
-                      allowedMimeTypes: const [
-                        'image/gif',
-                        'image/png',
-                        'image/jpeg',
-                        'image/webp',
-                      ],
-                      onContentInserted: widget.onContentInserted!,
-                    )
-                  : null,
-              decoration: InputDecoration(
-                hintText: l.messageHint,
-                filled: true,
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(24),
-                  borderSide: BorderSide.none,
+          child: Container(
+            decoration: BoxDecoration(
+              color: scheme.surfaceContainerHighest,
+              borderRadius: BorderRadius.circular(24),
+            ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                IconButton(
+                  icon: Icon(widget.showEmojiIcon
+                      ? Icons.keyboard
+                      : Icons.emoji_emotions_outlined),
+                  color: scheme.onSurfaceVariant,
+                  onPressed: widget.onToggleEmoji,
                 ),
-                contentPadding:
-                    const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-              ),
-              onSubmitted: (_) => widget.onSend(),
+                Expanded(
+                  child: Scrollbar(
+                    controller: _inputScrollController,
+                    thumbVisibility: true,
+                    child: TextField(
+                      controller: widget.controller,
+                      focusNode: widget.focusNode,
+                      scrollController: _inputScrollController,
+                      textCapitalization: TextCapitalization.sentences,
+                      minLines: 1,
+                      maxLines: 12,
+                      contentInsertionConfiguration:
+                          widget.onContentInserted != null
+                              ? ContentInsertionConfiguration(
+                                  allowedMimeTypes: const [
+                                    'image/gif',
+                                    'image/png',
+                                    'image/jpeg',
+                                    'image/webp',
+                                  ],
+                                  onContentInserted: widget.onContentInserted!,
+                                )
+                              : null,
+                      decoration: InputDecoration(
+                        hintText: l.messageHint,
+                        border: InputBorder.none,
+                        filled: false,
+                        isDense: true,
+                        contentPadding:
+                            const EdgeInsets.symmetric(vertical: 14),
+                      ),
+                      onSubmitted: (_) => widget.onSend(),
+                    ),
+                  ),
+                ),
+                IconButton(
+                  icon: const Icon(Icons.add_circle_outline),
+                  tooltip: l.attachmentTooltip,
+                  color: scheme.onSurfaceVariant,
+                  onPressed: () => _showAttachMenu(context),
+                ),
+              ],
             ),
           ),
         ),
         const SizedBox(width: 8),
-        FilledButton(
-          onPressed: widget.onSend,
-          style: FilledButton.styleFrom(
-            shape: const CircleBorder(),
-            padding: const EdgeInsets.all(14),
-          ),
-          child: const Icon(Icons.send),
+        // Leeres Feld: Mikrofon (Sprachnachricht), sonst Senden. Im Web gibt
+        // es noch keine Sprachaufnahme (siehe _showAttachMenu) — dort immer
+        // Senden.
+        ValueListenableBuilder<TextEditingValue>(
+          valueListenable: widget.controller,
+          builder: (context, value, _) {
+            final showMic = !kIsWeb && value.text.trim().isEmpty;
+            return FilledButton(
+              onPressed: showMic ? widget.onStartRecording : widget.onSend,
+              style: FilledButton.styleFrom(
+                shape: const CircleBorder(),
+                padding: const EdgeInsets.all(12),
+                minimumSize: const Size(48, 48),
+              ),
+              child: AnimatedSwitcher(
+                duration: const Duration(milliseconds: 180),
+                transitionBuilder: (child, animation) =>
+                    ScaleTransition(scale: animation, child: child),
+                child: Icon(
+                  showMic ? Icons.mic : Icons.send,
+                  key: ValueKey(showMic),
+                  semanticLabel: showMic ? l.voiceRecording : null,
+                ),
+              ),
+            );
+          },
         ),
       ],
     );
@@ -3188,9 +3259,9 @@ class _LinkText extends StatelessWidget {
       spans.add(TextSpan(
         text: raw,
         style: (style ?? const TextStyle()).copyWith(
-          color: linkColor ?? Colors.blue,
+          color: linkColor ?? context.colors.primary,
           decoration: TextDecoration.underline,
-          decorationColor: linkColor ?? Colors.blue,
+          decorationColor: linkColor ?? context.colors.primary,
         ),
         recognizer: TapGestureRecognizer()..onTap = () => _launch(raw),
       ));
@@ -3291,7 +3362,7 @@ class _PollBubbleState extends ConsumerState<_PollBubble> {
         final hasVoted = poll.hasVoted(currentUid);
         final showResults = hasVoted || effectivelyClosed;
         final canClose = !effectivelyClosed && poll.createdBy == currentUid;
-        final dimColor = (onColor ?? Colors.grey).withAlpha(180);
+        final dimColor = (onColor ?? context.colors.onSurfaceVariant).withAlpha(180);
 
         void showAllVoters() {
           showDialog<void>(
@@ -3322,25 +3393,25 @@ class _PollBubbleState extends ConsumerState<_PollBubble> {
                                 child: Text(opt.text,
                                     style: const TextStyle(
                                         fontWeight: FontWeight.bold,
-                                        fontSize: 13)),
+                                        fontSize: 12)),
                               ),
                               Text('${voterUids.length}',
                                   style: TextStyle(
                                       fontSize: 12,
-                                      color: Colors.grey[600])),
+                                      color: context.colors.onSurfaceVariant)),
                             ]),
                             const SizedBox(height: 4),
                             if (names.isEmpty)
                               Padding(
                                 padding: const EdgeInsets.only(left: 8),
                                 child: Text('—',
-                                    style: TextStyle(color: Colors.grey[500])),
+                                    style: TextStyle(color: context.colors.onSurfaceVariant)),
                               )
                             else
                               ...names.map((n) => Padding(
                                     padding: const EdgeInsets.fromLTRB(8, 1, 0, 1),
                                     child: Text(n,
-                                        style: const TextStyle(fontSize: 13)),
+                                        style: const TextStyle(fontSize: 12)),
                                   )),
                           ],
                         ),
@@ -3385,7 +3456,7 @@ class _PollBubbleState extends ConsumerState<_PollBubble> {
                   GestureDetector(
                     onTap: _close,
                     child: Icon(Icons.stop_circle_outlined,
-                        size: 16, color: onColor ?? Colors.red),
+                        size: 16, color: onColor ?? context.colors.error),
                   ),
               ]),
               if (poll.expiresAt != null && !effectivelyClosed) ...[
@@ -3398,7 +3469,7 @@ class _PollBubbleState extends ConsumerState<_PollBubble> {
                     '${poll.expiresAt!.hour.toString().padLeft(2, '0')}:'
                     '${poll.expiresAt!.minute.toString().padLeft(2, '0')}',
                   ),
-                  style: TextStyle(fontSize: 10, color: dimColor),
+                  style: TextStyle(fontSize: 11, color: dimColor),
                 ),
               ],
               const SizedBox(height: 6),
@@ -3452,19 +3523,19 @@ class _PollBubbleState extends ConsumerState<_PollBubble> {
                                 ? Icons.check_circle
                                 : Icons.radio_button_unchecked,
                             size: 14,
-                            color: myVote ? barColor : (onColor ?? Colors.grey),
+                            color: myVote ? barColor : (onColor ?? context.colors.onSurfaceVariant),
                           ),
                           const SizedBox(width: 6),
                           Expanded(
                               child: Text(opt.text,
                                   style: TextStyle(
-                                      fontSize: 13, color: labelColor))),
+                                      fontSize: 12, color: labelColor))),
                           if (showResults)
                             Padding(
                               padding: const EdgeInsets.symmetric(horizontal: 6),
                               child: Text(
                                 '$count',
-                                style: TextStyle(fontSize: 13, color: dimColor),
+                                style: TextStyle(fontSize: 12, color: dimColor),
                               ),
                             ),
                         ]),
@@ -3634,7 +3705,7 @@ class _VoicePlayerState extends State<_VoicePlayer> {
               children: [
                 LinearProgressIndicator(
                   value: progress,
-                  backgroundColor: (onColor ?? Colors.grey).withAlpha(60),
+                  backgroundColor: (onColor ?? context.colors.onSurfaceVariant).withAlpha(60),
                   color: onColor ?? Theme.of(context).colorScheme.primary,
                   minHeight: 3,
                   borderRadius: BorderRadius.circular(2),
@@ -3642,7 +3713,7 @@ class _VoicePlayerState extends State<_VoicePlayer> {
                 const SizedBox(height: 2),
                 Text(
                   '${_fmt(_position)} / ${_fmt(_total)}',
-                  style: TextStyle(fontSize: 10, color: onColor ?? Colors.grey),
+                  style: TextStyle(fontSize: 11, color: onColor ?? context.colors.onSurfaceVariant),
                 ),
               ],
             ),

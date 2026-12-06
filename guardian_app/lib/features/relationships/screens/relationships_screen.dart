@@ -15,6 +15,7 @@ import '../../organizations/providers/organizations_provider.dart';
 import '../../../core/widgets/help_sheet.dart';
 import '../../../core/widgets/user_avatar.dart';
 import '../../../core/utils/initials.dart';
+import '../../../core/theme/app_theme.dart';
 
 class RelationshipsScreen extends ConsumerStatefulWidget {
   const RelationshipsScreen({super.key});
@@ -157,7 +158,7 @@ class _RelationshipsScreenState extends ConsumerState<RelationshipsScreen> {
           TextButton(
               onPressed: () => Navigator.pop(ctx, true),
               child: Text(l.withdraw,
-                  style: const TextStyle(color: Colors.red))),
+                  style: TextStyle(color: context.colors.error))),
         ],
       ),
     );
@@ -190,7 +191,7 @@ class _RelationshipsScreenState extends ConsumerState<RelationshipsScreen> {
           TextButton(
               onPressed: () => Navigator.pop(ctx, true),
               child: Text(l.revokeConnection,
-                  style: const TextStyle(color: Colors.red))),
+                  style: TextStyle(color: context.colors.error))),
         ],
       ),
     );
@@ -228,7 +229,7 @@ class _RelationshipsScreenState extends ConsumerState<RelationshipsScreen> {
             child: Text(l.cancel),
           ),
           FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: Colors.red),
+            style: FilledButton.styleFrom(backgroundColor: context.colors.error, foregroundColor: context.colors.onError),
             onPressed: () => Navigator.pop(ctx, true),
             child: Text(l.delete),
           ),
@@ -367,7 +368,6 @@ class _RelationshipsScreenState extends ConsumerState<RelationshipsScreen> {
             onPressed: () => showModalBottomSheet<void>(
               context: context,
               isScrollControlled: true,
-              backgroundColor: Colors.transparent,
               builder: (_) => HelpSheet(
                 screenTitle: l.helpRelTitle,
                 topics: [
@@ -474,7 +474,6 @@ class _RelationshipsScreenState extends ConsumerState<RelationshipsScreen> {
                     decoration: InputDecoration(
                       labelText: l.emailAddress,
                       hintText: l.connectChildHint,
-                      border: const OutlineInputBorder(),
                     ),
                     keyboardType: TextInputType.emailAddress,
                     onSubmitted: (_) => _sendClaimRequest(),
@@ -526,7 +525,7 @@ class _RelationshipsScreenState extends ConsumerState<RelationshipsScreen> {
                       padding: const EdgeInsets.symmetric(
                           horizontal: 16, vertical: 8),
                       child: Text(l.noChildren,
-                          style: const TextStyle(color: Colors.grey)),
+                          style: TextStyle(color: context.colors.onSurfaceVariant)),
                     ),
                   ];
                 }
@@ -652,13 +651,13 @@ class _IncomingClaimTile extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           IconButton(
-            icon: const Icon(Icons.check_circle_outline,
-                color: Colors.green),
+            icon: Icon(Icons.check_circle_outline,
+                color: context.appColors.success),
             tooltip: l.confirmClaim,
             onPressed: onConfirm,
           ),
           IconButton(
-            icon: const Icon(Icons.cancel_outlined, color: Colors.red),
+            icon: Icon(Icons.cancel_outlined, color: context.colors.error),
             tooltip: l.rejectClaim,
             onPressed: onReject,
           ),
@@ -682,7 +681,7 @@ class _OutgoingClaimTile extends StatelessWidget {
           child: Icon(Icons.hourglass_empty_outlined)),
       title: Text(req.toEmail),
       subtitle: Text(l.pendingApproval,
-          style: const TextStyle(fontSize: 12, color: Colors.orange)),
+          style: TextStyle(fontSize: 12, color: context.appColors.warning)),
       trailing: IconButton(
         icon: const Icon(Icons.close),
         tooltip: l.claimRequestCancelTitle,
@@ -722,7 +721,8 @@ class _RelationTile extends StatelessWidget {
     final initials =
         initialsFor(name, email);
     return ListTile(
-      leading: UserAvatar(photoUrl: photoUrl, fallbackText: initials),
+      leading: UserAvatar(
+          photoUrl: photoUrl, fallbackText: initials, colorKey: uid),
       title: Text(name.isNotEmpty ? name : email),
       subtitle: Text(label, style: const TextStyle(fontSize: 12)),
       trailing: (onSummary == null &&
@@ -755,17 +755,17 @@ class _RelationTile extends StatelessWidget {
                         value: onDeleteAccount,
                         child: ListTile(
                           contentPadding: EdgeInsets.zero,
-                          leading: const Icon(Icons.delete_forever_outlined,
-                              color: Colors.red),
+                          leading: Icon(Icons.delete_forever_outlined,
+                              color: context.colors.error),
                           title: Text(l.childDeleteAccount,
-                              style: const TextStyle(color: Colors.red)),
+                              style: TextStyle(color: context.colors.error)),
                         ),
                       ),
                     ],
                   )
                 else if (onRevoke != null)
                   IconButton(
-                    icon: const Icon(Icons.link_off, color: Colors.red),
+                    icon: Icon(Icons.link_off, color: context.colors.error),
                     tooltip: l.revokeConnection,
                     onPressed: onRevoke,
                   ),
@@ -800,13 +800,13 @@ class _ConsentTile extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           IconButton(
-            icon: const Icon(Icons.check_circle_outline,
-                color: Colors.green),
+            icon: Icon(Icons.check_circle_outline,
+                color: context.appColors.success),
             tooltip: l.approveOrgInvitation,
             onPressed: onApprove,
           ),
           IconButton(
-            icon: const Icon(Icons.cancel_outlined, color: Colors.red),
+            icon: Icon(Icons.cancel_outlined, color: context.colors.error),
             tooltip: l.vetoOrgInvitation,
             onPressed: onVeto,
           ),

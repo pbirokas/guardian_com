@@ -32,7 +32,9 @@ class SplitView extends StatelessWidget {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        SizedBox(width: listWidth, child: list),
+        // Eigener Messenger für die linke Spalte: sonst zeigen beide
+        // Scaffolds derselben Seite jede SnackBar (doppelt).
+        SizedBox(width: listWidth, child: ScaffoldMessenger(child: list)),
         const VerticalDivider(width: 1, thickness: 1),
         Expanded(child: detail),
       ],

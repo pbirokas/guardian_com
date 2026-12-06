@@ -10,7 +10,7 @@ import '../../auth/providers/auth_provider.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show ScrollDirection;
-import 'package:flutter/services.dart' show Clipboard, ClipboardData, HapticFeedback, KeyboardInsertedContent;
+import 'package:flutter/services.dart' show BrowserContextMenu, Clipboard, ClipboardData, HapticFeedback, KeyboardInsertedContent;
 import 'package:guardian_app/l10n/app_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -71,6 +71,23 @@ class ChatScreen extends ConsumerStatefulWidget {
   ConsumerState<ChatScreen> createState() => _ChatScreenState();
 }
 
+/// Im Web öffnet ein Rechtsklick auf eine Nachricht unser Menü — ohne das
+/// hier zusätzlich das Kontextmenü des Browsers darüber. Gezählt, weil
+/// (gestapelt oder beim Chat-Wechsel) kurz zwei Chat-Seiten leben.
+abstract final class _BrowserMenuGuard {
+  static int _count = 0;
+
+  static void acquire() {
+    if (!kIsWeb || _count++ > 0) return;
+    BrowserContextMenu.disableContextMenu();
+  }
+
+  static void release() {
+    if (!kIsWeb || _count == 0 || --_count > 0) return;
+    BrowserContextMenu.enableContextMenu();
+  }
+}
+
 class _ChatScreenState extends ConsumerState<ChatScreen> {
   final _controller = TextEditingController();
   final _scrollController = ScrollController();
@@ -128,6 +145,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     super.initState();
     _chatService = ref.read(chatServiceProvider);
     _router = ref.read(routerProvider);
+    _BrowserMenuGuard.acquire();
     _router.routerDelegate.addListener(_onRouteChanged);
     _markRead();
     _scrollController.addListener(_onScroll);
@@ -346,6 +364,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
 
   @override
   void dispose() {
+    _BrowserMenuGuard.release();
     _controller.removeListener(_onTextChanged);
     _typingTimer?.cancel();
     if (_isTyping) {

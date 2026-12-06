@@ -168,23 +168,27 @@ String _resultText(AppLocalizations l, ChessGame g, String uid) {
       : '${l.chessResultLost} · $reason';
 }
 
-class _GameTile extends StatelessWidget {
+class _GameTile extends ConsumerWidget {
   const _GameTile({required this.game, required this.uid, required this.orgId});
   final ChessGame game;
   final String uid;
   final String orgId;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final l = AppLocalizations.of(context);
     final opp = game.opponentOf(uid);
     final oppName = game.nameOf(opp);
-    final myTurn = game.isMyTurn(uid);
-    final drawOffered = game.status == ChessGameStatus.active &&
+    final frozen = game.status == ChessGameStatus.active &&
+        ref.watch(chessFrozenProvider(chessFrozenKey(game, uid)));
+    final myTurn = game.isMyTurn(uid) && !frozen;
+    final drawOffered = !frozen &&
+        game.status == ChessGameStatus.active &&
         game.drawOfferedBy != null &&
         game.drawOfferedBy != uid;
     final subtitle = switch (game.status) {
       ChessGameStatus.finished => _resultText(l, game, uid),
+      _ when frozen => l.chessFrozenShort,
       _ when drawOffered => l.chessDrawOfferedToYou,
       _ when myTurn => l.chessYourTurn,
       _ => l.chessTheirTurn(oppName),
@@ -196,17 +200,31 @@ class _GameTile extends StatelessWidget {
         '$subtitle · ${l.chessMoveCount(game.moveCount)}',
         style: TextStyle(
           fontWeight: myTurn || drawOffered ? FontWeight.w600 : null,
-          color: myTurn || drawOffered ? context.colors.primary : null,
+          color: myTurn || drawOffered
+              ? context.colors.primary
+              : frozen
+                  ? context.colors.onSurfaceVariant
+                  : null,
         ),
       ),
-      trailing: Icon(game.isWhite(uid) ? Icons.circle_outlined : Icons.circle,
-          size: 16, semanticLabel: game.isWhite(uid) ? l.chessColorWhite : l.chessColorBlack),
+      trailing: Icon(
+          frozen
+              ? Icons.pause_circle_outline
+              : game.isWhite(uid)
+                  ? Icons.circle_outlined
+                  : Icons.circle,
+          size: 16,
+          semanticLabel: frozen
+              ? l.chessFrozenShort
+              : game.isWhite(uid)
+                  ? l.chessColorWhite
+                  : l.chessColorBlack),
       onTap: () => context.push('/chess/${game.id}'),
     );
   }
 }
 
-class _ChallengeTile extends ConsumerWidget {
+class _ChallengeTile extends ConsumerStatefulWidget {
   const _ChallengeTile(
       {required this.game, required this.uid, required this.orgId});
   final ChessGame game;
@@ -214,29 +232,51 @@ class _ChallengeTile extends ConsumerWidget {
   final String orgId;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_ChallengeTile> createState() => _ChallengeTileState();
+}
+
+class _ChallengeTileState extends ConsumerState<_ChallengeTile> {
+  bool _busy = false;
+
+  Future<void> _run(Future<Object?> Function() fn, {bool open = false}) async {
+    if (_busy) return;
+    // Router und Messenger vorher holen: nach dem Annehmen wandert die Partie
+    // per Realtime in „Laufende Partien“, diese Kachel ist dann oft schon
+    // ausgehängt (context.mounted == false) — die Partie soll trotzdem aufgehen.
+    final router = GoRouter.of(context);
+    final messenger = ScaffoldMessenger.maybeOf(context);
     final l = AppLocalizations.of(context);
+    setState(() => _busy = true);
+    try {
+      await fn();
+      if (open) router.push('/chess/${widget.game.id}');
+    } catch (e) {
+      messenger?.showSnackBar(SnackBar(content: Text(chessErrorText(l, e))));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    final game = widget.game;
+    final uid = widget.uid;
     final opp = game.opponentOf(uid);
     final oppName = game.nameOf(opp);
     final incoming = game.challengerUid != uid;
     final service = ref.read(chessServiceProvider);
-
-    Future<void> run(Future<Object?> Function() fn, {bool open = false}) async {
-      try {
-        await fn();
-        if (open && context.mounted) context.push('/chess/${game.id}');
-      } catch (e) {
-        if (context.mounted) showChessError(context, e);
-      }
-    }
+    final frozen = ref.watch(chessFrozenProvider(chessFrozenKey(game, uid)));
 
     return ListTile(
-      leading: _OpponentAvatar(orgId: orgId, uid: opp, name: oppName),
+      leading: _OpponentAvatar(orgId: widget.orgId, uid: opp, name: oppName),
       title: Text(oppName),
-      subtitle: Text(incoming
-          ? l.chessChallengeIncoming(
-              game.isWhite(uid) ? l.chessColorWhite : l.chessColorBlack)
-          : l.chessChallengeWaiting),
+      subtitle: Text(frozen
+          ? l.chessFrozenShort
+          : incoming
+              ? l.chessChallengeIncoming(
+                  game.isWhite(uid) ? l.chessColorWhite : l.chessColorBlack)
+              : l.chessChallengeWaiting),
       trailing: incoming
           ? Row(
               mainAxisSize: MainAxisSize.min,
@@ -244,20 +284,24 @@ class _ChallengeTile extends ConsumerWidget {
                 IconButton(
                   tooltip: l.chessDecline,
                   icon: const Icon(Icons.close),
-                  onPressed: () => run(() => service.decline(game.id)),
+                  onPressed:
+                      _busy ? null : () => _run(() => service.decline(game.id)),
                 ),
-                IconButton.filled(
-                  tooltip: l.chessAccept,
-                  // Farbe explizit: ListTile färbt Icons im trailing sonst
-                  // mit seiner iconColor (schlecht lesbar auf primary).
-                  icon: Icon(Icons.check, color: context.colors.onPrimary),
-                  onPressed: () =>
-                      run(() => service.accept(game.id), open: true),
-                ),
+                if (!frozen)
+                  IconButton.filled(
+                    tooltip: l.chessAccept,
+                    // Farbe explizit: ListTile färbt Icons im trailing sonst
+                    // mit seiner iconColor (schlecht lesbar auf primary).
+                    icon: Icon(Icons.check, color: context.colors.onPrimary),
+                    onPressed: _busy
+                        ? null
+                        : () => _run(() => service.accept(game.id), open: true),
+                  ),
               ],
             )
           : TextButton(
-              onPressed: () => run(() => service.cancel(game.id)),
+              onPressed:
+                  _busy ? null : () => _run(() => service.cancel(game.id)),
               child: Text(l.chessCancelChallenge),
             ),
     );

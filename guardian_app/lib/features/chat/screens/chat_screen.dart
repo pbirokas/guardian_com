@@ -1961,7 +1961,15 @@ class _MessageBubble extends ConsumerWidget {
               false);
       return Center(
         child: GestureDetector(
-          onTap: canOpenGame ? () => context.push('/chess/$gameId') : null,
+          onTap: canOpenGame
+              ? () {
+                  // Kam der Nutzer aus dieser Partie, zurück statt stapeln.
+                  final router = GoRouter.of(context);
+                  if (!popIfBelow(router, '/chess/$gameId')) {
+                    router.push('/chess/$gameId');
+                  }
+                }
+              : null,
           child: Container(
           margin: const EdgeInsets.symmetric(vertical: 6),
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),

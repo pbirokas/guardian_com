@@ -4040,6 +4040,66 @@ abstract class AppLocalizations {
   /// **'Ihr habt schon sehr viele offene Partien. Beendet erst ein paar.'**
   String get chessErrorTooManyGames;
 
+  /// No description provided for @chessFrozenShort.
+  ///
+  /// In de, this message translates to:
+  /// **'Pausiert'**
+  String get chessFrozenShort;
+
+  /// No description provided for @chessFrozenLong.
+  ///
+  /// In de, this message translates to:
+  /// **'Diese Partie ist pausiert: Der Chat ist nicht freigegeben, Schach ist ausgeschaltet oder ein Spieler ist nicht mehr Mitglied. Aufgeben, Ablehnen und Zurückziehen gehen weiterhin.'**
+  String get chessFrozenLong;
+
+  /// No description provided for @chessChatReadOnly.
+  ///
+  /// In de, this message translates to:
+  /// **'Dieser Chat ist nicht freigegeben – hier kann gerade nicht geschrieben werden.'**
+  String get chessChatReadOnly;
+
+  /// No description provided for @chessErrorGameClosed.
+  ///
+  /// In de, this message translates to:
+  /// **'Diese Partie bzw. Herausforderung ist nicht mehr offen.'**
+  String get chessErrorGameClosed;
+
+  /// No description provided for @chessErrorDrawAlreadyOffered.
+  ///
+  /// In de, this message translates to:
+  /// **'Es liegt bereits ein Remis-Angebot vor.'**
+  String get chessErrorDrawAlreadyOffered;
+
+  /// No description provided for @chessErrorNoDrawOffer.
+  ///
+  /// In de, this message translates to:
+  /// **'Es liegt kein Remis-Angebot mehr vor.'**
+  String get chessErrorNoDrawOffer;
+
+  /// No description provided for @chessErrorOpponentNotActive.
+  ///
+  /// In de, this message translates to:
+  /// **'Dein Gegenüber ist kein aktives Mitglied dieser Organisation mehr.'**
+  String get chessErrorOpponentNotActive;
+
+  /// No description provided for @chessErrorNotMember.
+  ///
+  /// In de, this message translates to:
+  /// **'Du bist kein aktives Mitglied dieser Organisation mehr.'**
+  String get chessErrorNotMember;
+
+  /// No description provided for @chessErrorTooManyMoves.
+  ///
+  /// In de, this message translates to:
+  /// **'Diese Partie hat die maximale Zuganzahl erreicht.'**
+  String get chessErrorTooManyMoves;
+
+  /// No description provided for @chessErrorTooManyChallenges.
+  ///
+  /// In de, this message translates to:
+  /// **'Du hast heute schon viele Herausforderungen verschickt. Versuch es morgen wieder.'**
+  String get chessErrorTooManyChallenges;
+
   /// No description provided for @systemChessChallenge.
   ///
   /// In de, this message translates to:

@@ -53,7 +53,7 @@ Rollback: Schach in der Org ausschalten (Partien frieren ein); Function `chess-a
 ## Offen
 
 - **Figurensätze als Grafiken:** bisher Unicode-Schachzeichen (keine Lizenzfrage). Gezeichnete SVG-Sätze (z. B. „Cburnett“ von Wikimedia, u. a. BSD-lizenziert — Lizenz vor Einbau prüfen) brauchen `flutter_svg` und einen Download.
-- **Darstellung der Zeichen** auf allen Plattformen prüfen (C9): ♟ ist auch ein Emoji; die App erzwingt die Textform (U+FE0E) und nutzt Noto Sans Symbols 2 (Web: selbst gehostet).
+- **Darstellung der Zeichen** auf allen Plattformen prüfen (C9): ♟ ist auch ein Emoji. Die Figuren kommen deshalb aus einer eigenen Asset-Schrift `ChessGlyphs` (`assets/fonts/NotoSansSymbols2-Chess.ttf`, nur U+2654–265F aus Noto Sans Symbols 2, OFL, 5,5 KB), nie aus Ersatzschriften — im Web griff Flutter beim ersten Laden sonst zur Emoji-Schrift (graue Bauern auf beiden Seiten; U+FE0E half nicht). Neu erzeugen: `pyftsubset <NotoSansSymbols2> --unicodes=U+2654-265F --flavor= --layout-features='' --no-hinting --name-IDs='*'`.
 - **Abgelaufene Herausforderungen** werden nur ausgeblendet/abgelehnt, nicht serverseitig gelöscht (Schedule fehlt noch).
 - **Chat-Panel** setzt keinen Lesestatus (nur der volle Chat ruft `mark-as-read`).
 - **Windows** bekommt keine Schach-Benachrichtigungen (App wird abgekündigt). **Web** erst mit Web-Push (Stufe 2).

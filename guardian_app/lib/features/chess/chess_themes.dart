@@ -49,9 +49,6 @@ const chessPieceSets = [ChessPieceSet('classic'), ChessPieceSet('outline')];
 ChessPieceSet pieceSetById(String id) =>
     chessPieceSets.where((s) => s.id == id).firstOrNull ?? chessPieceSets.first;
 
-/// U+FE0E erzwingt die Text- statt der Emoji-Darstellung (♟ ist auch ein Emoji).
-const _textPresentation = '︎';
-
 const _filled = {
   'k': '♚', 'q': '♛', 'r': '♜',
   'b': '♝', 'n': '♞', 'p': '♟',
@@ -61,9 +58,11 @@ const _hollow = {
   'b': '♗', 'n': '♘', 'p': '♙',
 };
 
-/// Schriften mit Schachzeichen: Android/Web (Noto Sans Symbols 2, im Web
-/// selbst gehostet unter web/fonts/), Windows (Segoe UI Symbol).
-const chessGlyphFonts = ['Noto Sans Symbols 2', 'Segoe UI Symbol', 'DejaVu Sans'];
+/// Eigene Schrift mit nur den Schachfiguren (assets/fonts/NotoSansSymbols2-Chess.ttf).
+/// Nie über die System-/Web-Ersatzschriften gehen: ♟ (U+265F) ist auch ein
+/// Emoji — Flutter Web griff beim ersten Laden zur Emoji-Schrift (graue,
+/// nicht einfärbbare Bauern auf beiden Seiten), U+FE0E half dort nicht.
+const chessGlyphFont = 'ChessGlyphs';
 
 /// Eine Figur als Zeichen. [type]: k q r b n p, [white]: Farbe der Figur.
 class ChessPieceGlyph extends StatelessWidget {
@@ -85,16 +84,16 @@ class ChessPieceGlyph extends StatelessWidget {
     final style = TextStyle(
       fontSize: size,
       height: 1,
-      fontFamilyFallback: chessGlyphFonts,
+      fontFamily: chessGlyphFont,
     );
     if (pieceSet.id == 'outline') {
       final glyph = (white ? _hollow[type] : _filled[type]) ?? '';
-      return Text('$glyph$_textPresentation',
+      return Text(glyph,
           textAlign: TextAlign.center,
           style: style.copyWith(color: const Color(0xFF111111)));
     }
     // classic: ausgefüllte Zeichen für beide Farben, weiß mit dunklem Rand.
-    final glyph = '${_filled[type] ?? ''}$_textPresentation';
+    final glyph = _filled[type] ?? '';
     return Stack(
       alignment: Alignment.center,
       children: [

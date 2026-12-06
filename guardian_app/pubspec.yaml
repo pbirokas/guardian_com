@@ -99,6 +99,7 @@ dependencies:
   local_notifier: ^0.1.6
   window_manager: ^0.5.1
   windows_taskbar: ^1.0.2
+  chess: 0.8.1
 
 dev_dependencies:
   flutter_test:

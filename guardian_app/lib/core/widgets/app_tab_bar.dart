@@ -8,7 +8,10 @@ import 'package:flutter/material.dart';
 class AppTabBar extends StatelessWidget implements PreferredSizeWidget {
   final List<Widget> tabs;
 
-  const AppTabBar({super.key, required this.tabs});
+  /// Bei vielen Tabs (z. B. fünf auf dem Handy) scrollbar statt gestaucht.
+  final bool scrollable;
+
+  const AppTabBar({super.key, required this.tabs, this.scrollable = false});
 
   /// Höhe eines Tabs — als `Tab(height: AppTabBar.tabHeight, …)` setzen.
   static const tabHeight = 50.0;
@@ -34,7 +37,9 @@ class AppTabBar extends StatelessWidget implements PreferredSizeWidget {
         child: SizedBox(
           height: _barHeight,
           child: TabBar(
-            labelPadding: const EdgeInsets.symmetric(horizontal: 4),
+            labelPadding: EdgeInsets.symmetric(horizontal: scrollable ? 12 : 4),
+            isScrollable: scrollable,
+            tabAlignment: scrollable ? TabAlignment.center : null,
             tabs: tabs,
           ),
         ),

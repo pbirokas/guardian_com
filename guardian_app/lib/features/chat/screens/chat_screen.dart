@@ -40,6 +40,7 @@ import '../widgets/reaction_details_sheet.dart';
 import '../../../features/organizations/providers/organizations_provider.dart';
 import '../../../core/services/chat_service.dart';
 import '../providers/chat_provider.dart';
+import '../../chess/chess_errors.dart' show chessEndReasonText;
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/empty_state.dart';
 import '../../../core/widgets/list_skeleton.dart';
@@ -1939,13 +1940,29 @@ class _MessageBubble extends ConsumerWidget {
     // System-Nachrichten (Mitglied hinzugefügt/entfernt) separat rendern
     if (message.type == 'system') {
       final target = message.systemTargetName ?? '';
+      final actor = message.systemActorName ?? '';
       final text = switch (message.systemEvent) {
         'memberAdded' => l.systemMemberAdded(target),
         'memberRemoved' => l.systemMemberRemoved(target),
+        'chessChallenge' => l.systemChessChallenge(actor),
+        'chessResult' when actor.isNotEmpty =>
+          l.systemChessWon(actor, chessEndReasonText(l, message.systemDetail)),
+        'chessResult' =>
+          l.systemChessDraw(chessEndReasonText(l, message.systemDetail)),
         _ => target,
       };
+      final gameId = message.chessGameId;
+      // Nur die Spieler können die Partie öffnen (Doc-ACL); Eltern/Aufsicht
+      // sehen den Hinweis ohne Link.
+      final canOpenGame = gameId != null &&
+          (ref.watch(conversationProvider(convId)).value
+                  ?.participantUids
+                  .contains(currentUid) ??
+              false);
       return Center(
-        child: Container(
+        child: GestureDetector(
+          onTap: canOpenGame ? () => context.push('/chess/$gameId') : null,
+          child: Container(
           margin: const EdgeInsets.symmetric(vertical: 6),
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
           decoration: BoxDecoration(
@@ -1956,10 +1973,14 @@ class _MessageBubble extends ConsumerWidget {
             text,
             style: TextStyle(
               fontSize: 12,
-              color: colorScheme.onSurfaceVariant,
+              color: canOpenGame
+                  ? colorScheme.primary
+                  : colorScheme.onSurfaceVariant,
               fontStyle: FontStyle.italic,
+              decoration: canOpenGame ? TextDecoration.underline : null,
             ),
           ),
+        ),
         ),
       );
     }

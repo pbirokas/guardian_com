@@ -4,6 +4,15 @@ Alle nennenswerten Änderungen an diesem Projekt werden hier dokumentiert.
 
 ---
 
+## 2026-12-06 (Branch `feature/chess`, noch nicht live)
+
+- **Neu: Schach mit Chat-Partnern.** Wer mit jemandem einen freigegebenen Einzel-Chat hat, kann ihn im Mitglieder-Tab zu einer Partie Schach herausfordern (Farbe: Weiß, Schwarz oder Zufall). Gespielt wird ohne Uhr: Jeder zieht, wann er will, eine Partie kann also beliebig lange pausieren. Laufende, angebotene und beendete Partien stehen im neuen Tab **Schach** neben der Pinnwand; ein Zähler zeigt, wo man am Zug ist. Unter dem Brett ist der normale Chat der beiden eingeblendet, auf großen Bildschirmen daneben.
+  - **Freischaltung:** Der Admin schaltet Schach pro Organisation ein (Organisation bearbeiten). Standard ist aus.
+  - **Sichtbarkeit:** Die Partie sehen nur die beiden Spieler. Eltern und Aufsicht sehen im Chat, dass herausgefordert wurde und wie die Partie ausging.
+  - **Regeln:** Jeder Zug wird auf dem Server geprüft (Schach, Matt, Patt, Rochade, en passant, Umwandlung, Remis durch Wiederholung, 50-Züge-Regel, zu wenig Material). Aufgeben und Remis anbieten gehen über das Menü der Partie, Züge zurücknehmen geht nicht. Herausforderungen verfallen nach 7 Tagen.
+  - **Benachrichtigungen:** Push bei jedem gegnerischen Zug, einstellbar unter Benachrichtigungen → Schach (jeder Zug, max. stündlich, max. täglich, nie). Ist die App offen, erscheint stattdessen ein kurzer Hinweis, außer die Partie ist gerade offen.
+  - **Design:** Profil → Schach-Design: sechs Brettfarben, zwei Figurensätze, Koordinaten und mögliche Züge ein-/ausblenden. Die Auswahl gilt auf allen Geräten.
+
 ## 2026-12-05
 
 - **Moderneres Erscheinungsbild (Schritt 1).** Die App hat jetzt ein eigenes, einheitliches Design statt der Flutter-Standardoptik. Das Blau ist kräftiger und entspricht dem App-Icon. Eingabefelder sind gefüllt und abgerundet, beim Tippen erscheint eine blaue Linie. Untere Auswahlfenster haben einheitlich einen Griff oben und größere Rundungen. Hinweise unten im Bildschirm schweben als abgerundete Karte, Dialoge und Menüs sind runder, Überschriften etwas kräftiger. Hell- und Dunkelmodus nutzen dieselben Regeln. Die Tabs einer Organisation (Mitglieder, Chats, Pinnwand, Meldungen) sitzen jetzt in einem farblich abgesetzten Band, der aktive Tab ist blau hinterlegt, und alle Tab-Beschriftungen sind gleich groß.

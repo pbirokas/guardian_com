@@ -53,6 +53,9 @@ class Organization {
   final int messageRetentionDays;
   final int pendingReportsCount;
 
+  /// Schach für die Org freigeschaltet (nur Admin, über `org-action`).
+  final bool chessEnabled;
+
   static const int retentionMin = 30;
   static const int retentionMax = 365;
   static const int retentionDefault = 90;
@@ -68,6 +71,7 @@ class Organization {
     this.keywords = const [],
     this.messageRetentionDays = retentionDefault,
     this.pendingReportsCount = 0,
+    this.chessEnabled = false,
   });
 
   factory Organization.fromAppwrite(Map<String, dynamic> data) => Organization(
@@ -83,6 +87,7 @@ class Organization {
             (data['messageRetentionDays'] as int? ?? retentionDefault)
                 .clamp(retentionMin, retentionMax),
         pendingReportsCount: data['pendingReportsCount'] as int? ?? 0,
+        chessEnabled: data['chessEnabled'] as bool? ?? false,
       );
 
   Map<String, dynamic> toAppwrite() => {

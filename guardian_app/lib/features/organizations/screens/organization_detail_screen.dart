@@ -30,6 +30,8 @@ import '../../../core/providers/chat_list_sort_provider.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../../chat/providers/chat_provider.dart';
 import '../providers/organizations_provider.dart';
+import '../../chess/screens/chess_challenge_sheet.dart';
+import '../../chess/screens/chess_tab.dart';
 import 'bulk_import_screen.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/empty_state.dart';
@@ -109,7 +111,9 @@ class _OrganizationDetailScreenState
         final isChild = currentMember?.role == OrgRole.child;
         final isGuardian = !isAdmin && !isModerator && !isChild;
 
-        final tabCount = (isAdmin || isModerator) ? 4 : 3;
+        final showChess = org.chessEnabled;
+        final tabCount =
+            3 + (showChess ? 1 : 0) + ((isAdmin || isModerator) ? 1 : 0);
         return ShowCaseWidget(
           builder: (innerCtx) {
             void startTour() {
@@ -236,6 +240,7 @@ class _OrganizationDetailScreenState
                       ),
                   ],
                   bottom: AppTabBar(
+                    scrollable: tabCount > 4,
                     tabs: [
                       Showcase(
                         key: _tourMembersKey,
@@ -276,6 +281,10 @@ class _OrganizationDetailScreenState
                             height: AppTabBar.tabHeight,
                             child: _PinnwandTabLabel(orgId: orgId)),
                       ),
+                      if (showChess)
+                        Tab(
+                            height: AppTabBar.tabHeight,
+                            child: ChessTabLabel(orgId: orgId)),
                       if (isAdmin || isModerator)
                         Showcase(
                           key: _tourReportsKey,
@@ -297,6 +306,7 @@ class _OrganizationDetailScreenState
                         isAdmin: isAdmin,
                         isModerator: isModerator),
                     _PinnwandTab(orgId: orgId, canManage: isAdmin || isModerator),
+                    if (showChess) ChessTab(org: org),
                     if (isAdmin || isModerator) _ReportsTab(org: org),
                   ],
                 ),
@@ -379,6 +389,7 @@ class _OrganizationDetailScreenState
     final nameController = TextEditingController(text: org.name);
     OrgTag selectedTag = org.tag;
     int selectedRetention = org.messageRetentionDays;
+    bool chessEnabled = org.chessEnabled;
     const retentionOptions = [30, 60, 90, 180, 365];
 
     final confirmed = await showDialog<bool>(
@@ -441,6 +452,15 @@ class _OrganizationDetailScreenState
                       );
                     }).toList(),
                   ),
+                  const SizedBox(height: 8),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    secondary: const Icon(Icons.extension_outlined),
+                    title: Text(ld.chessEnableTitle),
+                    subtitle: Text(ld.chessEnableSubtitle),
+                    value: chessEnabled,
+                    onChanged: (v) => setState(() => chessEnabled = v),
+                  ),
                 ],
               ),
             ),
@@ -466,6 +486,8 @@ class _OrganizationDetailScreenState
               name: nameController.text.trim(),
               tag: selectedTag,
               messageRetentionDays: selectedRetention,
+              chessEnabled:
+                  chessEnabled != org.chessEnabled ? chessEnabled : null,
             );
       } catch (e) {
         if (context.mounted) {
@@ -3018,6 +3040,13 @@ class _MemberTile extends StatelessWidget {
             .where((m) => m.uid == currentUid)
             .firstOrNull
             ?.role == OrgRole.moderator;
+    // Schach: nur mit genehmigtem 1:1-Chat (der Server prüft das ebenso).
+    final chessConv = org.chessEnabled && !isOwnTile
+        ? approvedDirectChat(
+            ref.read(orgConversationsProvider(org.id)).value ?? const [],
+            currentUid,
+            member.uid)
+        : null;
 
     showModalBottomSheet(
       context: context,
@@ -3025,6 +3054,16 @@ class _MemberTile extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
+            if (chessConv != null)
+              ListTile(
+                leading: const Icon(Icons.extension_outlined),
+                title: Text(l.chessChallengeAction),
+                onTap: () {
+                  Navigator.pop(context);
+                  showChessChallengeSheet(context, ref,
+                      convId: chessConv.id, opponentName: member.displayName);
+                },
+              ),
             // Eigene Benachrichtigungseinstellungen
             if (isOwnTile)
               ListTile(

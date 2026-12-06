@@ -40,9 +40,9 @@ class AppUpdateStatus {
 /// wird [UpdateLevel.none] zurückgegeben — die App darf NIE wegen einer
 /// fehlgeschlagenen Prüfung blockieren.
 class AppUpdateService {
-  AppUpdateService(Client client) : _db = Databases(client);
+  AppUpdateService(Client client) : _db = TablesDB(client);
 
-  final Databases _db;
+  final TablesDB _db;
 
   static const _dbId = 'guardian';
   static const _col = 'app_config';
@@ -61,10 +61,10 @@ class AppUpdateService {
       // Ohne verlässliche Build-Nummer nicht blockieren (Fail-Safe).
       if (currentCode == null) return AppUpdateStatus.none;
 
-      final doc = await _db.getDocument(
+      final doc = await _db.getRow(
         databaseId: _dbId,
-        collectionId: _col,
-        documentId: _docId,
+        tableId: _col,
+        rowId: _docId,
       );
       final data = doc.data;
       final latestCode = (data['latestVersionCode'] as num?)?.toInt() ?? 0;

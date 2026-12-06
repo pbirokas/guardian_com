@@ -23,7 +23,7 @@ class NotificationService {
   // Appwrite-Ressourcen als statische Felder, da die Klasse als Singleton via
   // static-State genutzt wird (mehrere NotificationService()-Instanzen teilen
   // denselben initialisierten Zustand).
-  static Databases? _awDb;
+  static TablesDB? _awDb;
   static String? _awUid;
 
   static void setRouter(GoRouter router) {
@@ -76,7 +76,7 @@ class NotificationService {
       defaultTargetPlatform == TargetPlatform.windows ||
       defaultTargetPlatform == TargetPlatform.linux;
 
-  Future<void> initialize([Databases? db, String? uid]) async {
+  Future<void> initialize([TablesDB? db, String? uid]) async {
     if (db != null) _awDb = db;
     if (uid != null) _awUid = uid;
 

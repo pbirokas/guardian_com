@@ -125,4 +125,24 @@ Alle Builds `ready` auf `node-16.0`, ohne `EBADENGINE`/`npm ERR`; aktive `deploy
 
 Alle Builds `ready` (6–8 s) auf `node-16.0`, ohne `EBADENGINE`/`npm ERR`/`SyntaxError`; aktive `deploymentId` jeweils kontrolliert. Die Event-Functions werden erst durch echte Ereignisse (Eltern-Anfragen, Einladungen, Meldungen, Pinnwand, Umfragen, Chat-Anfragen) geprüft — die Nutzung ist gering, deshalb vor Welle 3 die Executions dieser Functions ansehen, nicht nur den Bericht.
 
-**Nächster Schritt:** Welle 3 (Callables) frühestens am 2026-12-06, wenn der 07:00-Bericht keine Fehler der Welle-2-Functions zeigt.
+**Beobachtung bis 2026-12-06:** Bericht vom 2026-12-06 07:00: keine Fehler (keine Mail). Seit dem Deploy keine fehlgeschlagene Execution der Welle-2-Functions. Echt gelaufen: `delete-account` (Zeitplan, 120× `completed` 200) und `on-new-conversation-request` (1× 204). Die beiden 401 vom 2026-12-05 12:23 sind die Testaufrufe oben. Die übrigen Event-Functions der Welle 2 hatten noch kein Ereignis; sie nutzen dieselben SDK-Aufrufe wie die schon gelaufenen.
+
+### Welle 3 — 2026-12-06 (live)
+
+Vorab: `main` hat seit dem Branch-Abzweig (`6187b8c`) keine Function geändert (nur Flutter, PR #27/#30), der Deploy rollt also nichts zurück. Mock-Test `test-functions-mock.cjs` grün (inkl. SDK-Vertrag 26.1.0). Deploy ca. 11:10 UTC.
+
+| Function | neues Deployment | Rollback auf | Test |
+|---|---|---|---|
+| `org-action` | `6b1542faf24b1bb404d1` | `6b0ed01fb2d28fda8e65` | Aufruf ohne Nutzer: 401 in 1,2 s |
+| `admin-member-action` | `6b15430630cd4281c67a` | `6b111d150be94169a10d` | Aufruf ohne Nutzer: 401 in 0,7 s |
+| `moderate-message` | `6b15431135e9a0f2984d` | `6af871748fd3fc1d65e8` | Aufruf ohne Nutzer: 401 in 1,2 s |
+| `set-reaction` | `6b15431c35e8b5dc8c01` | `6af8718756a8b6b225c7` | Aufruf ohne Nutzer: 401 in 0,8 s |
+| `conversation-action` | `6b15432735c82e4bb985` | `6b111d2bd35f8756415f` | Aufruf ohne Nutzer: 401 in 1,4 s |
+| `self-service` | `6b1543326f6342a0da25` | `6b111d25eeeb0434778f` | Aufruf ohne Nutzer: 401 in 0,8 s |
+| `sync-media-acl` | `6b15433d73757e660b60` | `6b103060bf0dcdc6ff1f` | nur Build (Event, 4 Trigger erhalten) |
+| `on-member-guardians-changed` | `6b154348788dcf8cf808` | `6a61cdb1a8b337a25c93` | nur Build (Event, Trigger erhalten) |
+| `cleanup-old-messages` | `6b154353855f4eabafcd` | `6b0ff4d1166c9ef3d90b` | nur Build; nicht manuell gestartet (löscht Daten), erster Lauf per Zeitplan `30 3 * * *` |
+
+Alle Builds `ready` (6–7 s) auf `node-16.0`, ohne `EBADENGINE`/`npm ERR`/`SyntaxError`; aktive `deploymentId`, Zeitplan und Event-Trigger jeweils kontrolliert. Die 401-Tests prüfen nur den Start; die SDK-Aufrufe laufen erst bei echter Nutzung (App öffnen → `self-service/setFcmToken` + `sync-media-acl`, Reaktion, Chat-Aktion, Moderation).
+
+**Nächster Schritt:** Am 2026-12-07 den 07:00-Bericht und die Executions der Welle-3-Functions auf den neuen Deployments ansehen (mindestens `self-service`, `sync-media-acl` und der Zeitplan-Lauf von `cleanup-old-messages` sollten dann echt gelaufen sein). Danach Welle 4 einzeln: `sync-supervisor-team`, `sync-conversation-permissions`, `on-new-message`, `mark-as-read`.

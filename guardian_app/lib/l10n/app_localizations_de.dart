@@ -2246,6 +2246,44 @@ class AppLocalizationsDe extends AppLocalizations {
       'Ihr habt schon sehr viele offene Partien. Beendet erst ein paar.';
 
   @override
+  String get chessFrozenShort => 'Pausiert';
+
+  @override
+  String get chessFrozenLong =>
+      'Diese Partie ist pausiert: Der Chat ist nicht freigegeben, Schach ist ausgeschaltet oder ein Spieler ist nicht mehr Mitglied. Aufgeben, Ablehnen und Zurückziehen gehen weiterhin.';
+
+  @override
+  String get chessChatReadOnly =>
+      'Dieser Chat ist nicht freigegeben – hier kann gerade nicht geschrieben werden.';
+
+  @override
+  String get chessErrorGameClosed =>
+      'Diese Partie bzw. Herausforderung ist nicht mehr offen.';
+
+  @override
+  String get chessErrorDrawAlreadyOffered =>
+      'Es liegt bereits ein Remis-Angebot vor.';
+
+  @override
+  String get chessErrorNoDrawOffer => 'Es liegt kein Remis-Angebot mehr vor.';
+
+  @override
+  String get chessErrorOpponentNotActive =>
+      'Dein Gegenüber ist kein aktives Mitglied dieser Organisation mehr.';
+
+  @override
+  String get chessErrorNotMember =>
+      'Du bist kein aktives Mitglied dieser Organisation mehr.';
+
+  @override
+  String get chessErrorTooManyMoves =>
+      'Diese Partie hat die maximale Zuganzahl erreicht.';
+
+  @override
+  String get chessErrorTooManyChallenges =>
+      'Du hast heute schon viele Herausforderungen verschickt. Versuch es morgen wieder.';
+
+  @override
   String systemChessChallenge(String name) {
     return '♟ $name fordert zu einer Partie Schach heraus';
   }

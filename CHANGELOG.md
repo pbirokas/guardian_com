@@ -4,7 +4,19 @@ Alle nennenswerten Änderungen an diesem Projekt werden hier dokumentiert.
 
 ---
 
-## 2026-12-06 (Branch `feature/chess`, noch nicht live)
+## 2.2.0 — 2026-12-06
+
+- **Verbesserungen und Fehlerbehebungen aus der Prüfung seit Build 224.**
+  - **Schach:** Partien, die gerade nicht weitergespielt werden können (Chat nicht freigegeben, Schach ausgeschaltet, Gegenüber nicht mehr Mitglied), stehen als „Pausiert“ in der Liste und zählen nicht mehr als „am Zug“. Der Chat unter dem Brett ist dann nur lesbar. Eigene Herausforderungen lassen sich jetzt auch in der Partie zurückziehen, und nach dem Annehmen öffnet sich die Partie zuverlässig. Pro Tag gehen höchstens 5 Herausforderungen raus. Fehlermeldungen sind verständlich formuliert. Zwischen Chat und Partie hin und her zu wechseln stapelt keine Seiten mehr.
+  - **Anzeigename:** Wer keinen Namen im Profil eingetragen hat, erscheint für andere nicht mehr mit der vollständigen E-Mail-Adresse, sondern nur mit dem Teil vor dem @.
+  - **Eltern-Verknüpfung:** Wird ein Konto als Kind bestätigt, ist seine E-Mail-Adresse danach für die Organisation nicht mehr sichtbar.
+  - **Wieder beigetreten:** Wer eine Organisation verlässt und später wieder beitritt, sieht seine bisherigen Chats wieder.
+  - **Systemhinweise im Chat** (z. B. „… hat das Spiel gewonnen“) können nicht mehr gefälscht werden.
+  - **Große Bildschirme:** Passen nicht alle Tabs einer Organisation in die linke Spalte (z. B. mit Schach als Admin), zeigt eine Scrollleiste, dass es weitergeht; am PC scrollt auch das Mausrad. Der gewählte Tab bleibt beim Chat-Wechsel erhalten, Hinweise erscheinen nicht mehr doppelt, ein Ladefehler der Organisation schließt nicht mehr den offenen Chat, und „Organisation verlassen“ führt zur Übersicht. In der Web-App öffnet ein Rechtsklick auf eine Nachricht nur noch das Menü der App.
+  - **Benachrichtigungen:** Kann eine Einstellung nicht gespeichert werden, erscheint ein Hinweis. Ältere App-Versionen setzen die Schach-Einstellung beim Speichern nicht mehr zurück.
+
+### Schach (neu in 2.2.0)
+
 
 - **Neu: Schach mit Chat-Partnern.** Wer mit jemandem einen freigegebenen Einzel-Chat hat, kann ihn im Mitglieder-Tab zu einer Partie Schach herausfordern (Farbe: Weiß, Schwarz oder Zufall). Gespielt wird ohne Uhr: Jeder zieht, wann er will, eine Partie kann also beliebig lange pausieren. Laufende, angebotene und beendete Partien stehen im neuen Tab **Schach** neben der Pinnwand; ein Zähler zeigt, wo man am Zug ist. Unter dem Brett ist der normale Chat der beiden eingeblendet, auf großen Bildschirmen daneben.
   - **Freischaltung:** Der Admin schaltet Schach pro Organisation ein (Organisation bearbeiten). Standard ist aus.

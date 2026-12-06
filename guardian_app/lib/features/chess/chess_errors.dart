@@ -15,6 +15,18 @@ String chessErrorText(AppLocalizations l, Object e) {
     'challenge_expired' => l.chessErrorChallengeExpired,
     'too_many_games' => l.chessErrorTooManyGames,
     'conversation_not_approved' => l.chessErrorNotPlayable,
+    'not_active' || 'not_challenged' => l.chessErrorGameClosed,
+    'draw_already_offered' => l.chessErrorDrawAlreadyOffered,
+    'no_draw_offer' => l.chessErrorNoDrawOffer,
+    'opponent_not_active' => l.chessErrorOpponentNotActive,
+    'Not an active member of this organization' => l.chessErrorNotMember,
+    'too_many_moves' => l.chessErrorTooManyMoves,
+    'too_many_challenges' => l.chessErrorTooManyChallenges,
+    'Forbidden' ||
+    'Game not found' ||
+    'Conversation not found' ||
+    'Organization not found' =>
+      l.chessGameUnavailable,
     _ => l.errorMessage(code),
   };
 }

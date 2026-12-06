@@ -49,6 +49,9 @@ const COL_MESSAGES = 'chat_messages';
 
 const CHALLENGE_TTL_DAYS = 7;
 const MAX_OPEN_GAMES_PER_PAIR = 20;
+// Herausforderungen je Spieler und Chat in 24 h (auch zurückgezogene) —
+// sonst Push-/Chat-Spam über Herausfordern + Zurückziehen (Release-Review 254).
+const MAX_CHALLENGES_PER_DAY = 5;
 const MAX_MOVES = 1000; // Halbzüge; schützt movesJson (65535 Zeichen)
 const SQUARE_RE = /^[a-h][1-8]$/;
 const PROMOTIONS = new Set(['q', 'r', 'b', 'n']);
@@ -108,7 +111,19 @@ const ACTIONS = {
       Query.equal('status', ['challenged', 'active']),
       Query.limit(100),
     ]);
-    if (open.documents.length >= MAX_OPEN_GAMES_PER_PAIR) throw new HttpError(429, 'too_many_games');
+    // Abgelaufene Herausforderungen zählen nicht (die App blendet sie aus,
+    // zurückziehen kann man sie dort nicht mehr).
+    const openCount = open.documents.filter((g) => g.status === 'active' || !isExpired(g)).length;
+    if (openCount >= MAX_OPEN_GAMES_PER_PAIR) throw new HttpError(429, 'too_many_games');
+    const recent = await db.listDocuments(DB_ID, COL_GAMES, [
+      Query.equal('convId', conv.$id),
+      Query.orderDesc('$createdAt'),
+      Query.limit(MAX_CHALLENGES_PER_DAY * 4),
+    ]);
+    const dayAgo = Date.now() - 24 * 60 * 60 * 1000;
+    const mine = recent.documents.filter((g) =>
+      g.challengerUid === callerId && new Date(g.$createdAt).getTime() > dayAgo);
+    if (mine.length >= MAX_CHALLENGES_PER_DAY) throw new HttpError(429, 'too_many_challenges');
 
     const color = ['white', 'black', 'random'].includes(body.color) ? body.color : 'random';
     const callerIsWhite = color === 'white' || (color === 'random' && Math.random() < 0.5);
@@ -167,6 +182,7 @@ const ACTIONS = {
 
   async decline({ db, callerId, body }) {
     const game = await loadGame(db, body.gameId, callerId);
+    await activeMember(db, game.orgId, callerId);
     if (game.status !== 'challenged') throw new HttpError(409, 'not_challenged');
     if (game.challengerUid === callerId) throw new HttpError(403, 'Forbidden');
     const updated = await db.updateDocument(DB_ID, COL_GAMES, game.$id, {
@@ -178,6 +194,7 @@ const ACTIONS = {
 
   async cancel({ db, callerId, body }) {
     const game = await loadGame(db, body.gameId, callerId);
+    await activeMember(db, game.orgId, callerId);
     if (game.status !== 'challenged') throw new HttpError(409, 'not_challenged');
     if (game.challengerUid !== callerId) throw new HttpError(403, 'Forbidden');
     const updated = await db.updateDocument(DB_ID, COL_GAMES, game.$id, {
@@ -241,6 +258,10 @@ const ACTIONS = {
   async resign({ db, callerId, body, log, error }) {
     const game = await loadGame(db, body.gameId, callerId);
     if (game.status !== 'active') throw new HttpError(409, 'not_active');
+    // Aufgeben geht auch bei eingefrorener Partie (einziger Weg, sie zu
+    // beenden) — aber nur als aktives Mitglied: Entfernte schreiben sonst
+    // weiter Hinweise in einen Chat, aus dem sie entfernt wurden.
+    await activeMember(db, game.orgId, callerId);
     const opponentId = otherPlayer(game, callerId);
     const now = new Date().toISOString();
     const updated = await db.updateDocument(DB_ID, COL_GAMES, game.$id, {
@@ -268,6 +289,7 @@ const ACTIONS = {
     const game = await loadGame(db, body.gameId, callerId);
     if (game.status !== 'active') throw new HttpError(409, 'not_active');
     if (!game.drawOfferedBy || game.drawOfferedBy === callerId) throw new HttpError(409, 'no_draw_offer');
+    await activeMember(db, game.orgId, callerId);
     if (body.accept !== true) {
       const updated = await db.updateDocument(DB_ID, COL_GAMES, game.$id, { drawOfferedBy: null });
       return { game: updated };

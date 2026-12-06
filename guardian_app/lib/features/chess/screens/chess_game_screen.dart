@@ -1,11 +1,13 @@
 import 'package:chess/chess.dart' as ch;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:guardian_app/l10n/app_localizations.dart';
 
 import '../../../core/layout/split_view.dart';
 import '../../../core/models/chess_game.dart';
 import '../../../core/models/chess_prefs.dart';
+import '../../../core/router/chat_navigation.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/chat_avatar.dart';
 import '../../../core/widgets/empty_state.dart';
@@ -90,6 +92,8 @@ class _ChessGameScreenState extends ConsumerState<ChessGameScreen> {
   }
 
   void _openChat(ChessGame game, String uid) {
+    // Kam der Nutzer aus genau diesem Chat, zurück statt Seiten zu stapeln.
+    if (popIfBelow(GoRouter.of(context), '/chat/${game.convId}')) return;
     final opp = game.opponentOf(uid);
     openChat(context, game.convId,
         extra: chatRouteExtra(
@@ -124,11 +128,15 @@ class _ChessGameScreenState extends ConsumerState<ChessGameScreen> {
         final iAmWhite = game.isWhite(uid);
         final myTurn = game.isMyTurn(uid) && !showOptimistic;
         final canAct = game.status == ChessGameStatus.active;
+        // Chat nicht (mehr) genehmigt, Schach aus, Gegner entfernt → nur
+        // Aufgeben/Ablehnen/Zurückziehen (wie der Server).
+        final frozen = (canAct || game.status == ChessGameStatus.challenged) &&
+            ref.watch(chessFrozenProvider(chessFrozenKey(game, uid)));
 
         final board = ChessBoard(
           fen: fen,
           whiteAtBottom: iAmWhite,
-          interactive: myTurn && !_busy,
+          interactive: myTurn && !_busy && !frozen,
           prefs: prefs ?? const ChessPrefs(),
           lastMove: lastMove,
           onMove: (from, to, promo) => _onMove(game, from, to, promo),
@@ -141,6 +149,7 @@ class _ChessGameScreenState extends ConsumerState<ChessGameScreen> {
               game: game,
               uid: uid,
               busy: _busy || showOptimistic,
+              frozen: frozen,
               onAcceptDraw: () => _run(() => ref
                   .read(chessServiceProvider)
                   .respondDraw(game.id, accept: true)),
@@ -151,6 +160,8 @@ class _ChessGameScreenState extends ConsumerState<ChessGameScreen> {
                   _run(() => ref.read(chessServiceProvider).accept(game.id)),
               onDeclineChallenge: () =>
                   _run(() => ref.read(chessServiceProvider).decline(game.id)),
+              onCancelChallenge: () =>
+                  _run(() => ref.read(chessServiceProvider).cancel(game.id)),
             ),
             _MoveList(moves: game.moves),
           ],
@@ -177,7 +188,7 @@ class _ChessGameScreenState extends ConsumerState<ChessGameScreen> {
                   itemBuilder: (_) => [
                     PopupMenuItem(
                       value: 'draw',
-                      enabled: game.drawOfferedBy == null,
+                      enabled: game.drawOfferedBy == null && !frozen && !_busy,
                       child: ListTile(
                         leading: const Icon(Icons.handshake_outlined),
                         title: Text(l.chessOfferDraw),
@@ -323,19 +334,23 @@ class _StatusBanner extends StatelessWidget {
     required this.game,
     required this.uid,
     required this.busy,
+    required this.frozen,
     required this.onAcceptDraw,
     required this.onDeclineDraw,
     required this.onAcceptChallenge,
     required this.onDeclineChallenge,
+    required this.onCancelChallenge,
   });
 
   final ChessGame game;
   final String uid;
   final bool busy;
+  final bool frozen;
   final VoidCallback onAcceptDraw;
   final VoidCallback onDeclineDraw;
   final VoidCallback onAcceptChallenge;
   final VoidCallback onDeclineChallenge;
+  final VoidCallback onCancelChallenge;
 
   @override
   Widget build(BuildContext context) {
@@ -367,10 +382,22 @@ class _StatusBanner extends StatelessWidget {
 
     switch (game.status) {
       case ChessGameStatus.challenged:
-        if (game.challengerUid == uid) {
-          return card(l.chessChallengeWaitingFor(oppName));
-        }
         if (game.isExpiredChallenge) return card(l.chessErrorChallengeExpired);
+        if (game.challengerUid == uid) {
+          return card(
+            frozen ? l.chessFrozenLong : l.chessChallengeWaitingFor(oppName),
+            actions: [
+              TextButton(
+                  onPressed: busy ? null : onCancelChallenge,
+                  child: Text(l.chessCancelChallenge)),
+            ],
+          );
+        }
+        if (frozen) {
+          return card(l.chessFrozenLong, actions: [
+            TextButton(onPressed: busy ? null : onDeclineChallenge, child: Text(l.chessDecline)),
+          ]);
+        }
         return card(
           l.chessChallengeIncoming(game.isWhite(uid) ? l.chessColorWhite : l.chessColorBlack),
           actions: [
@@ -391,6 +418,7 @@ class _StatusBanner extends StatelessWidget {
                 : '${l.chessResultLost} · $reason';
         return card(text, color: context.colors.secondaryContainer);
       case ChessGameStatus.active:
+        if (frozen) return card(l.chessFrozenLong);
         if (game.drawOfferedBy != null && game.drawOfferedBy != uid) {
           return card(
             l.chessDrawOfferedBy(oppName),

@@ -2235,6 +2235,43 @@ class AppLocalizationsEn extends AppLocalizations {
       'You already have a lot of open games. Finish some first.';
 
   @override
+  String get chessFrozenShort => 'Paused';
+
+  @override
+  String get chessFrozenLong =>
+      'This game is paused: the chat is not approved, chess is turned off or a player is no longer a member. You can still resign, decline or withdraw.';
+
+  @override
+  String get chessChatReadOnly =>
+      'This chat is not approved – you can\'t write here right now.';
+
+  @override
+  String get chessErrorGameClosed =>
+      'This game or challenge is no longer open.';
+
+  @override
+  String get chessErrorDrawAlreadyOffered => 'A draw has already been offered.';
+
+  @override
+  String get chessErrorNoDrawOffer => 'There is no draw offer anymore.';
+
+  @override
+  String get chessErrorOpponentNotActive =>
+      'Your opponent is no longer an active member of this organization.';
+
+  @override
+  String get chessErrorNotMember =>
+      'You are no longer an active member of this organization.';
+
+  @override
+  String get chessErrorTooManyMoves =>
+      'This game has reached the maximum number of moves.';
+
+  @override
+  String get chessErrorTooManyChallenges =>
+      'You\'ve already sent many challenges today. Try again tomorrow.';
+
+  @override
   String systemChessChallenge(String name) {
     return '♟ $name challenges to a game of chess';
   }

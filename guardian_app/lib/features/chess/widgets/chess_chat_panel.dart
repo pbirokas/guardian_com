@@ -1,7 +1,10 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:guardian_app/l10n/app_localizations.dart';
 
+import '../../../core/models/conversation.dart';
 import '../../../core/models/message.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../auth/providers/auth_provider.dart';
@@ -53,7 +56,7 @@ class _ChessChatPanelState extends ConsumerState<ChessChatPanel> {
     setState(() => _sending = true);
     try {
       await ref.read(chatServiceProvider).sendMessage(widget.convId, text);
-      _controller.clear();
+      if (mounted) _controller.clear();
     } catch (e) {
       messenger?.showSnackBar(SnackBar(content: Text(l.errorMessage(e.toString()))));
     } finally {
@@ -65,6 +68,10 @@ class _ChessChatPanelState extends ConsumerState<ChessChatPanel> {
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
     final scheme = context.colors;
+    // Nicht (mehr) genehmigter Chat: nur lesen — der Server ließe die
+    // Nachricht ohnehin nicht zu, das Eingabefeld würde nur scheitern.
+    final conv = ref.watch(conversationProvider(widget.convId)).value;
+    final readOnly = conv != null && conv.status != ConversationStatus.approved;
 
     final header = InkWell(
       onTap: widget.collapsible ? () => setState(() => _expanded = !_expanded) : null,
@@ -92,6 +99,14 @@ class _ChessChatPanelState extends ConsumerState<ChessChatPanel> {
     final body = Column(
       children: [
         Expanded(child: _MessageList(convId: widget.convId)),
+        if (readOnly)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+            child: Text(l.chessChatReadOnly,
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant)),
+          )
+        else
         Padding(
           padding: const EdgeInsets.fromLTRB(12, 4, 8, 8),
           child: Row(
@@ -122,6 +137,13 @@ class _ChessChatPanelState extends ConsumerState<ChessChatPanel> {
       ],
     );
 
+    // Höhe ohne Tastatur rechnen, sonst läuft das Panel im Querformat mit
+    // offener Tastatur über (die Brett-Spalte darüber schrumpft bis 0).
+    final avail = MediaQuery.sizeOf(context).height -
+        MediaQuery.viewInsetsOf(context).bottom;
+    final bodyHeight = math.min(
+        320.0, math.max(avail * 0.35, math.min(180.0, avail * 0.45)));
+
     if (!widget.collapsible) {
       return Column(children: [header, const Divider(height: 1), Expanded(child: body)]);
     }
@@ -138,8 +160,7 @@ class _ChessChatPanelState extends ConsumerState<ChessChatPanel> {
               duration: const Duration(milliseconds: 200),
               child: _expanded
                   ? SizedBox(
-                      height: (MediaQuery.sizeOf(context).height * 0.32)
-                          .clamp(180.0, 320.0),
+                      height: bodyHeight,
                       child: body,
                     )
                   : const SizedBox(width: double.infinity),

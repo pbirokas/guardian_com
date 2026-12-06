@@ -248,7 +248,9 @@ class _ChallengeTile extends ConsumerWidget {
                 ),
                 IconButton.filled(
                   tooltip: l.chessAccept,
-                  icon: const Icon(Icons.check),
+                  // Farbe explizit: ListTile färbt Icons im trailing sonst
+                  // mit seiner iconColor (schlecht lesbar auf primary).
+                  icon: Icon(Icons.check, color: context.colors.onPrimary),
                   onPressed: () =>
                       run(() => service.accept(game.id), open: true),
                 ),

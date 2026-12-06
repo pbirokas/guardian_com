@@ -276,7 +276,7 @@ class _ChessBoardState extends State<ChessBoard> {
                 ChessPieceGlyph(
                   type: piece.type.name,
                   white: piece.color == ch.Color.WHITE,
-                  size: cell * 0.78,
+                  size: cell * 0.84,
                   pieceSet: set,
                 ),
               if (isTarget && widget.prefs.showLegalMoves)

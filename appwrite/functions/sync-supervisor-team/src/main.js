@@ -73,6 +73,15 @@ module.exports = async ({ req, res, log, error }) => {
 
   await syncOrgAccess(db, teams, member, event, log, error);
 
+  // Wieder beigetreten (leaveOrg/removeMember löschen das Member-Doc, ein
+  // erneuter Beitritt legt es neu an): `detachFromOrg` hatte den Nutzer aus
+  // allen Chat-Teams genommen — bestehende Chats, in denen er noch Teilnehmer
+  // oder Guardian ist, sonst unlesbar bis zur nächsten Nachricht
+  // (Release-Review 254).
+  if (event.endsWith('.create') && (member.status ?? 'active') === 'active') {
+    await rejoinConversationTeams(db, teams, member, log, error);
+  }
+
   // Früh-Ausstieg: ein NEU erstelltes Mitglied ohne Aufsichtsrolle ändert den
   // Supervisor-Satz nie → häufigster Fall (Beitritte) ohne weitere Arbeit.
   if (event.endsWith('.create') && !['admin', 'moderator'].includes(member.role)) {
@@ -295,6 +304,40 @@ async function listAllMemberships(teams, teamId) {
     cursor = items[items.length - 1].$id;
   }
   return all;
+}
+
+/**
+ * Nimmt ein (wieder) aktives Mitglied in die Teams der Chats seiner Org auf,
+ * in denen es Teilnehmer (nur genehmigte/archivierte Chats) oder Guardian ist.
+ * Fügt nur hinzu, entfernt nie. Fehler sind nicht fatal.
+ */
+async function rejoinConversationTeams(db, teams, member, log, error) {
+  const { orgId, uid } = member;
+  if (!uid) return;
+  for (const field of ['participantUids', 'guardianUids']) {
+    let cursor = null;
+    try {
+      do {
+        const q = [Query.equal('orgId', orgId), Query.contains(field, [uid]), Query.limit(100)];
+        if (cursor) q.push(Query.cursorAfter(cursor));
+        const convs = await db.listDocuments(DB_ID, COL_CONVERSATIONS, q);
+        for (const conv of convs.documents) {
+          const restricted = conv.status === 'pending' || conv.status === 'rejected';
+          if (field === 'participantUids' && restricted) continue;
+          try {
+            await ensureTeam(teams, conv.$id, `Conversation ${conv.$id}`, log);
+            await teams.createMembership(conv.$id, ['member'], undefined, uid);
+            log(`Team ${conv.$id}: re-added ${uid}`);
+          } catch (e) {
+            if (e.code !== 409 && e.code !== 404) error(`Team ${conv.$id}: re-add ${uid} failed: ${e.message}`);
+          }
+        }
+        cursor = convs.documents.length === 100 ? convs.documents.at(-1).$id : null;
+      } while (cursor);
+    } catch (e) {
+      error(`rejoinConversationTeams ${member.$id} (${field}): ${e.message}`);
+    }
+  }
 }
 
 /** UIDs aller aktiven Mitglieder einer Org (paginiert). */

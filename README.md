@@ -281,7 +281,8 @@ Die Schritt-für-Schritt-Tour auf der Organisations-Übersicht hebt die wichtigs
 - Herausfordern im **Mitglieder-Tab** → Mitglied antippen → „♟ Schach herausfordern“ — nur bei einem **genehmigten 1:1-Chat**; Farbe Weiß/Schwarz/Zufall
 - Fernschach **ohne Uhr**: ziehen, wann man will; mehrere Partien gleichzeitig, auch gegen dieselbe Person
 - Züge per Antippen (Figur, dann Zielfeld), mögliche Züge als Punkte, Umwandlung per Auswahl; der Server prüft jeden Zug
-- Aufgeben, Remis anbieten/annehmen; **kein** Zurücknehmen; Herausforderungen verfallen nach 7 Tagen
+- Aufgeben, Remis anbieten/annehmen; **kein** Zurücknehmen; Herausforderungen verfallen nach 7 Tagen, höchstens 5 pro Tag
+- Partien, die gerade nicht weitergehen können (Chat nicht freigegeben, Schach aus, Gegenüber nicht mehr Mitglied), stehen als **Pausiert** in der Liste
 - Unter dem Brett (breit: daneben) der normale Chat der beiden — dieselben Nachrichten und dieselbe Aufsicht wie im Chats-Tab
 - Nur die **beiden Spieler** sehen die Partie; Herausforderung und Ergebnis erscheinen als Hinweis im Chat
 - Push bei gegnerischem Zug mit eigenem Intervall (Benachrichtigungen → Schach); **Schach-Design** im Profil (Brettfarbe, Figuren, Koordinaten, mögliche Züge)

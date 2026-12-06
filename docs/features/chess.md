@@ -15,7 +15,8 @@ Abgestimmt (Planung 2026-11-24):
 | Freischaltung | pro Org durch den Admin (`organizations.chessEnabled`, Standard aus) |
 | Sichtbarkeit | **nur die beiden Spieler** sehen die Partie; Eltern/Aufsicht verfolgen den Chat (Hinweise zu Herausforderung und Ergebnis stehen dort) |
 | Spielweise | Fernschach ohne Uhr; Aufgeben, Remis anbieten/annehmen; **kein** Zug zurücknehmen |
-| Mehrere Partien | ja, auch mehrere gegen dieselbe Person (max. 20 offene pro Chat) |
+| Mehrere Partien | ja, auch mehrere gegen dieselbe Person (max. 20 offene pro Chat, abgelaufene Herausforderungen zählen nicht) |
+| Herausfordern | max. 5 Herausforderungen pro Spieler und 24 h (429 `too_many_challenges`) — sonst ließe sich per Herausfordern/Zurückziehen unbegrenzt pushen und der Chat mit Hinweisen fluten |
 | Farbe | Herausforderer wählt Weiß/Schwarz/Zufall (Standard Zufall) |
 | Herausforderung | verfällt nach 7 Tagen ohne Antwort |
 | Beendete Partien | bleiben dauerhaft (Löschung mit Chat/Org/Konto) |
@@ -25,13 +26,13 @@ Abgestimmt (Planung 2026-11-24):
 ## Technik
 
 - **Collection `chess_games`** (`setup.js`): keine Collection-Rechte; Doc-ACL `read user(white)` + `read user(black)`. Felder: `orgId, convId, whiteUid, blackUid, whiteName, blackName, challengerUid, status (challenged|active|finished|declined|cancelled), fen, movesJson (SAN-Liste), moveCount, turnUid, lastMove, drawOfferedBy, endReason, winnerUid, alertStateJson, createdAt, lastMoveAt, endedAt`.
-- **Callable `chess-action`** (einziger Schreiber): `challenge, accept, decline, cancel, move, resign, offerDraw, respondDraw`. Prüft jeden Zug mit `chess.js` 1.4.0 (Partie wird aus der Zugliste nachgespielt → Dreifachwiederholung). `expectedMoveCount` verhindert doppelte Züge. **Eingefroren** (Züge → 409 `not_playable`/`chess_disabled`), solange der Chat nicht genehmigt ist, ein Spieler nicht aktiv ist oder Schach in der Org aus ist; Aufgeben/Ablehnen/Zurückziehen gehen immer.
+- **Callable `chess-action`** (einziger Schreiber): `challenge, accept, decline, cancel, move, resign, offerDraw, respondDraw`. Prüft jeden Zug mit `chess.js` 1.4.0 (Partie wird aus der Zugliste nachgespielt → Dreifachwiederholung). `expectedMoveCount` verhindert doppelte Züge. **Eingefroren** (Züge → 409 `not_playable`/`chess_disabled`), solange der Chat nicht genehmigt ist, ein Spieler nicht aktiv ist oder Schach in der Org aus ist; Aufgeben/Ablehnen/Zurückziehen/Remis beantworten gehen immer — aber nur als aktives Mitglied der Org (Release-Review 254). Die App zeigt eingefrorene Partien als „Pausiert“ (`chessFrozenProvider`: Chat nicht genehmigt, Schach aus, Org archiviert, Gegner nicht aktiv); sie zählen nicht im Tab-Zähler, das Chat-Panel ist dann nur lesbar.
 - **Systemnachrichten** im Chat (`systemEvent` `chessChallenge` / `chessResult`, neue Felder `chessGameId`, `systemDetail`), ACL `read team(convId)`. `systemTargetName` trägt einen deutschen Fallback-Text für ältere Apps. `on-new-message` pusht Systemnachrichten nicht — den Push schickt `chess-action` (`data.type = 'chess'`, `gameId`).
 - **Push-Intervall** `chessMovesInterval` in `users.notificationSettingsJson` (kein neues Feld). Herausforderung, Annahme, Remis und Ergebnis ignorieren nur die Abkühlzeit, nie „nie“. Ist die App offen (Android), zeigt sie statt der Systembenachrichtigung einen Hinweis — außer die Partie ist gerade offen.
 - **Design** `users.chessPrefsJson` über `self-service/setChessPrefs` (Whitelist; Theme-IDs nur Format-geprüft).
 - **Admin-Schalter** `org-action/updateSettings { chessEnabled }`.
 - **Löschpfade:** `admin-member-action` (`deleteOrg`, `deleteConversation`) und `delete-account` (1:1-Chat, Spieler-UID, Solo-Org) löschen Partien mit.
-- **App:** `core/models/chess_game.dart`, `chess_prefs.dart`, `core/services/chess_service.dart`, `features/chess/` (Tab, Partie-Screen, Brett, Chat-Panel, Design-Einstellungen), Route `/chess/:gameId`, Öffnen aus Benachrichtigung über `openChessFromNotification`.
+- **App:** `core/models/chess_game.dart`, `chess_prefs.dart`, `core/services/chess_service.dart`, `features/chess/` (Tab, Partie-Screen, Brett, Chat-Panel, Design-Einstellungen), Route `/chess/:gameId`, Öffnen aus Benachrichtigung über `openChessFromNotification`; Chat ↔ Partie gehen per `popIfBelow` zurück statt zu stapeln.
 
 ## Rollout (jeder Server-Schritt mit OK des Owners)
 

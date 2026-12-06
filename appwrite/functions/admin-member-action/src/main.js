@@ -42,6 +42,7 @@ const COL_INVITATIONS   = 'invitations';
 const COL_CONSENTS      = 'org_invite_consents';
 const COL_AUDIT         = 'audit_log';
 const COL_REPORTS       = 'reports';
+const COL_CHESS         = 'chess_games';
 
 module.exports = async ({ req, res, log, error }) => {
   const callerId = req.headers['x-appwrite-user-id'];
@@ -395,6 +396,7 @@ module.exports = async ({ req, res, log, error }) => {
               deleteBatch(db, COL_POLLS,     [Query.equal('convId', conv.$id)]),
               deleteBatch(db, COL_SCHEDULED, [Query.equal('convId', conv.$id)]),
               deleteBatch(db, COL_RECEIPTS,  [Query.equal('convId', conv.$id)]),
+              deleteBatch(db, COL_CHESS,     [Query.equal('convId', conv.$id)]),
             ]);
             await db.deleteDocument(DB_ID, COL_CONVS, conv.$id);
           }
@@ -408,6 +410,7 @@ module.exports = async ({ req, res, log, error }) => {
           deleteBatch(db, COL_CONSENTS,      [Query.equal('orgId', orgId)]),
           deleteBatch(db, COL_AUDIT,         [Query.equal('orgId', orgId)]),
           deleteBatch(db, COL_REPORTS,       [Query.equal('orgId', orgId)]),
+          deleteBatch(db, COL_CHESS,         [Query.equal('orgId', orgId)]),
         ]);
 
         await db.deleteDocument(DB_ID, COL_ORGS, orgId);
@@ -448,6 +451,7 @@ module.exports = async ({ req, res, log, error }) => {
           deleteBatch(db, COL_POLLS,     [Query.equal('convId', convId)]),
           deleteBatch(db, COL_SCHEDULED, [Query.equal('convId', convId)]),
           deleteBatch(db, COL_RECEIPTS,  [Query.equal('convId', convId)]),
+          deleteBatch(db, COL_CHESS,     [Query.equal('convId', convId)]),
         ]);
         // Team wird von sync-conversation-permissions beim delete-Event entsorgt.
         await db.deleteDocument(DB_ID, COL_CONVS, convId);

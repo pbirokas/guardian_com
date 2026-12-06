@@ -18,11 +18,15 @@ class NotificationSettings {
   final bool memberInvites;
   final bool orgUpdates;
 
+  /// Push bei gegnerischen Schachzügen (liest `chess-action`).
+  final MessageAlertInterval chessMovesInterval;
+
   const NotificationSettings({
     this.newMessagesInterval = MessageAlertInterval.always,
     this.chatRequests = true,
     this.memberInvites = true,
     this.orgUpdates = false,
+    this.chessMovesInterval = MessageAlertInterval.always,
   });
 
   factory NotificationSettings.fromMap(Map<String, dynamic>? map) {
@@ -42,6 +46,10 @@ class NotificationSettings {
       chatRequests: map['chatRequests'] as bool? ?? true,
       memberInvites: map['memberInvites'] as bool? ?? true,
       orgUpdates: map['orgUpdates'] as bool? ?? false,
+      chessMovesInterval: MessageAlertInterval.values
+              .where((e) => e.name == map['chessMovesInterval'])
+              .firstOrNull ??
+          MessageAlertInterval.always,
     );
   }
 
@@ -50,6 +58,7 @@ class NotificationSettings {
         'chatRequests': chatRequests,
         'memberInvites': memberInvites,
         'orgUpdates': orgUpdates,
+        'chessMovesInterval': chessMovesInterval.name,
       };
 
   NotificationSettings copyWith({
@@ -57,11 +66,13 @@ class NotificationSettings {
     bool? chatRequests,
     bool? memberInvites,
     bool? orgUpdates,
+    MessageAlertInterval? chessMovesInterval,
   }) =>
       NotificationSettings(
         newMessagesInterval: newMessagesInterval ?? this.newMessagesInterval,
         chatRequests: chatRequests ?? this.chatRequests,
         memberInvites: memberInvites ?? this.memberInvites,
         orgUpdates: orgUpdates ?? this.orgUpdates,
+        chessMovesInterval: chessMovesInterval ?? this.chessMovesInterval,
       );
 }

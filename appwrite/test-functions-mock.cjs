@@ -995,4 +995,122 @@ const call = async (fn, caller, body, event) => {
   r = await call(ssH, 'RGu', { action: 'setHideEmail', hideEmail: false });
   assert.equal(store.members.oR_RGu.email, 'RGu@x'); assert.equal(store.members.oR_RGu.hideEmail, false);
   console.log('setHideEmail Review 224 OK');
+
+  // ── chess-action (Schach) ────────────────────────────────────────────────
+  let chessJsAvailable = true;
+  try { require.resolve('chess.js', { paths: [path.join(FN, 'chess-action')] }); } catch (_) { chessJsAvailable = false; }
+  if (!chessJsAvailable) {
+    console.log('chess-action ÜBERSPRUNGEN (cd functions/chess-action && npm install)');
+  } else {
+    const chess = load('chess-action');
+    const oa = load('org-action');
+    const memC = (uid, role, extra = {}) => ({ $id: `oc_${uid}`, orgId: 'oc', uid, role, status: 'active', displayName: `N-${uid}`, guardianUids: [], ...extra });
+    store.organizations.oc = { $id: 'oc', adminUid: 'CAd', memberUids: ['CAd', 'CA', 'CB'] };
+    Object.assign(store.members, { oc_CAd: memC('CAd', 'admin'), oc_CA: memC('CA', 'member'), oc_CB: memC('CB', 'child', { guardianUids: ['CAd'] }) });
+    Object.assign(store.users, { CA: { $id: 'CA' }, CB: { $id: 'CB' } });
+    Object.assign(store.conversations, {
+      cc1: { $id: 'cc1', orgId: 'oc', participantUids: ['CA', 'CB'], status: 'approved', isGroup: false },
+      ccp: { $id: 'ccp', orgId: 'oc', participantUids: ['CA', 'CAd'], status: 'pending', isGroup: false },
+      ccg: { $id: 'ccg', orgId: 'oc', participantUids: ['CA', 'CB', 'CAd'], status: 'approved', isGroup: true },
+    });
+    store.chess_games = {};
+    // Schach aus → keine Herausforderung
+    assert.equal((await call(chess, 'CA', { action: 'challenge', convId: 'cc1' })).b.error, 'chess_disabled');
+    // Nur der Admin schaltet Schach ein
+    assert.equal((await call(oa, 'CA', { action: 'updateSettings', orgId: 'oc', chessEnabled: true })).s, 403);
+    assert.equal((await call(oa, 'CAd', { action: 'updateSettings', orgId: 'oc', chessEnabled: 'ja' })).s, 400);
+    assert.equal((await call(oa, 'CAd', { action: 'updateSettings', orgId: 'oc', chessEnabled: true })).s, 200);
+    assert.equal(store.organizations.oc.chessEnabled, true);
+    // Nur genehmigte 1:1-Chats, nur Teilnehmer
+    assert.equal((await call(chess, 'CA', { action: 'challenge', convId: 'ccp' })).b.error, 'conversation_not_approved');
+    assert.equal((await call(chess, 'CA', { action: 'challenge', convId: 'ccg' })).b.error, 'conversation_not_approved');
+    assert.equal((await call(chess, 'CAd', { action: 'challenge', convId: 'cc1' })).s, 403);
+    pushes.length = 0;
+    r = await call(chess, 'CA', { action: 'challenge', convId: 'cc1', color: 'white' });
+    assert.equal(r.s, 200, JSON.stringify(r));
+    const g1 = r.b.game.$id;
+    assert.equal(store.chess_games[g1].whiteUid, 'CA'); assert.equal(store.chess_games[g1].status, 'challenged');
+    assert.deepEqual(store.chess_games[g1].$permissions, ['read("user:CA")', 'read("user:CB")']);
+    const sys = Object.values(store.chat_messages).find((m) => m.chessGameId === g1);
+    assert.equal(sys.systemEvent, 'chessChallenge'); assert.deepEqual(sys.$permissions, ['read("team:cc1")']);
+    assert.deepEqual(pushes[0].uids, ['CB']); assert.equal(pushes[0].data.type, 'chess');
+    // Fremde sehen die Partie nicht einmal (404), Herausforderer kann nicht selbst annehmen
+    assert.equal((await call(chess, 'CAd', { action: 'accept', gameId: g1 })).s, 404);
+    assert.equal((await call(chess, 'CA', { action: 'accept', gameId: g1 })).s, 403);
+    assert.equal((await call(chess, 'CA', { action: 'move', gameId: g1, from: 'e2', to: 'e4', expectedMoveCount: 0 })).b.error, 'not_active');
+    assert.equal((await call(chess, 'CB', { action: 'accept', gameId: g1 })).s, 200);
+    assert.equal(store.chess_games[g1].status, 'active');
+    // Zugrecht, veralteter Stand, illegaler Zug
+    const mv = (u, from, to, n, extra = {}) => call(chess, u, { action: 'move', gameId: g1, from, to, expectedMoveCount: n, ...extra });
+    assert.equal((await mv('CB', 'e7', 'e5', 0)).b.error, 'not_your_turn');
+    assert.equal((await mv('CA', 'e2', 'e4', 3)).b.error, 'stale');
+    assert.equal((await mv('CA', 'e2', 'e5', 0)).b.error, 'illegal_move');
+    assert.equal((await mv('CA', 'z9', 'e5', 0)).s, 400);
+    // Narrenmatt: 1. f3 e5 2. g4 Dh4#
+    assert.equal((await mv('CA', 'f2', 'f3', 0)).s, 200);
+    assert.equal((await mv('CB', 'e7', 'e5', 1)).s, 200);
+    assert.equal((await mv('CA', 'g2', 'g4', 2)).s, 200);
+    r = await mv('CB', 'd8', 'h4', 3);
+    assert.equal(r.s, 200, JSON.stringify(r));
+    const fin = store.chess_games[g1];
+    assert.equal(fin.status, 'finished'); assert.equal(fin.endReason, 'checkmate'); assert.equal(fin.winnerUid, 'CB');
+    assert.deepEqual(JSON.parse(fin.movesJson), ['f3', 'e5', 'g4', 'Qh4#']);
+    const res = Object.values(store.chat_messages).find((m) => m.chessGameId === g1 && m.systemEvent === 'chessResult');
+    assert.equal(res.systemActorName, 'N-CB'); assert.equal(res.systemDetail, 'checkmate');
+    assert.equal((await mv('CA', 'e2', 'e4', 4)).b.error, 'not_active');
+    console.log('chess-action Herausforderung/Züge/Matt OK');
+
+    // Remis per Angebot, Aufgeben, Ablehnen/Zurückziehen
+    const newGame = async () => { const x = await call(chess, 'CA', { action: 'challenge', convId: 'cc1', color: 'black' }); await call(chess, 'CB', { action: 'accept', gameId: x.b.game.$id }); return x.b.game.$id; };
+    const g2 = await newGame();
+    assert.equal(store.chess_games[g2].whiteUid, 'CB'); assert.equal(store.chess_games[g2].turnUid, 'CB');
+    assert.equal((await call(chess, 'CA', { action: 'respondDraw', gameId: g2, accept: true })).b.error, 'no_draw_offer');
+    assert.equal((await call(chess, 'CA', { action: 'offerDraw', gameId: g2 })).s, 200);
+    assert.equal((await call(chess, 'CA', { action: 'respondDraw', gameId: g2, accept: true })).b.error, 'no_draw_offer');
+    assert.equal((await call(chess, 'CB', { action: 'respondDraw', gameId: g2, accept: true })).s, 200);
+    assert.equal(store.chess_games[g2].endReason, 'agreement'); assert.equal(store.chess_games[g2].winnerUid, null);
+    const g3 = await newGame();
+    assert.equal((await call(chess, 'CA', { action: 'resign', gameId: g3 })).s, 200);
+    assert.equal(store.chess_games[g3].winnerUid, 'CB');
+    const g4 = (await call(chess, 'CA', { action: 'challenge', convId: 'cc1' })).b.game.$id;
+    assert.equal((await call(chess, 'CB', { action: 'cancel', gameId: g4 })).s, 403);
+    assert.equal((await call(chess, 'CB', { action: 'decline', gameId: g4 })).s, 200);
+    assert.equal(store.chess_games[g4].status, 'declined');
+    // Abgelaufene Herausforderung
+    const g5 = (await call(chess, 'CA', { action: 'challenge', convId: 'cc1' })).b.game.$id;
+    store.chess_games[g5].createdAt = new Date(Date.now() - 8 * 86400000).toISOString();
+    assert.equal((await call(chess, 'CB', { action: 'accept', gameId: g5 })).s, 410);
+    // Eingefroren: Chat archiviert → kein Zug, Aufgeben geht
+    const g6 = await newGame();
+    store.conversations.cc1.status = 'archived';
+    assert.equal((await call(chess, 'CB', { action: 'move', gameId: g6, from: 'e2', to: 'e4', expectedMoveCount: 0 })).b.error, 'not_playable');
+    assert.equal((await call(chess, 'CB', { action: 'resign', gameId: g6 })).s, 200);
+    store.conversations.cc1.status = 'approved';
+    // Schach ausgeschaltet → eingefroren
+    const g7 = await newGame();
+    store.organizations.oc.chessEnabled = false;
+    assert.equal((await call(chess, 'CB', { action: 'move', gameId: g7, from: 'e2', to: 'e4', expectedMoveCount: 0 })).b.error, 'chess_disabled');
+    store.organizations.oc.chessEnabled = true;
+    // Push-Intervall: never → nichts, hourly → nur der erste Zug
+    store.users.CA.notificationSettingsJson = JSON.stringify({ chessMovesInterval: 'hourly' });
+    store.chess_games[g7].alertStateJson = '{}'; // Annahme-Push zählt sonst schon als „diese Stunde“
+    pushes.length = 0;
+    await call(chess, 'CB', { action: 'move', gameId: g7, from: 'e2', to: 'e4', expectedMoveCount: 0 });
+    await call(chess, 'CA', { action: 'move', gameId: g7, from: 'e7', to: 'e5', expectedMoveCount: 1 });
+    await call(chess, 'CB', { action: 'move', gameId: g7, from: 'g1', to: 'f3', expectedMoveCount: 2 });
+    assert.equal(pushes.filter((p) => p.uids.includes('CA')).length, 1);
+    store.users.CB.notificationSettingsJson = JSON.stringify({ chessMovesInterval: 'never' });
+    pushes.length = 0;
+    await call(chess, 'CA', { action: 'move', gameId: g7, from: 'b8', to: 'c6', expectedMoveCount: 3 });
+    assert.equal(pushes.length, 0);
+    console.log('chess-action Remis/Aufgabe/Verfall/Einfrieren/Push OK');
+
+    // self-service/setChessPrefs: Whitelist
+    const ssC = load('self-service');
+    assert.equal((await call(ssC, 'CA', { action: 'setChessPrefs', prefs: { boardTheme: 'green', showCoordinates: true, evil: 'x' } })).s, 200);
+    assert.deepEqual(JSON.parse(store.users.CA.chessPrefsJson), { boardTheme: 'green', showCoordinates: true });
+    assert.equal((await call(ssC, 'CA', { action: 'setChessPrefs', prefs: { boardTheme: '<script>' } })).s, 400);
+    assert.equal((await call(ssC, 'CA', { action: 'setChessPrefs', prefs: { showLegalMoves: 'yes' } })).s, 400);
+    console.log('setChessPrefs OK');
+  }
 })().catch((e) => { console.error('FAIL', e); process.exit(1); });

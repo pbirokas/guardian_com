@@ -9,7 +9,7 @@
  * Push an alle Mitglieder auslösen; über `audit_log` Einträge fälschen.
  *
  * Aktionen (body.action):
- *  - updateSettings { orgId, name?, tag?, messageRetentionDays? }   → Admin
+ *  - updateSettings { orgId, name?, tag?, messageRetentionDays?, chessEnabled? } → Admin
  *  - setKeywords    { orgId, keywords: string[] }                   → Admin
  *  - archive / unarchive { orgId }                                  → Admin
  *  - createAnnouncement { orgId, title, content, expiresAt? }       → Admin/Mod
@@ -94,6 +94,10 @@ const ACTIONS = {
       const d = Number(body.messageRetentionDays);
       if (!Number.isInteger(d)) throw new HttpError(400, 'Invalid messageRetentionDays');
       updates.messageRetentionDays = Math.min(RETENTION_MAX, Math.max(RETENTION_MIN, d));
+    }
+    if (body.chessEnabled !== undefined && body.chessEnabled !== null) {
+      if (typeof body.chessEnabled !== 'boolean') throw new HttpError(400, 'Invalid chessEnabled');
+      updates.chessEnabled = body.chessEnabled;
     }
     if (Object.keys(updates).length === 0) return {};
     await db.updateDocument(DB_ID, COL_ORGS, orgId, updates);

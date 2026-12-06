@@ -99,6 +99,31 @@ class NotificationsScreen extends ConsumerWidget {
                   ? null
                   : (v) => _save(ref, settings.copyWith(orgUpdates: v), uid),
             ),
+            const Divider(),
+            _SectionHeader(l.chessTitle),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+              child: Text(l.chessMovesNotification,
+                  style: const TextStyle(fontSize: 16)),
+            ),
+            RadioGroup<MessageAlertInterval>(
+              groupValue: settings.chessMovesInterval,
+              onChanged: (v) {
+                if (v != null && uid != null) {
+                  _save(ref, settings.copyWith(chessMovesInterval: v), uid);
+                }
+              },
+              child: Column(
+                children: MessageAlertInterval.values
+                    .map((interval) => RadioListTile<MessageAlertInterval>(
+                          title: Text(_intervalLabel(interval, l)),
+                          value: interval,
+                          contentPadding:
+                              const EdgeInsets.symmetric(horizontal: 16),
+                        ))
+                    .toList(),
+              ),
+            ),
           ],
         ),
       ),

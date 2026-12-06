@@ -57,3 +57,23 @@ void openChatFromNotification(GoRouter router, String convId, {String? title}) {
       router.push(location, extra: title);
   }
 }
+
+final _chessPathPattern = RegExp(r'^/chess/([^/]+)$');
+
+/// Liefert die Partie-ID, wenn [path] eine Schach-Route ist, sonst `null`.
+String? chessIdFromPath(String path) =>
+    _chessPathPattern.firstMatch(path)?.group(1);
+
+/// Öffnet eine Schachpartie aus einer Benachrichtigung — wie
+/// [openChatFromNotification] ohne Seiten zu stapeln.
+void openChessFromNotification(GoRouter router, String gameId) {
+  final currentPath = currentTopPath(router);
+  final openId = chessIdFromPath(currentPath);
+  final location = '/chess/$gameId';
+  if (openId == gameId) return;
+  if (openId != null) {
+    router.pushReplacement(location);
+  } else {
+    router.push(location);
+  }
+}

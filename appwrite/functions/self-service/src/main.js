@@ -16,6 +16,7 @@
  *  - setHideEmail      { hideEmail }               → users + alle eigenen Member-Docs
  *  - setNotificationSettings { settings }          → users.notificationSettingsJson
  *  - setFcmToken       { token }                   → users.fcmToken
+ *  - setChessPrefs     { prefs }                   → users.chessPrefsJson (Brett/Figuren/Anzeige)
  *  - setChildAlertInterval { orgId, interval }     → eigenes Member-Doc
  *  - setMessageInterval    { orgId, interval }     → eigenes Member-Doc (+ notificationsEnabled)
  *  - createOrganization    { name, tag }           → Org + eigenes Admin-Member-Doc + membershipsJson
@@ -169,6 +170,26 @@ const ACTIONS = {
     const json = JSON.stringify(s);
     if (json.length > 1024) throw new HttpError(400, 'settings too large');
     await db.updateDocument(DB_ID, COL_USERS, callerId, { notificationSettingsJson: json });
+    return {};
+  },
+
+  async setChessPrefs({ db, callerId, body }) {
+    const p = body.prefs;
+    if (!p || typeof p !== 'object' || Array.isArray(p)) throw new HttpError(400, 'prefs object required');
+    // Feste Whitelist; Namen der Designs prüft nur das Format, damit neue
+    // Brett-/Figurensätze keine Function-Änderung brauchen.
+    const clean = {};
+    for (const key of ['boardTheme', 'pieceSet']) {
+      if (p[key] === undefined) continue;
+      if (typeof p[key] !== 'string' || !/^[a-z0-9]{1,20}$/.test(p[key])) throw new HttpError(400, `Invalid ${key}`);
+      clean[key] = p[key];
+    }
+    for (const key of ['showCoordinates', 'showLegalMoves']) {
+      if (p[key] === undefined) continue;
+      if (typeof p[key] !== 'boolean') throw new HttpError(400, `Invalid ${key}`);
+      clean[key] = p[key];
+    }
+    await db.updateDocument(DB_ID, COL_USERS, callerId, { chessPrefsJson: JSON.stringify(clean) });
     return {};
   },
 

@@ -94,7 +94,9 @@ const ACTIONS = {
     }
     const account = await users.get(callerId);
     const email = String(account.email ?? '').toLowerCase();
-    const displayName = (account.name || email || callerId).substring(0, 100);
+    // Nie die volle E-Mail als Namen (Member-Docs sind org-weit lesbar,
+    // Namen stehen in Schach-Hinweisen und Pushes) — Release-Review 254.
+    const displayName = (account.name || nameFromEmail(email) || 'Mitglied').substring(0, 100);
     try {
       const doc = await db.createDocument(DB_ID, COL_USERS, callerId, {
         email,
@@ -167,7 +169,16 @@ const ACTIONS = {
     for (const v of Object.values(s)) {
       if (!['boolean', 'string', 'number'].includes(typeof v)) throw new HttpError(400, 'Invalid settings value');
     }
-    const json = JSON.stringify(s);
+    // Mit dem Bestand zusammenführen: ältere Apps kennen neue Schlüssel (z. B.
+    // `chessMovesInterval`) nicht und würden sie sonst beim Speichern löschen
+    // (Release-Review 254).
+    const user = await db.getDocument(DB_ID, COL_USERS, callerId);
+    let current = {};
+    try {
+      const parsed = JSON.parse(user.notificationSettingsJson || '{}');
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) current = parsed;
+    } catch (_) { /* kaputter Bestand → neu */ }
+    const json = JSON.stringify({ ...current, ...s });
     if (json.length > 1024) throw new HttpError(400, 'settings too large');
     await db.updateDocument(DB_ID, COL_USERS, callerId, { notificationSettingsJson: json });
     return {};
@@ -468,6 +479,11 @@ function publicProfile(u) {
     email: u.email ?? '',
     photoUrl: u.photoUrl ?? null,
   };
+}
+
+/** Standard-Anzeigename aus der E-Mail: nur der Teil vor dem @. */
+function nameFromEmail(email) {
+  return String(email ?? '').split('@')[0].trim();
 }
 
 function cleanName(raw) {

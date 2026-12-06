@@ -547,7 +547,8 @@ async function addMemberCore(db, { teams, orgId, targetUid, requested, isAdmin, 
   const memberData = {
     orgId,
     uid: targetUid,
-    displayName: targetUser.displayName ?? targetUser.email ?? targetUid,
+    // Nie die volle E-Mail als Namen (Release-Review 254).
+    displayName: targetUser.displayName || String(targetUser.email ?? '').split('@')[0] || 'Mitglied',
     // Email nur für Nicht-Kinder (DSGVO) und nur ohne hideEmail (Review 224).
     email: isChild || targetUser.hideEmail ? '' : (targetUser.email ?? ''),
     ...(targetUser.photoUrl ? { photoUrl: targetUser.photoUrl } : {}),

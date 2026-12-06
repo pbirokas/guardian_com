@@ -20,7 +20,7 @@ const match = (doc, q) => {
 class Databases {
   async getDocument(_d, c, id) { const d = col(c)[id]; if (!d) { const e = new Error('nf'); e.code = 404; throw e; } return JSON.parse(JSON.stringify(d)); }
   async listDocuments(_d, c, qs = []) { const f = qs.filter((q) => ['equal', 'contains', 'notEqual', 'lessThan'].includes(q.t)); const docs = Object.values(col(c)).filter((d) => f.every((q) => match(d, q))); return { total: docs.length, documents: JSON.parse(JSON.stringify(docs)) }; }
-  async createDocument(_d, c, id, data, perms = []) { if (col(c)[id]) { const e = new Error('dup'); e.code = 409; throw e; } col(c)[id] = { $id: id, ...data, $permissions: perms }; return { ...col(c)[id] }; }
+  async createDocument(_d, c, id, data, perms = []) { if (col(c)[id]) { const e = new Error('dup'); e.code = 409; throw e; } col(c)[id] = { $id: id, $createdAt: new Date().toISOString(), ...data, $permissions: perms }; return { ...col(c)[id] }; }
   async updateDocument(_d, c, id, data, perms) { const d = col(c)[id]; if (!d) { const e = new Error('nf'); e.code = 404; throw e; } Object.assign(d, data); if (perms) d.$permissions = perms; return { ...d }; }
   async deleteDocument(_d, c, id) { delete col(c)[id]; }
 }
@@ -35,7 +35,7 @@ class Teams {
 const deletedAuth = [];
 class Users { async get(id) { return { email: `${id}@X.de`, name: `Name ${id}`, emailVerification: true }; } async delete(id) { deletedAuth.push(id); } }
 class Client { setEndpoint() { return this; } setProject() { return this; } setKey() { return this; } }
-const Query = { equal: (a, v) => ({ t: 'equal', a, v: [].concat(v) }), contains: (a, v) => ({ t: 'contains', a, v: [].concat(v) }), notEqual: (a, v) => ({ t: 'notEqual', a, v: [].concat(v) }), lessThan: (a, v) => ({ t: 'lessThan', a, v: [v] }), limit: () => ({ t: 'limit' }), cursorAfter: () => ({ t: 'c' }) };
+const Query = { equal: (a, v) => ({ t: 'equal', a, v: [].concat(v) }), contains: (a, v) => ({ t: 'contains', a, v: [].concat(v) }), notEqual: (a, v) => ({ t: 'notEqual', a, v: [].concat(v) }), lessThan: (a, v) => ({ t: 'lessThan', a, v: [v] }), limit: () => ({ t: 'limit' }), cursorAfter: () => ({ t: 'c' }), orderDesc: () => ({ t: 'o' }), orderAsc: () => ({ t: 'o' }) };
 const Role = { user: (u) => `user:${u}`, team: (t) => `team:${t}`, users: () => 'users' };
 const Permission = { read: (r) => `read("${r}")`, update: (r) => `update("${r}")`, delete: (r) => `delete("${r}")` };
 const ID = { unique: () => `id${++idc}` };
@@ -1061,7 +1061,9 @@ const call = async (fn, caller, body, event) => {
     console.log('chess-action Herausforderung/Züge/Matt OK');
 
     // Remis per Angebot, Aufgeben, Ablehnen/Zurückziehen
-    const newGame = async () => { const x = await call(chess, 'CA', { action: 'challenge', convId: 'cc1', color: 'black' }); await call(chess, 'CB', { action: 'accept', gameId: x.b.game.$id }); return x.b.game.$id; };
+    // Herausforderungs-Limit pro Tag (Review 254) für die folgenden Tests umgehen.
+    const ageGames = () => { for (const g of Object.values(store.chess_games)) g.$createdAt = new Date(Date.now() - 2 * 86400000).toISOString(); };
+    const newGame = async () => { ageGames(); const x = await call(chess, 'CA', { action: 'challenge', convId: 'cc1', color: 'black' }); await call(chess, 'CB', { action: 'accept', gameId: x.b.game.$id }); return x.b.game.$id; };
     const g2 = await newGame();
     assert.equal(store.chess_games[g2].whiteUid, 'CB'); assert.equal(store.chess_games[g2].turnUid, 'CB');
     assert.equal((await call(chess, 'CA', { action: 'respondDraw', gameId: g2, accept: true })).b.error, 'no_draw_offer');
@@ -1072,11 +1074,13 @@ const call = async (fn, caller, body, event) => {
     const g3 = await newGame();
     assert.equal((await call(chess, 'CA', { action: 'resign', gameId: g3 })).s, 200);
     assert.equal(store.chess_games[g3].winnerUid, 'CB');
+    ageGames();
     const g4 = (await call(chess, 'CA', { action: 'challenge', convId: 'cc1' })).b.game.$id;
     assert.equal((await call(chess, 'CB', { action: 'cancel', gameId: g4 })).s, 403);
     assert.equal((await call(chess, 'CB', { action: 'decline', gameId: g4 })).s, 200);
     assert.equal(store.chess_games[g4].status, 'declined');
     // Abgelaufene Herausforderung
+    ageGames();
     const g5 = (await call(chess, 'CA', { action: 'challenge', convId: 'cc1' })).b.game.$id;
     store.chess_games[g5].createdAt = new Date(Date.now() - 8 * 86400000).toISOString();
     assert.equal((await call(chess, 'CB', { action: 'accept', gameId: g5 })).s, 410);
@@ -1105,6 +1109,30 @@ const call = async (fn, caller, body, event) => {
     assert.equal(pushes.length, 0);
     console.log('chess-action Remis/Aufgabe/Verfall/Einfrieren/Push OK');
 
+    // Review 254: Herausfordern/Zurückziehen-Schleife begrenzt, abgelaufene zählen nicht
+    ageGames();
+    for (let i = 0; i < 5; i++) {
+      const x = await call(chess, 'CA', { action: 'challenge', convId: 'cc1' });
+      assert.equal(x.s, 200, JSON.stringify(x));
+      assert.equal((await call(chess, 'CA', { action: 'cancel', gameId: x.b.game.$id })).s, 200);
+    }
+    assert.equal((await call(chess, 'CA', { action: 'challenge', convId: 'cc1' })).b.error, 'too_many_challenges');
+    ageGames();
+    for (const g of Object.values(store.chess_games)) if (g.status === 'active') g.status = 'finished';
+    for (let i = 0; i < 20; i++) {
+      store.chess_games[`old${i}`] = { $id: `old${i}`, convId: 'cc1', orgId: 'oc', status: 'challenged', challengerUid: 'CB',
+        whiteUid: 'CA', blackUid: 'CB', createdAt: new Date(Date.now() - 9 * 86400000).toISOString(),
+        $createdAt: new Date(Date.now() - 9 * 86400000).toISOString() };
+    }
+    assert.equal((await call(chess, 'CA', { action: 'challenge', convId: 'cc1' })).s, 200);
+    // Entfernter Spieler: kein Aufgeben/Zurückziehen mehr
+    const g8 = await newGame();
+    const caMember = Object.values(store.members).find((m) => m.uid === 'CA' && m.orgId === 'oc');
+    caMember.status = 'removed';
+    assert.equal((await call(chess, 'CA', { action: 'resign', gameId: g8 })).s, 403);
+    caMember.status = 'active';
+    console.log('chess-action Limit/Entfernte Review 254 OK');
+
     // self-service/setChessPrefs: Whitelist
     const ssC = load('self-service');
     assert.equal((await call(ssC, 'CA', { action: 'setChessPrefs', prefs: { boardTheme: 'green', showCoordinates: true, evil: 'x' } })).s, 200);
@@ -1112,5 +1140,64 @@ const call = async (fn, caller, body, event) => {
     assert.equal((await call(ssC, 'CA', { action: 'setChessPrefs', prefs: { boardTheme: '<script>' } })).s, 400);
     assert.equal((await call(ssC, 'CA', { action: 'setChessPrefs', prefs: { showLegalMoves: 'yes' } })).s, 400);
     console.log('setChessPrefs OK');
+  }
+
+  // ── Release-Review 254 ────────────────────────────────────────────────────
+  {
+    // Standardname ohne E-Mail
+    const ss254 = load('self-service');
+    const origGet = Users.prototype.get;
+    Users.prototype.get = async (id) => ({ email: `${id}@x.de`, name: '', emailVerification: true });
+    let r = await call(ss254, 'NN1', { action: 'ensureUserDoc' });
+    assert.equal(r.b.user.displayName, 'nn1'); // E-Mail wird kleingeschrieben
+    Users.prototype.get = origGet;
+    // Benachrichtigungen: alte Apps löschen unbekannte Schlüssel nicht
+    store.users.NN1.notificationSettingsJson = JSON.stringify({ chessMovesInterval: 'never', a: true });
+    assert.equal((await call(ss254, 'NN1', { action: 'setNotificationSettings', settings: { a: false } })).s, 200);
+    assert.deepEqual(JSON.parse(store.users.NN1.notificationSettingsJson), { chessMovesInterval: 'never', a: false });
+
+    // on-claim-confirmed: Kind-E-Mail aus allen Member-Docs, auch Orgs außerhalb membershipsJson
+    const occ254 = load('on-claim-confirmed');
+    store.users.EP = { $id: 'EP', displayName: 'Eltern' };
+    store.users.EK = { $id: 'EK', displayName: 'Kind', membershipsJson: JSON.stringify([{ orgId: 'e1', role: 'member' }]) };
+    store.members.e1_EK = { $id: 'e1_EK', orgId: 'e1', uid: 'EK', role: 'member', status: 'active', email: 'k@x.de' };
+    store.members.e2_EK = { $id: 'e2_EK', orgId: 'e2', uid: 'EK', role: 'member', status: 'active', email: 'k@x.de' };
+    store.claim_requests.ek1 = { $id: 'ek1', fromUid: 'EP', toUid: 'EK', status: 'confirmed',
+      $permissions: ['read("user:EP")', 'delete("user:EP")', 'read("user:EK")'] };
+    await call(occ254, null, { ...store.claim_requests.ek1 });
+    for (const id of ['e1_EK', 'e2_EK']) {
+      assert.equal(store.members[id].role, 'child'); assert.equal(store.members[id].email, '');
+    }
+
+    // on-new-message: Systemnachrichten vom Client prüfen
+    const onm254 = load('on-new-message');
+    store.conversations.sg1 = { $id: 'sg1', orgId: 'o9', isGroup: true, status: 'approved', participantUids: ['A', 'F'] };
+    store.members.o9_A = { $id: 'o9_A', orgId: 'o9', uid: 'A', role: 'admin', status: 'active', displayName: 'Anna' };
+    store.members.o9_F = { $id: 'o9_F', orgId: 'o9', uid: 'F', role: 'member', status: 'active', displayName: 'Fritz' };
+    const cperms = ['read("team:sg1")', 'read("user:A")', 'update("user:A")', 'delete("user:A")'];
+    const sysMsg = (id, extra) => ({ $id: id, convId: 'sg1', type: 'system', senderUid: 'system', text: '',
+      systemEvent: 'memberAdded', systemActorName: 'Anna', systemTargetName: 'Fritz', $permissions: cperms, ...extra });
+    for (const [id, extra] of [['sm1', {}], ['sm2', { systemEvent: 'chessResult' }], ['sm3', { systemTargetName: 'Treffen am Bahnhof?' }],
+      ['sm4', { text: 'hallo' }], ['sm5', { type: 'text' }], ['sm6', { systemActorName: 'Fritz' }], ['sm7', { $permissions: ['read("team:sg1")'], systemEvent: 'chessResult' }]]) {
+      store.chat_messages[id] = sysMsg(id, extra);
+      await call(onm254, null, { ...store.chat_messages[id] }, 'x.create');
+    }
+    assert.ok(store.chat_messages.sm1, 'gültiger Gruppen-Hinweis bleibt');
+    for (const id of ['sm2', 'sm3', 'sm4', 'sm5', 'sm6']) assert.ok(!store.chat_messages[id], `${id} gelöscht`);
+    assert.ok(store.chat_messages.sm7, 'Server-Hinweis (ohne user:-ACL) bleibt');
+
+    // sync-supervisor-team: Wiederbeitritt → zurück in bestehende Chat-Teams
+    const sst254 = load('sync-supervisor-team');
+    store.organizations.rj = { $id: 'rj', memberUids: [] };
+    store.conversations.rj1 = { $id: 'rj1', orgId: 'rj', status: 'approved', participantUids: ['RJ', 'RX'], guardianUids: [] };
+    store.conversations.rj2 = { $id: 'rj2', orgId: 'rj', status: 'pending', participantUids: ['RJ', 'RY'], guardianUids: [] };
+    store.conversations.rj3 = { $id: 'rj3', orgId: 'rj', status: 'pending', participantUids: ['RZ', 'RW'], guardianUids: ['RJ'] };
+    teamsStore.rj1 = new Set(['RX']); teamsStore.rj2 = new Set(['RY']); teamsStore.rj3 = new Set([]);
+    store.members.rj_RJ = { $id: 'rj_RJ', orgId: 'rj', uid: 'RJ', role: 'member', status: 'active', guardianUids: [] };
+    await call(sst254, null, { ...store.members.rj_RJ }, 'databases.guardian.collections.members.documents.rj_RJ.create');
+    assert.ok(teamsStore.rj1.has('RJ'), 'genehmigter Chat');
+    assert.ok(!teamsStore.rj2.has('RJ'), 'ausstehender Chat: Teilnehmer nicht ins Team');
+    assert.ok(teamsStore.rj3.has('RJ'), 'Guardian auch bei ausstehendem Chat');
+    console.log('Release-Review 254 (Name, Einstellungen, Claim-E-Mail, Systemnachrichten, Wiederbeitritt) OK');
   }
 })().catch((e) => { console.error('FAIL', e); process.exit(1); });

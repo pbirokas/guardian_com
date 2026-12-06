@@ -5,6 +5,7 @@ import '../../../core/models/notification_settings.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../../organizations/providers/organizations_provider.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/utils/report_errors.dart';
 
 String _intervalLabel(MessageAlertInterval interval, AppLocalizations l) =>
     switch (interval) {
@@ -17,9 +18,13 @@ String _intervalLabel(MessageAlertInterval interval, AppLocalizations l) =>
 class NotificationsScreen extends ConsumerWidget {
   const NotificationsScreen({super.key});
 
-  Future<void> _save(
-      WidgetRef ref, NotificationSettings updated, String uid) async {
-    await ref.read(authServiceProvider).saveNotificationSettings(uid, updated);
+  // Fehler anzeigen statt verschlucken (Release-Review 254: der Schalter
+  // sprang sonst still zurück, ohne Hinweis warum).
+  Future<void> _save(BuildContext context, WidgetRef ref,
+      NotificationSettings updated, String uid) async {
+    await runReportingErrors(context, () async {
+      await ref.read(authServiceProvider).saveNotificationSettings(uid, updated);
+    });
     ref.invalidate(notificationSettingsProvider);
   }
 
@@ -58,7 +63,7 @@ class NotificationsScreen extends ConsumerWidget {
               groupValue: settings.newMessagesInterval,
               onChanged: (v) {
                 if (v != null && uid != null) {
-                  _save(ref, settings.copyWith(newMessagesInterval: v), uid);
+                  _save(context, ref, settings.copyWith(newMessagesInterval: v), uid);
                 }
               },
               child: Column(
@@ -78,7 +83,7 @@ class NotificationsScreen extends ConsumerWidget {
               value: settings.chatRequests,
               onChanged: uid == null
                   ? null
-                  : (v) => _save(ref, settings.copyWith(chatRequests: v), uid),
+                  : (v) => _save(context, ref, settings.copyWith(chatRequests: v), uid),
             ),
             const Divider(),
             _SectionHeader(l.organizations),
@@ -89,7 +94,7 @@ class NotificationsScreen extends ConsumerWidget {
               onChanged: uid == null
                   ? null
                   : (v) =>
-                      _save(ref, settings.copyWith(memberInvites: v), uid),
+                      _save(context, ref, settings.copyWith(memberInvites: v), uid),
             ),
             SwitchListTile(
               title: Text(l.orgChanges),
@@ -97,7 +102,7 @@ class NotificationsScreen extends ConsumerWidget {
               value: settings.orgUpdates,
               onChanged: uid == null
                   ? null
-                  : (v) => _save(ref, settings.copyWith(orgUpdates: v), uid),
+                  : (v) => _save(context, ref, settings.copyWith(orgUpdates: v), uid),
             ),
             const Divider(),
             _SectionHeader(l.chessTitle),
@@ -110,7 +115,7 @@ class NotificationsScreen extends ConsumerWidget {
               groupValue: settings.chessMovesInterval,
               onChanged: (v) {
                 if (v != null && uid != null) {
-                  _save(ref, settings.copyWith(chessMovesInterval: v), uid);
+                  _save(context, ref, settings.copyWith(chessMovesInterval: v), uid);
                 }
               },
               child: Column(

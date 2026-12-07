@@ -145,4 +145,30 @@ Vorab: `main` hat seit dem Branch-Abzweig (`6187b8c`) keine Function geändert (
 
 Alle Builds `ready` (6–7 s) auf `node-16.0`, ohne `EBADENGINE`/`npm ERR`/`SyntaxError`; aktive `deploymentId`, Zeitplan und Event-Trigger jeweils kontrolliert. Die 401-Tests prüfen nur den Start; die SDK-Aufrufe laufen erst bei echter Nutzung (App öffnen → `self-service/setFcmToken` + `sync-media-acl`, Reaktion, Chat-Aktion, Moderation).
 
-**Nächster Schritt:** Am 2026-12-07 den 07:00-Bericht und die Executions der Welle-3-Functions auf den neuen Deployments ansehen (mindestens `self-service`, `sync-media-acl` und der Zeitplan-Lauf von `cleanup-old-messages` sollten dann echt gelaufen sein). Danach Welle 4 einzeln: `sync-supervisor-team`, `sync-conversation-permissions`, `on-new-message`, `mark-as-read`.
+**Beobachtung bis 2026-12-07:** Seit dem Welle-3-Deploy keine fehlgeschlagene Execution, über alle Functions. Echt auf den 26.1-Deployments gelaufen: `cleanup-old-messages` (Zeitplan), `sync-media-acl` (16×), `conversation-action`, `moderate-message`, `set-reaction`, `on-member-guardians-changed`.
+
+### Zurückgesetzt durch Deploys aus `main` — 2026-12-06
+
+PR #31 (Schach) und PR #32 (Release-Review 254) wurden am 2026-12-06 aus `main` deployt, also mit node-appwrite **14.2**. Das hat die 26.1-Deployments ersetzt (erkennbar im Build-Log: `added 2 packages` statt 4):
+
+- 11:59 UTC: `org-action`
+- 17:58 UTC: `admin-member-action`, `self-service`, `delete-account`, `on-claim-confirmed`, außerdem `on-new-message` und `sync-supervisor-team` (Welle 4, liefen ohnehin auf 14.2)
+- neu auf 14.2: `chess-action`
+
+Behoben durch Merge von `main` in diesen Branch (`3177593`, Konflikt nur im Mock-Test; `chess-action` ebenfalls auf 26.1.0). Danach ist der Function-Code identisch mit `main`; nur `package.json`/Lockfiles unterscheiden sich. **Ab jetzt nur noch aus diesem Branch (bzw. nach dem Merge aus `main`) deployen, sonst wiederholt sich das.**
+
+### Nachdeploy — 2026-12-07 (live)
+
+Deploy ca. 07:35 UTC aus `3177593`.
+
+| Function | neues Deployment | Rollback auf (Stand `main`, 14.2) | Test |
+|---|---|---|---|
+| `on-claim-confirmed` | `6b1661f015d6c7074bbf` | `6b15a23bf065eb18e311` | nur Build (Event) |
+| `delete-account` | `6b1661fb3dfd80b80351` | `6b15a26ecec0febff4a3` | Aufruf ohne Nutzer: 401 in 1,5 s |
+| `org-action` | `6b16620646e210f8e947` | `6b154e2e383065532ba5` | Aufruf ohne Nutzer: 401 in 0,9 s |
+| `admin-member-action` | `6b166211561031452934` | `6b15a268f02f15ec6f43` | Aufruf ohne Nutzer: 401 in 1,3 s |
+| `self-service` | `6b16621c6850427d6bd5` | `6b15a2631da21fa97a95` | Aufruf ohne Nutzer: 401 in 1,3 s |
+
+Alle Builds `ready` auf `node-16.0`, Logs ohne `EBADENGINE`/`npm ERR`/`SyntaxError`, aktive `deploymentId` jeweils kontrolliert. `org-action`, `admin-member-action` und `self-service` installieren wieder 4 Pakete (26.1).
+
+**Nächster Schritt:** `chess-action` auf 26.1 deployen. Danach Welle 4 einzeln: `sync-supervisor-team`, `sync-conversation-permissions`, `on-new-message`, `mark-as-read`.

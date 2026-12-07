@@ -1,4 +1,4 @@
-﻿const { Client, Databases, Query } = require('node-appwrite');
+﻿const { Client, TablesDB, Query } = require('node-appwrite');
 
 const DB_ID = 'guardian';
 const COL_USERS = 'users';
@@ -15,7 +15,7 @@ module.exports = async ({ req, res, log, error }) => {
     .setProject(process.env.APPWRITE_FUNCTION_PROJECT_ID)
     .setKey(process.env.APPWRITE_API_KEY);
 
-  const db = new Databases(client);
+  const db = new TablesDB(client);
 
   let body = req.body ?? {};
   if (typeof body === 'string') {
@@ -33,7 +33,7 @@ module.exports = async ({ req, res, log, error }) => {
   // Kind-Doc laden und Eltern-Kind-Beziehung prüfen
   let childData;
   try {
-    childData = await db.getDocument(DB_ID, COL_USERS, childUid);
+    childData = await db.getRow(DB_ID, COL_USERS, childUid);
   } catch (_) {
     return res.json({ error: 'Child not found' }, 404);
   }
@@ -49,12 +49,12 @@ module.exports = async ({ req, res, log, error }) => {
   const cutoffIso = cutoff.toISOString();
 
   // Alle Conversations des Kindes laden (kein Index auf participantUids → Query.contains)
-  const convsResult = await db.listDocuments(DB_ID, COL_CONVERSATIONS, [
+  const convsResult = await db.listRows(DB_ID, COL_CONVERSATIONS, [
     Query.contains('participantUids', childUid),
     Query.limit(200),
   ]);
 
-  if (convsResult.documents.length === 0) {
+  if (convsResult.rows.length === 0) {
     return res.json({
       childUid,
       childName: childData.displayName || childData.email || '',
@@ -66,7 +66,7 @@ module.exports = async ({ req, res, log, error }) => {
 
   // Nach orgId gruppieren
   const orgConvMap = {};
-  for (const conv of convsResult.documents) {
+  for (const conv of convsResult.rows) {
     if (!conv.orgId) continue;
     (orgConvMap[conv.orgId] ??= []).push(conv);
   }
@@ -75,7 +75,7 @@ module.exports = async ({ req, res, log, error }) => {
 
   // Org-Namen laden
   const orgDocs = await Promise.all(
-    orgIds.map((id) => db.getDocument(DB_ID, COL_ORGANIZATIONS, id).catch(() => null))
+    orgIds.map((id) => db.getRow(DB_ID, COL_ORGANIZATIONS, id).catch(() => null))
   );
   const orgNameMap = Object.fromEntries(
     orgIds.map((id, i) => [id, orgDocs[i]?.name || id])
@@ -83,7 +83,7 @@ module.exports = async ({ req, res, log, error }) => {
 
   // User-Namen für 1:1-Chat-Fallback vorbereiten
   const unresolvedUids = [...new Set(
-    convsResult.documents
+    convsResult.rows
       .filter((d) => {
         if (d.isGroup) return false;
         const names = d.personalNamesJson ? JSON.parse(d.personalNamesJson) : {};
@@ -93,7 +93,7 @@ module.exports = async ({ req, res, log, error }) => {
       .filter(Boolean),
   )];
   const peerDocs = await Promise.all(
-    unresolvedUids.map((id) => db.getDocument(DB_ID, COL_USERS, id).catch(() => null))
+    unresolvedUids.map((id) => db.getRow(DB_ID, COL_USERS, id).catch(() => null))
   );
   const userNameCache = Object.fromEntries(
     unresolvedUids.map((id, i) => [
@@ -103,21 +103,21 @@ module.exports = async ({ req, res, log, error }) => {
   );
 
   // Alle Nachrichten für alle Conversations in einer Batch-Query
-  const allConvIds = convsResult.documents.map((c) => c.$id);
+  const allConvIds = convsResult.rows.map((c) => c.$id);
   const BATCH = 100; // Appwrite Query.equal array limit
   const allMsgDocs = [];
   for (let i = 0; i < allConvIds.length; i += BATCH) {
     const batchIds = allConvIds.slice(i, i + BATCH);
     let offset = 0;
     for (let page = 0; page < 20; page++) {
-      const snap = await db.listDocuments(DB_ID, COL_MESSAGES, [
+      const snap = await db.listRows(DB_ID, COL_MESSAGES, [
         Query.equal('convId', batchIds),
         Query.greaterThanEqual('sentAt', cutoffIso),
         Query.limit(500),
         Query.offset(offset),
       ]);
-      allMsgDocs.push(...snap.documents);
-      if (snap.documents.length < 500) break;
+      allMsgDocs.push(...snap.rows);
+      if (snap.rows.length < 500) break;
       offset += 500;
     }
   }

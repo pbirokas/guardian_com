@@ -1308,7 +1308,10 @@ const call = async (fn, caller, body, event) => {
 // Functions, die schon auf TablesDB umgestellt sind (Fahrplan Schritt 4,
 // docs/ops/functions-tablesdb.md). Mit jeder Welle ergänzen. Der Wächter schlägt fehl,
 // wenn eine davon wieder die alte Databases-Schnittstelle nutzt (z. B. durch einen Merge).
-const TABLESDB_FUNCTIONS = [];
+const TABLESDB_FUNCTIONS = [
+  // Welle 1
+  'cleanup-expired-announcements', 'cleanup-expired-polls', 'cleanup-old-messages', 'send-scheduled-messages', 'get-child-summary',
+];
 
 function tablesDbGuard() {
   const fs = require('fs');

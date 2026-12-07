@@ -186,4 +186,8 @@ Einzeln deployt (ca. 07:50–08:10 UTC) aus `4083a8f`; vorab geprüft, dass `mai
 
 Alle Builds `ready` auf `node-16.0`, Logs ohne `EBADENGINE`/`npm ERR`/`SyntaxError`, aktive `deploymentId` jeweils kontrolliert. `mark-as-read` erst nach dem echten Lauf von `on-new-message` und `sync-conversation-permissions` deployt.
 
-**Damit laufen alle 31 Functions auf node-appwrite 26.1.0.** Offen: `sync-supervisor-team` in den nächsten Tagen bei einem echten Member-Ereignis beobachten (Rolle, Beitritt, Austritt), außerdem die 07:00-Berichte. Bis `main` diesen Branch enthält, Functions nur aus diesem Branch deployen.
+**Damit laufen alle 31 Functions auf node-appwrite 26.1.0.**
+
+**Admin-Test 2026-12-07 ~08:17 UTC** (Rollen und Admin-Übergabe in einer Org, alle auf 26.1-Deployments, keine fehlgeschlagene Execution): `admin-member-action/updateRole` 2× 200 (member → moderator, moderator → member), daraufhin `sync-supervisor-team` 2× 204: neuer Moderator ins `sup_`-Team und in die Conv-Teams, abgestufter aus `sup_` und den Teams entfernt, in denen er nicht Teilnehmer ist. Ist-Abgleich danach: `sup_`-Team = aktive Admins/Mods, alle 5 Conv-Teams der Org = Soll (Teilnehmer + Guardians + Aufsicht). Außerdem `org-action` 2× 200, `on-org-admin-transferred` 2× 204, `on-member-guardians-changed` 2× 204, `sync-media-acl` 6× 204, `delete-account` 200.
+
+Offen: nur noch die 07:00-Berichte der nächsten Tage. Bis `main` diesen Branch enthält, Functions nur aus diesem Branch deployen.

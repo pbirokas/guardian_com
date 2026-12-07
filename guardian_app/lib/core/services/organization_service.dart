@@ -22,12 +22,12 @@ class OrganizationService {
     // Ungenutzt seit createOrganization serverseitig läuft (Server liest die
     // E-Mail aus dem users-Doc); bleibt für die Provider-Signatur.
     String? email,
-  })  : _db = Databases(client),
+  })  : _db = TablesDB(client),
         _functions = Functions(client),
         _broadcaster = broadcaster,
         _uid = uid;
 
-  final Databases _db;
+  final TablesDB _db;
   final Functions _functions;
   final RealtimeBroadcaster _broadcaster;
   final String _uid;
@@ -58,12 +58,12 @@ class OrganizationService {
     Future<void> reload() async {
       if (ctrl.isClosed) return;
       try {
-        final result = await _db.listDocuments(
+        final result = await _db.listRows(
           databaseId: _dbId,
-          collectionId: collectionId,
+          tableId: collectionId,
           queries: [...queries, Query.limit(500)],
         );
-        final items = result.documents
+        final items = result.rows
             .map((d) => fromDoc({r'$id': d.$id, ...d.data}))
             .toList();
         if (!ctrl.isClosed) ctrl.add(items);
@@ -145,13 +145,13 @@ class OrganizationService {
     Future<void> reload() async {
       if (ctrl.isClosed) return;
       try {
-        final result = await _db.listDocuments(
+        final result = await _db.listRows(
           databaseId: _dbId,
-          collectionId: _colOrgs,
+          tableId: _colOrgs,
           queries: [Query.contains('memberUids', [_uid]), Query.limit(500)],
         );
         if (!ctrl.isClosed) {
-          ctrl.add(result.documents
+          ctrl.add(result.rows
               .map((d) => Organization.fromAppwrite({r'$id': d.$id, ...d.data}))
               .toList());
         }
@@ -190,8 +190,8 @@ class OrganizationService {
     Future<void> reload() async {
       if (ctrl.isClosed) return;
       try {
-        final doc = await _db.getDocument(
-            databaseId: _dbId, collectionId: _colOrgs, documentId: orgId);
+        final doc = await _db.getRow(
+            databaseId: _dbId, tableId: _colOrgs, rowId: orgId);
         if (!ctrl.isClosed) {
           ctrl.add(Organization.fromAppwrite({r'$id': doc.$id, ...doc.data}));
         }
@@ -325,10 +325,10 @@ class OrganizationService {
   }
 
   Future<void> cancelInvitation(String inviteId) async {
-    await _db.updateDocument(
+    await _db.updateRow(
         databaseId: _dbId,
-        collectionId: _colInvitations,
-        documentId: inviteId,
+        tableId: _colInvitations,
+        rowId: inviteId,
         data: {'status': 'cancelled'});
   }
 
@@ -381,37 +381,37 @@ class OrganizationService {
   // ── Adressbuch ─────────────────────────────────────────────────────────────
 
   Future<List<OrgMember>> getAddressBook(String excludeOrgId) async {
-    final userDoc = await _db.getDocument(
-        databaseId: _dbId, collectionId: 'users', documentId: _uid);
+    final userDoc = await _db.getRow(
+        databaseId: _dbId, tableId: 'users', rowId: _uid);
     final membershipsJson = userDoc.data['membershipsJson'] as String?;
     if (membershipsJson == null || membershipsJson.isEmpty) return [];
     final memberships =
         List<Map<String, dynamic>>.from(_decodeMemberships(membershipsJson));
 
     // Aktuelle Org-Mitglieder ermitteln (zum Ausschluss)
-    final currentOrgResult = await _db.listDocuments(
+    final currentOrgResult = await _db.listRows(
       databaseId: _dbId,
-      collectionId: _colMembers,
+      tableId: _colMembers,
       queries: [Query.equal('orgId', excludeOrgId), Query.limit(500)],
     );
     final currentOrgUids =
-        currentOrgResult.documents.map((d) => d.data['uid'] as String).toSet();
+        currentOrgResult.rows.map((d) => d.data['uid'] as String).toSet();
 
     final Map<String, OrgMember> result = {};
     for (final m in memberships) {
       final orgId = m['orgId'] as String?;
       if (orgId == null || orgId == excludeOrgId) continue;
       try {
-        final snap = await _db.listDocuments(
+        final snap = await _db.listRows(
           databaseId: _dbId,
-          collectionId: _colMembers,
+          tableId: _colMembers,
           queries: [
             Query.equal('orgId', orgId),
             Query.equal('status', 'active'),
             Query.limit(200),
           ],
         );
-        for (final doc in snap.documents) {
+        for (final doc in snap.rows) {
           final uid = doc.data['uid'] as String;
           if (uid == _uid || currentOrgUids.contains(uid)) continue;
           result.putIfAbsent(uid,
@@ -578,10 +578,10 @@ class OrganizationService {
     Future<void> reload() async {
       if (ctrl == null || ctrl.isClosed) return;
       try {
-        final doc = await _db.getDocument(
+        final doc = await _db.getRow(
             databaseId: _dbId,
-            collectionId: _colMembers,
-            documentId: memberId);
+            tableId: _colMembers,
+            rowId: memberId);
         final name = doc.data['messageAlertInterval'] as String?;
         final interval = MessageAlertInterval.values
                 .where((e) => e.name == name)
@@ -614,10 +614,10 @@ class OrganizationService {
   /// für Clients nicht lesbar (Phase 3 der Collection-Härtung).
   Future<String> getMemberDisplayName(String orgId, String uid) async {
     try {
-      final doc = await _db.getDocument(
+      final doc = await _db.getRow(
           databaseId: _dbId,
-          collectionId: _colMembers,
-          documentId: '${orgId}_$uid');
+          tableId: _colMembers,
+          rowId: '${orgId}_$uid');
       final name = doc.data['displayName'] as String?;
       return (name == null || name.isEmpty) ? uid : name;
     } catch (_) {

@@ -4,7 +4,7 @@ import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
-import 'package:appwrite/appwrite.dart' show Account, Databases;
+import 'package:appwrite/appwrite.dart' show Account, TablesDB;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'core/appwrite_client.dart';
@@ -208,7 +208,7 @@ class _GuardianAppState extends ConsumerState<GuardianApp>
                   .createJWT(duration: MediaAuth.jwtDuration))
               .jwt);
         }
-        NotificationService().initialize(Databases(client), user.uid);
+        NotificationService().initialize(TablesDB(client), user.uid);
         if (_isDesktop) DesktopNotificationService().startListening(client, broadcaster, user.uid);
         // Cold-Start via Share: wenn die App über "Teilen" gestartet wurde,
         // war Auth beim ersten _checkForSharedData()-Aufruf noch nicht geladen.

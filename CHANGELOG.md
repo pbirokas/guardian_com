@@ -4,9 +4,10 @@ Alle nennenswerten Änderungen an diesem Projekt werden hier dokumentiert.
 
 ---
 
-## Unveröffentlicht
+## 2026-12-07
 
 - **Geplante Nachrichten kommen zuverlässig an.** Bisher hat die App eine geplante Nachricht nur verschickt, wenn genau dieser Chat zur geplanten Zeit geöffnet war — sonst blieb sie liegen. Jetzt verschickt der Server sie (Function `send-scheduled-messages`, jede Minute), auch wenn die App geschlossen ist. Die Nachricht kommt spätestens etwa 3 Minuten nach der geplanten Zeit an, mit Push und Elternhinweisen wie jede andere Nachricht. Ist der Chat zur geplanten Zeit nicht mehr freigegeben (archiviert, abgelehnt, gelöscht) oder gehört man ihm nicht mehr an, wird die geplante Nachricht verworfen statt gesendet; ebenso, wenn sie schon über 7 Tage überfällig ist.
+- **Technik: Die App liest und schreibt Daten über die neue Appwrite-Schnittstelle (TablesDB).** Die bisherige Schnittstelle (Collections/Documents) ist seit Appwrite 1.8 veraltet; die Umstellung bereitet das Upgrade auf Appwrite 2.x vor. Für Nutzer ändert sich nichts Sichtbares. Push-Benachrichtigungen und Live-Aktualisierungen laufen unverändert weiter, weil der Server für beide Schnittstellen dieselben Ereignisse auslöst; geprüft wird das mit `appwrite/check-tablesdb-events.mjs`, das nach jedem Server-Upgrade erneut laufen soll.
 
 ## 2.2.0 — 2026-12-06
 

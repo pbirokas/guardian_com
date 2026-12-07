@@ -18,14 +18,14 @@ class ChatService {
     required RealtimeBroadcaster broadcaster,
     required String uid,
     required String displayName,
-  })  : _db = Databases(client),
+  })  : _db = TablesDB(client),
         _storage = Storage(client),
         _functions = Functions(client),
         _broadcaster = broadcaster,
         _uid = uid,
         _displayName = displayName;
 
-  final Databases _db;
+  final TablesDB _db;
   final Storage _storage;
   final Functions _functions;
   final RealtimeBroadcaster _broadcaster;
@@ -105,12 +105,12 @@ class ChatService {
     Future<void> reload() async {
       if (ctrl.isClosed) return;
       try {
-        final result = await _db.listDocuments(
+        final result = await _db.listRows(
           databaseId: _dbId,
-          collectionId: collectionId,
+          tableId: collectionId,
           queries: [...queries, Query.limit(limit)],
         );
-        var items = result.documents
+        var items = result.rows
             .map((d) => fromDoc({r'$id': d.$id, ...d.data}))
             .toList();
         if (sort != null) items.sort(sort);
@@ -144,10 +144,10 @@ class ChatService {
     Future<void> reload() async {
       if (ctrl.isClosed) return;
       try {
-        final doc = await _db.getDocument(
+        final doc = await _db.getRow(
             databaseId: _dbId,
-            collectionId: collectionId,
-            documentId: docId);
+            tableId: collectionId,
+            rowId: docId);
         if (!ctrl.isClosed) {
           ctrl.add(fromDoc({r'$id': doc.$id, ...doc.data}));
         }
@@ -299,13 +299,13 @@ class ChatService {
     Future<void> reload() async {
       if (ctrl.isClosed) return;
       try {
-        final result = await _db.listDocuments(
+        final result = await _db.listRows(
           databaseId: _dbId,
-          collectionId: _colReceipts,
+          tableId: _colReceipts,
           queries: [Query.equal('uid', _uid), Query.limit(500)],
         );
         final map = <String, DateTime>{};
-        for (final doc in result.documents) {
+        for (final doc in result.rows) {
           final convId = doc.data['convId'] as String?;
           final readAtRaw = doc.data['readAt'] as String?;
           if (convId != null && readAtRaw != null) {
@@ -354,13 +354,13 @@ class ChatService {
     Future<void> reload() async {
       if (ctrl.isClosed) return;
       try {
-        final result = await _db.listDocuments(
+        final result = await _db.listRows(
           databaseId: _dbId,
-          collectionId: _colReceipts,
+          tableId: _colReceipts,
           queries: [Query.equal('convId', convId), Query.limit(500)],
         );
         map.clear();
-        for (final doc in result.documents) {
+        for (final doc in result.rows) {
           final uid = doc.data['uid'] as String?;
           final readAt = parse(doc.data['readAt']);
           if (uid != null && uid != _uid && readAt != null) map[uid] = readAt;
@@ -584,8 +584,8 @@ class ChatService {
   // ── Nachrichten ────────────────────────────────────────────────────────────
 
   Future<String> _getOrgId(String convId) async {
-    final doc = await _db.getDocument(
-        databaseId: _dbId, collectionId: _colConvs, documentId: convId);
+    final doc = await _db.getRow(
+        databaseId: _dbId, tableId: _colConvs, rowId: convId);
     return doc.data['orgId'] as String? ?? '';
   }
 
@@ -621,10 +621,10 @@ class ChatService {
       replyToSenderName: replyToSenderName,
       replyToText: replyToText,
     );
-    await _db.createDocument(
+    await _db.createRow(
       databaseId: _dbId,
-      collectionId: _colMessages,
-      documentId: msgId,
+      tableId: _colMessages,
+      rowId: msgId,
       data: {...msg.toAppwrite(), 'convId': convId, 'orgId': orgId},
       permissions: _msgPerms(convId),
     );
@@ -634,10 +634,10 @@ class ChatService {
   /// [moderateMessage] (serverseitig).
   Future<void> editMessage(
       String convId, String messageId, String newText) async {
-    await _db.updateDocument(
+    await _db.updateRow(
         databaseId: _dbId,
-        collectionId: _colMessages,
-        documentId: messageId,
+        tableId: _colMessages,
+        rowId: messageId,
         data: {
           'text': newText,
           'editedAt': DateTime.now().toUtc().toIso8601String(),
@@ -691,10 +691,10 @@ class ChatService {
   /// Markiert die EIGENE Nachricht als gelöscht (Autor, per Dokument-ACL).
   /// Fremde Nachrichten → [moderateSoftDeleteMessage].
   Future<void> softDeleteMessage(String convId, String messageId) async {
-    await _db.updateDocument(
+    await _db.updateRow(
         databaseId: _dbId,
-        collectionId: _colMessages,
-        documentId: messageId,
+        tableId: _colMessages,
+        rowId: messageId,
         data: {
           'deletedAt': DateTime.now().toUtc().toIso8601String(),
           'deletedBy': _uid,
@@ -702,10 +702,10 @@ class ChatService {
   }
 
   Future<void> undoDeleteMessage(String convId, String messageId) async {
-    await _db.updateDocument(
+    await _db.updateRow(
         databaseId: _dbId,
-        collectionId: _colMessages,
-        documentId: messageId,
+        tableId: _colMessages,
+        rowId: messageId,
         data: {'deletedAt': null, 'deletedBy': null});
   }
 
@@ -783,10 +783,10 @@ class ChatService {
       audioUrl: audioUrl,
       audioDurationMs: durationMs,
     );
-    await _db.createDocument(
+    await _db.createRow(
       databaseId: _dbId,
-      collectionId: _colMessages,
-      documentId: msgId,
+      tableId: _colMessages,
+      rowId: msgId,
       data: {...msg.toAppwrite(), 'convId': convId, 'orgId': orgId},
       permissions: _msgPerms(convId),
     );
@@ -837,10 +837,10 @@ class ChatService {
         imageUrls: urls.length > 1 ? urls : const [],
         isGif: isGif,
       );
-      await _db.createDocument(
+      await _db.createRow(
         databaseId: _dbId,
-        collectionId: _colMessages,
-        documentId: msgId,
+        tableId: _colMessages,
+        rowId: msgId,
         data: {...msg.toAppwrite(), 'convId': convId, 'orgId': orgId},
         permissions: _msgPerms(convId),
       );
@@ -913,10 +913,10 @@ class ChatService {
       fileName: fileName,
       fileSizeBytes: fileSize,
     );
-    await _db.createDocument(
+    await _db.createRow(
       databaseId: _dbId,
-      collectionId: _colMessages,
-      documentId: msgId,
+      tableId: _colMessages,
+      rowId: msgId,
       data: {...msg.toAppwrite(), 'convId': convId, 'orgId': orgId},
       permissions: _msgPerms(convId),
     );
@@ -959,10 +959,10 @@ class ChatService {
         ? '📊 ${question.substring(0, 60)}…'
         : '📊 $question';
 
-    await _db.createDocument(
+    await _db.createRow(
       databaseId: _dbId,
-      collectionId: _colPolls,
-      documentId: pollId,
+      tableId: _colPolls,
+      rowId: pollId,
       data: {...poll.toAppwrite(), 'orgId': orgId},
       permissions: _pollPerms(convId),
     );
@@ -974,18 +974,18 @@ class ChatService {
       sentAt: DateTime.now().toUtc(),
       pollId: pollId,
     );
-    await _db.createDocument(
+    await _db.createRow(
       databaseId: _dbId,
-      collectionId: _colMessages,
-      documentId: msgId,
+      tableId: _colMessages,
+      rowId: msgId,
       data: {...msg.toAppwrite(), 'convId': convId, 'orgId': orgId},
       permissions: _msgPerms(convId),
     );
   }
 
   Future<void> castVote(String convId, String pollId, String optionId) async {
-    final doc = await _db.getDocument(
-        databaseId: _dbId, collectionId: _colPolls, documentId: pollId);
+    final doc = await _db.getRow(
+        databaseId: _dbId, tableId: _colPolls, rowId: pollId);
     final poll = Poll.fromAppwrite({r'$id': doc.$id, ...doc.data});
 
     final votes = Map<String, List<String>>.from(
@@ -1016,18 +1016,18 @@ class ChatService {
       }
     }
 
-    await _db.updateDocument(
+    await _db.updateRow(
         databaseId: _dbId,
-        collectionId: _colPolls,
-        documentId: pollId,
+        tableId: _colPolls,
+        rowId: pollId,
         data: {'votesJson': jsonEncode(votes)});
   }
 
   Future<void> closePoll(String convId, String pollId) async {
-    await _db.updateDocument(
+    await _db.updateRow(
         databaseId: _dbId,
-        collectionId: _colPolls,
-        documentId: pollId,
+        tableId: _colPolls,
+        rowId: pollId,
         data: {'isClosed': true});
   }
 
@@ -1058,10 +1058,10 @@ class ChatService {
       scheduledFor: scheduledFor,
       createdAt: DateTime.now().toUtc(),
     );
-    await _db.createDocument(
+    await _db.createRow(
       databaseId: _dbId,
-      collectionId: _colScheduled,
-      documentId: smId,
+      tableId: _colScheduled,
+      rowId: smId,
       data: sm.toAppwrite(),
       // Privater Entwurf des Autors bis zum Versand. Die Function
       // `send-scheduled-messages` macht daraus zur Fälligkeit eine reguläre
@@ -1077,10 +1077,10 @@ class ChatService {
 
   Future<void> deleteScheduledMessage(
       String convId, String scheduledMessageId) async {
-    await _db.deleteDocument(
+    await _db.deleteRow(
         databaseId: _dbId,
-        collectionId: _colScheduled,
-        documentId: scheduledMessageId);
+        tableId: _colScheduled,
+        rowId: scheduledMessageId);
   }
 
   // ── Reports ────────────────────────────────────────────────────────────────
@@ -1091,10 +1091,10 @@ class ChatService {
     required String orgAdminUid,
     required Message message,
   }) async {
-    await _db.createDocument(
+    await _db.createRow(
       databaseId: _dbId,
-      collectionId: _colReports,
-      documentId: ID.unique(),
+      tableId: _colReports,
+      rowId: ID.unique(),
       data: {
         'convId': convId,
         'orgId': orgId,
@@ -1123,8 +1123,8 @@ class ChatService {
   }
 
   Future<void> deleteMessage(String convId, String msgId) async {
-    await _db.deleteDocument(
-        databaseId: _dbId, collectionId: _colMessages, documentId: msgId);
+    await _db.deleteRow(
+        databaseId: _dbId, tableId: _colMessages, rowId: msgId);
   }
 
   /// Markiert eine Meldung als geprüft (Report-ACL: Aufsicht darf updaten).
@@ -1132,10 +1132,10 @@ class ChatService {
   /// beim Update-Event serverseitig neu — der Client schreibt das Org-Dokument
   /// nicht (keine Collection-Level-Update-Rechte).
   Future<void> markReportReviewed(String reportId, String orgId) async {
-    await _db.updateDocument(
+    await _db.updateRow(
         databaseId: _dbId,
-        collectionId: _colReports,
-        documentId: reportId,
+        tableId: _colReports,
+        rowId: reportId,
         data: {'status': 'reviewed'});
   }
 
@@ -1158,10 +1158,10 @@ class ChatService {
       systemActorName: _displayName,
       systemTargetName: targetName,
     );
-    await _db.createDocument(
+    await _db.createRow(
       databaseId: _dbId,
-      collectionId: _colMessages,
-      documentId: msgId,
+      tableId: _colMessages,
+      rowId: msgId,
       data: {...msg.toAppwrite(), 'convId': convId, 'orgId': orgId},
       permissions: _msgPerms(convId),
     );

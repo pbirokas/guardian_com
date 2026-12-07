@@ -18,13 +18,13 @@ class AuthService {
   AuthService(Client client)
       : _client = client,
         _account = Account(client),
-        _db = Databases(client),
+        _db = TablesDB(client),
         _functions = Functions(client),
         _storage = Storage(client);
 
   final Client _client;
   final Account _account;
-  final Databases _db;
+  final TablesDB _db;
   final Functions _functions;
   final Storage _storage;
 
@@ -78,8 +78,8 @@ class AuthService {
       'displayName': displayName,
       'photoUrl': ?photoUrl,
     });
-    final doc = await _db.getDocument(
-        databaseId: _dbId, collectionId: _colUsers, documentId: uid);
+    final doc = await _db.getRow(
+        databaseId: _dbId, tableId: _colUsers, rowId: uid);
     return AppUser.fromAppwrite({r'$id': doc.$id, ...doc.data});
   }
 
@@ -175,10 +175,10 @@ class AuthService {
 
   Future<AppUser> _getOrCreateUserDoc(aw.User account) async {
     try {
-      final doc = await _db.getDocument(
+      final doc = await _db.getRow(
         databaseId: _dbId,
-        collectionId: _colUsers,
-        documentId: account.$id,
+        tableId: _colUsers,
+        rowId: account.$id,
       );
       return AppUser.fromAppwrite({r'$id': doc.$id, ...doc.data});
     } on AppwriteException catch (e) {
@@ -203,8 +203,8 @@ class AuthService {
     Future<void> reload() async {
       if (ctrl.isClosed) return;
       try {
-        final doc = await _db.getDocument(
-            databaseId: _dbId, collectionId: _colUsers, documentId: uid);
+        final doc = await _db.getRow(
+            databaseId: _dbId, tableId: _colUsers, rowId: uid);
         if (!ctrl.isClosed) {
           ctrl.add(AppUser.fromAppwrite({r'$id': doc.$id, ...doc.data}));
         }
@@ -240,10 +240,10 @@ class AuthService {
     Future<void> reload() async {
       if (ctrl.isClosed) return;
       try {
-        final doc = await _db.getDocument(
+        final doc = await _db.getRow(
           databaseId: _dbId,
-          collectionId: _colUsers,
-          documentId: uid,
+          tableId: _colUsers,
+          rowId: uid,
         );
         final raw = doc.data['notificationSettingsJson'] as String?;
         final map = raw != null ? jsonDecode(raw) as Map<String, dynamic>? : null;

@@ -1,13 +1,13 @@
 # Functions auf TablesDB (Fahrplan Schritt 4)
 
-**Stand 2026-12-07: Plan, noch nichts umgesetzt.** Branch `feat/functions-tablesdb`.
+**Stand 2026-12-07: Welle 0 umgesetzt (Mock-Test, SDK-Vertrag, Wächter), noch keine Function umgestellt.** Branch `feat/functions-tablesdb`.
 
 Ziel: Alle Functions und Wartungsskripte lesen und schreiben über `TablesDB` (`listRows`, `getRow` …) statt über `Databases` (`listDocuments`, `getDocument` …). Die alte Schnittstelle ist seit Server 1.8 veraltet. Server 2.x ist der nächste Schritt (Fahrplan Schritt 6), und davor soll nichts mehr an ihr hängen. Die App ist seit PR #29 umgestellt.
 
 ## Ausgangslage
 
 - **SDK:** Alle Functions laufen mit `node-appwrite` 26.1.0 (PR #28). Darin gibt es `TablesDB` schon, ein SDK-Wechsel ist also nicht nötig.
-- **Umfang:** 323 Datenbank-Aufrufe in 30 der 32 Functions, außerdem 26 Wartungsskripte in `appwrite/`. Ohne Datenbank kommen `daily-error-report` und `_shared` aus.
+- **Umfang:** 323 Datenbank-Aufrufe in 31 der 32 Functions (inklusive der `fcm.js`-Kopien), außerdem 26 Wartungsskripte in `appwrite/`. Ohne Datenbank kommt nur `daily-error-report` aus.
 
   | Methode | Aufrufe |
   |---|---|
@@ -40,6 +40,8 @@ Der Umbau ist rein mechanisch. Die Positionsparameter der Row-Methoden haben in 
 
 **Positions- statt Objekt-Parameter:** Das SDK markiert Positionsaufrufe als veraltet, und zwar bei `Databases` genauso wie bei `TablesDB`. Trotzdem werden sie hier beibehalten: Bei 323 Aufrufen bleibt der Diff so eine Umbenennung, die sich Zeile für Zeile prüfen lässt. Entfernt eine künftige SDK-Version die Positionsform, wird das in einem eigenen Schritt umgestellt.
 
+**`fcm.js`:** `functions/_shared/fcm.js` ist die Vorlage für die Push-Hilfe. Kopien davon liegen in 12 Functions (`chess-action`, `delete-account`, `on-child-org-invite`, `on-claim-confirmed`, `on-claim-request`, `on-new-announcement`, `on-new-conversation-request`, `on-new-invitation`, `on-new-message` (mit eigenem `tag`), `on-new-report`, `on-parent-consent`, `on-poll-vote`). Die Kopie bekommt das Datenbank-Objekt aus `main.js` und ruft darauf `getDocument`/`updateDocument` auf. **Sie wird deshalb in derselben Welle wie ihre Function umgestellt**, sonst ruft sie `getDocument` auf einem `TablesDB`-Objekt auf. Die Vorlage `_shared/fcm.js` wird erst in Welle 5 umgestellt, mit der letzten Kopie. Bis dahin weichen die umgestellten Kopien bewusst von ihr ab. Der Mock-Test ersetzt `./fcm` durch einen Stub und prüft die Kopien nicht. Bei Functions mit `fcm.js` gehört zur Live-Prüfung deshalb ein echter Push.
+
 **Nicht ändern:** Trigger-Ereignisse in `appwrite.config.json`, Ereignis-Abfragen im Code (`x-appwrite-event`, z. B. `event.endsWith('.delete')`, `event.includes('.collections.users.')`), Collection-/Tabellen-IDs.
 
 ## Wellen
@@ -60,12 +62,12 @@ Wie bei node-appwrite 26.1 (`docs/ops/node-appwrite-26.md`), aber mit einer Änd
 
 - **Mock-Test** `appwrite/test-functions-mock.cjs`: Das Fake-SDK bekommt eine Klasse `TablesDB` mit `listRows`/`getRow`/`createRow`/`updateRow`/`deleteRow` auf demselben Speicher wie `Databases`. Listen liefern dort `{ total, rows }`. So laufen umgestellte und nicht umgestellte Functions im selben Test.
 - **SDK-Vertrag:** Der Abschnitt mit dem echten SDK im Mock-Test prüft zusätzlich die TablesDB-Requests (Pfad `/tablesdb/{db}/tables/{t}/rows…`, Methode, Body) und die Antwortform (`rows`, `total`).
-- **Wächter:** Der Mock-Test schlägt fehl, wenn eine Function, die laut Liste schon umgestellt ist, wieder `Databases` oder `…Document(` enthält. So setzt ein späterer Merge sie nicht still zurück.
+- **Wächter:** Liste `TABLESDB_FUNCTIONS` im Mock-Test, mit jeder Welle ergänzen. Der Test schlägt fehl, wenn eine der gelisteten Functions in irgendeiner Datei unter `src/` (also auch `fcm.js`) wieder `Databases`, `…Document(`/`…Documents(` oder `.documents` enthält. Kommentare und Ereignisnamen (`…collections.<c>.documents…`) zählen nicht. So setzt ein späterer Merge eine Function nicht still zurück. Außerdem gibt der Test aus, wie viele Functions noch die alte Schnittstelle nutzen.
 - `deploy-functions.js` bleibt unverändert.
 
 ### Ablauf je Welle
 
-1. Umbau auf einem Branch von `main`, danach `node appwrite/test-functions-mock.cjs`.
+1. Umbau auf einem Branch von `main` (inklusive `src/fcm.js`, falls vorhanden). Die Functions in `TABLESDB_FUNCTIONS` eintragen, danach `node appwrite/test-functions-mock.cjs`.
 2. Dry-Run: `node appwrite/deploy-functions.js --only=<ids>`. Danach Deploy mit `--confirm=<projectId>`. Die bisherigen `deploymentId`s werden als Rollback notiert.
 3. Kontrollieren, dass die neue Deployment-ID aktiv ist (bekanntes Problem auf 1.9.x: `activate` greift beim Upload nicht immer).
 4. Echte Prüfung: Die Aktion in der App bzw. den Auslöser ausführen. Dann die Ausführungen auf Status 200/204 und auf Logs ohne Fehler prüfen. Bei Zeitplänen den nächsten Lauf abwarten.
@@ -83,7 +85,7 @@ Wie bei node-appwrite 26.1 (`docs/ops/node-appwrite-26.md`), aber mit einer Änd
 
 | Welle | Datum | PR | Deployments (neu / Rollback) | Prüfung |
 |---|---|---|---|---|
-| 0 | | | – | |
+| 0 | 2026-12-07 | #35 | – | Mock-Test grün: Fake-`TablesDB`, SDK-Vertrag `listRows`/`getRow`/`createRow`/`updateRow`/`deleteRow` (Pfade, Bodys, 404/409), Wächter meldet 0 umgestellt, 31 alt |
 | 1 | | | | |
 | 2 | | | | |
 | 3 | | | | |

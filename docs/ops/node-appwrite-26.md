@@ -173,4 +173,17 @@ Alle Builds `ready` auf `node-16.0`, Logs ohne `EBADENGINE`/`npm ERR`/`SyntaxErr
 
 **`chess-action`** (neu aus `main`, ca. 07:45 UTC): `6b1662b145c43b009176`, Rollback auf `6b15a42f11ab76d51869` (14.2). Build `ready`, Log sauber, aktiv kontrolliert, Variablen (`APPWRITE_*`, `FCM_*`) erhalten, Aufruf ohne Nutzer: 401 in 1,4 s. Die Paketzahl (27) unterscheidet hier nicht zwischen 14.2 und 26.1, weil `google-auth-library` `json-bigint` ohnehin mitbringt; die Version kommt aus dem mitgeschickten `package-lock.json` (26.1.0).
 
-**Nächster Schritt:** Welle 4 einzeln: `sync-supervisor-team`, `sync-conversation-permissions`, `on-new-message`, `mark-as-read`.
+### Welle 4 — 2026-12-07 (live)
+
+Einzeln deployt (ca. 07:50–08:10 UTC) aus `4083a8f`; vorab geprüft, dass `main` an diesen vier Functions keinen Code nach ihrem bisherigen Live-Stand geändert hat (nur das SDK ändert sich).
+
+| Function | neues Deployment | Rollback auf | Test |
+|---|---|---|---|
+| `sync-supervisor-team` | `6b1663327221fa862179` | `6b15a252314253a36b59` | nur Build (Event, Trigger erhalten); noch kein Member-Ereignis |
+| `sync-conversation-permissions` | `6b1665b59c4658b6e065` | `6b1046f3564056c40ebc` | echt: Chat-Update durch Testnachricht, `completed` 204 in 1,6 s |
+| `on-new-message` | `6b166743cd372abfb1f9` | `6b15a2472a216887a22f` | echt: Testnachricht, 3× `FCM OK`, `completed` 204 in 2,2 s; Pushes auf zwei Konten angekommen |
+| `mark-as-read` | `6b166800b1de930506b7` | `6b0ea8f9d4cbd368ba9d` | echt: Chat auf Empfängerkonto geöffnet, 3× `completed` 200, median 0,13 s (alter Deploy: median 0,12 s, max 1,2 s) |
+
+Alle Builds `ready` auf `node-16.0`, Logs ohne `EBADENGINE`/`npm ERR`/`SyntaxError`, aktive `deploymentId` jeweils kontrolliert. `mark-as-read` erst nach dem echten Lauf von `on-new-message` und `sync-conversation-permissions` deployt.
+
+**Damit laufen alle 31 Functions auf node-appwrite 26.1.0.** Offen: `sync-supervisor-team` in den nächsten Tagen bei einem echten Member-Ereignis beobachten (Rolle, Beitritt, Austritt), außerdem die 07:00-Berichte. Bis `main` diesen Branch enthält, Functions nur aus diesem Branch deployen.

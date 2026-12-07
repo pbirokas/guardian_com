@@ -171,4 +171,6 @@ Deploy ca. 07:35 UTC aus `3177593`.
 
 Alle Builds `ready` auf `node-16.0`, Logs ohne `EBADENGINE`/`npm ERR`/`SyntaxError`, aktive `deploymentId` jeweils kontrolliert. `org-action`, `admin-member-action` und `self-service` installieren wieder 4 Pakete (26.1).
 
-**Nächster Schritt:** `chess-action` auf 26.1 deployen. Danach Welle 4 einzeln: `sync-supervisor-team`, `sync-conversation-permissions`, `on-new-message`, `mark-as-read`.
+**`chess-action`** (neu aus `main`, ca. 07:45 UTC): `6b1662b145c43b009176`, Rollback auf `6b15a42f11ab76d51869` (14.2). Build `ready`, Log sauber, aktiv kontrolliert, Variablen (`APPWRITE_*`, `FCM_*`) erhalten, Aufruf ohne Nutzer: 401 in 1,4 s. Die Paketzahl (27) unterscheidet hier nicht zwischen 14.2 und 26.1, weil `google-auth-library` `json-bigint` ohnehin mitbringt; die Version kommt aus dem mitgeschickten `package-lock.json` (26.1.0).
+
+**Nächster Schritt:** Welle 4 einzeln: `sync-supervisor-team`, `sync-conversation-permissions`, `on-new-message`, `mark-as-read`.

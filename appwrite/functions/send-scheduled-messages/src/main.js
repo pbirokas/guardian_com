@@ -44,7 +44,7 @@
  *    erzwingt, kann `SCHEDULED_SEND_GRACE_SECONDS=0` gesetzt werden.
  */
 const crypto = require('crypto');
-const { Client, Databases, Teams, Query, Permission, Role } = require('node-appwrite');
+const { Client, TablesDB, Teams, Query, Permission, Role } = require('node-appwrite');
 
 const DB_ID = 'guardian';
 const COL_SCHEDULED = 'scheduled_messages';
@@ -109,7 +109,7 @@ async function isTeamMember(teams, teamId, uid) {
 async function displayNameOf(db, orgId, uid) {
   for (const [colId, id] of [[COL_MEMBERS, `${orgId}_${uid}`], [COL_USERS, uid]]) {
     try {
-      const d = await db.getDocument(DB_ID, colId, id);
+      const d = await db.getRow(DB_ID, colId, id);
       if (d.displayName) return String(d.displayName).slice(0, 100);
     } catch (e) {
       if (e.code !== 404) throw e;
@@ -135,7 +135,7 @@ async function evaluate(db, teams, draft, now) {
   if (typeof convId !== 'string' || !convId) return { drop: 'no convId' };
   let conv;
   try {
-    conv = await db.getDocument(DB_ID, COL_CONVERSATIONS, convId);
+    conv = await db.getRow(DB_ID, COL_CONVERSATIONS, convId);
   } catch (e) {
     if (e.code === 404) return { drop: `conversation ${convId} not found` };
     throw e;
@@ -159,7 +159,7 @@ async function evaluate(db, teams, draft, now) {
 async function createMessage(db, draft, s, nowIso, log) {
   const msgId = messageIdFor(draft.$id);
   try {
-    await db.createDocument(DB_ID, COL_MESSAGES, msgId, {
+    await db.createRow(DB_ID, COL_MESSAGES, msgId, {
       convId: s.convId,
       orgId: s.orgId,
       senderUid: s.author,
@@ -174,7 +174,7 @@ async function createMessage(db, draft, s, nowIso, log) {
   } catch (e) {
     if (e.code !== 409) throw e;
     // Schon da: nur als gesendet werten, wenn es wirklich diese Nachricht ist.
-    const existing = await db.getDocument(DB_ID, COL_MESSAGES, msgId);
+    const existing = await db.getRow(DB_ID, COL_MESSAGES, msgId);
     const same = existing.convId === s.convId
       && (existing.$permissions ?? []).includes(`delete("user:${s.author}")`);
     if (same) log(`Draft ${draft.$id}: message ${msgId} already exists — deleting draft only`);
@@ -187,7 +187,7 @@ module.exports = async ({ res, log, error }) => {
     .setEndpoint((process.env.APPWRITE_ENDPOINT || '').replace(/^http:\/\//, 'https://'))
     .setProject(process.env.APPWRITE_FUNCTION_PROJECT_ID)
     .setKey(process.env.APPWRITE_API_KEY);
-  const db = new Databases(client);
+  const db = new TablesDB(client);
   const teams = new Teams(client);
 
   const started = Date.now();
@@ -206,9 +206,9 @@ module.exports = async ({ res, log, error }) => {
       Query.limit(PAGE),
     ];
     if (cursor) queries.push(Query.cursorAfter(cursor));
-    const page = await db.listDocuments(DB_ID, COL_SCHEDULED, queries);
-    drafts.push(...page.documents);
-    cursor = page.documents.length === PAGE ? page.documents[PAGE - 1].$id : null;
+    const page = await db.listRows(DB_ID, COL_SCHEDULED, queries);
+    drafts.push(...page.rows);
+    cursor = page.rows.length === PAGE ? page.rows[PAGE - 1].$id : null;
   } while (cursor && drafts.length < MAX_PER_RUN);
 
   let sent = 0;
@@ -224,7 +224,7 @@ module.exports = async ({ res, log, error }) => {
       // Frisch lesen: der Autor kann den Entwurf seit der Liste abgebrochen
       // (gelöscht) haben.
       try {
-        draft = await db.getDocument(DB_ID, COL_SCHEDULED, listed.$id);
+        draft = await db.getRow(DB_ID, COL_SCHEDULED, listed.$id);
       } catch (e) {
         if (e.code === 404) continue;
         throw e;
@@ -245,7 +245,7 @@ module.exports = async ({ res, log, error }) => {
         log(`Draft ${draft.$id} dropped without sending: ${r.drop}`);
         dropped++;
       }
-      await db.deleteDocument(DB_ID, COL_SCHEDULED, draft.$id).catch((e) => {
+      await db.deleteRow(DB_ID, COL_SCHEDULED, draft.$id).catch((e) => {
         if (e.code !== 404) throw e;
       });
     } catch (e) {
@@ -256,7 +256,7 @@ module.exports = async ({ res, log, error }) => {
         // Dauerhafter Fehler (z. B. 400 Attribut ungültig): nicht jede Minute
         // neu versuchen.
         error(`Draft ${draft.$id}: ${e.code} ${e.message} — dropped`);
-        await db.deleteDocument(DB_ID, COL_SCHEDULED, draft.$id).catch(() => {});
+        await db.deleteRow(DB_ID, COL_SCHEDULED, draft.$id).catch(() => {});
         dropped++;
       }
     }

@@ -1,4 +1,4 @@
-﻿const { Client, Databases, Query } = require('node-appwrite');
+﻿const { Client, TablesDB, Query } = require('node-appwrite');
 
 const DB_ID = 'guardian';
 const COL_POLLS = 'polls';
@@ -9,7 +9,7 @@ module.exports = async ({ req, res, log, error }) => {
     .setProject(process.env.APPWRITE_FUNCTION_PROJECT_ID)
     .setKey(process.env.APPWRITE_API_KEY);
 
-  const db = new Databases(client);
+  const db = new TablesDB(client);
 
   // Alle abgelaufenen, noch offenen Polls in einer Query — möglich weil
   // polls jetzt eine flache Collection ist (kein Subcollection-Iterate nötig)
@@ -25,19 +25,19 @@ module.exports = async ({ req, res, log, error }) => {
     ];
     if (cursor) queries.push(Query.cursorAfter(cursor));
 
-    const result = await db.listDocuments(DB_ID, COL_POLLS, queries);
+    const result = await db.listRows(DB_ID, COL_POLLS, queries);
 
-    for (const poll of result.documents) {
+    for (const poll of result.rows) {
       try {
-        await db.updateDocument(DB_ID, COL_POLLS, poll.$id, { isClosed: true });
+        await db.updateRow(DB_ID, COL_POLLS, poll.$id, { isClosed: true });
         totalClosed++;
       } catch (err) {
         error(`Failed to close poll ${poll.$id}: ${err.message}`);
       }
     }
 
-    cursor = result.documents.length === 100
-      ? result.documents[result.documents.length - 1].$id
+    cursor = result.rows.length === 100
+      ? result.rows[result.rows.length - 1].$id
       : null;
   } while (cursor);
 

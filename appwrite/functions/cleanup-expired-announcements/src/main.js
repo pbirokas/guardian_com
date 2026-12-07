@@ -1,4 +1,4 @@
-const { Client, Databases, Query } = require('node-appwrite');
+const { Client, TablesDB, Query } = require('node-appwrite');
 
 const DB_ID = 'guardian';
 const COL = 'announcements';
@@ -28,9 +28,9 @@ async function collectIds(db, queries) {
   do {
     const q = [...queries, Query.limit(100)];
     if (cursor) q.push(Query.cursorAfter(cursor));
-    const result = await withRetry(() => db.listDocuments(DB_ID, COL, q));
-    ids.push(...result.documents.map(d => d.$id));
-    cursor = result.documents.length === 100 ? result.documents.at(-1).$id : null;
+    const result = await withRetry(() => db.listRows(DB_ID, COL, q));
+    ids.push(...result.rows.map(d => d.$id));
+    cursor = result.rows.length === 100 ? result.rows.at(-1).$id : null;
   } while (cursor);
   return ids;
 }
@@ -39,7 +39,7 @@ async function deleteAll(db, ids, label, error) {
   let deleted = 0;
   for (const id of ids) {
     try {
-      await db.deleteDocument(DB_ID, COL, id);
+      await db.deleteRow(DB_ID, COL, id);
       deleted++;
     } catch (err) {
       error(`Failed to delete ${label} ${id}: ${err.message}`);
@@ -54,7 +54,7 @@ module.exports = async ({ req, res, log, error }) => {
     .setProject(process.env.APPWRITE_FUNCTION_PROJECT_ID)
     .setKey(process.env.APPWRITE_API_KEY);
 
-  const db = new Databases(client);
+  const db = new TablesDB(client);
 
   // 24h Karenzzeit: erst nach 24h löschen
   const cutoff = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();

@@ -15,6 +15,8 @@ import '../../features/relationships/screens/child_summary_screen.dart';
 import '../../features/update/update_required_screen.dart';
 import '../providers/app_update_provider.dart';
 import '../layout/split_view.dart';
+import '../../features/chess/screens/chess_game_screen.dart';
+import '../../features/chess/screens/chess_settings_screen.dart';
 import '../widgets/chat_avatar.dart';
 import '../services/app_update_service.dart';
 
@@ -138,6 +140,15 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/settings/privacy',
         builder: (context, state) => const PrivacyScreen(),
+      ),
+      GoRoute(
+        path: '/settings/chess',
+        builder: (context, state) => const ChessSettingsScreen(),
+      ),
+      GoRoute(
+        path: '/chess/:gameId',
+        builder: (context, state) =>
+            ChessGameScreen(gameId: state.pathParameters['gameId']!),
       ),
       GoRoute(
         path: '/relationships',

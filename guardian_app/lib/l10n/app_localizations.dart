@@ -3571,6 +3571,552 @@ abstract class AppLocalizations {
   /// In de, this message translates to:
   /// **'Diese Anfrage ist abgelaufen.'**
   String get claimErrorExpired;
+
+  /// No description provided for @chessTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Schach'**
+  String get chessTitle;
+
+  /// No description provided for @chessEnableTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Schach'**
+  String get chessEnableTitle;
+
+  /// No description provided for @chessEnableSubtitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Mitglieder können Chat-Partner zu einer Partie herausfordern'**
+  String get chessEnableSubtitle;
+
+  /// No description provided for @chessChallengeAction.
+  ///
+  /// In de, this message translates to:
+  /// **'♟ Schach herausfordern'**
+  String get chessChallengeAction;
+
+  /// No description provided for @chessChallengeTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Partie gegen {name}'**
+  String chessChallengeTitle(String name);
+
+  /// No description provided for @chessChooseColor.
+  ///
+  /// In de, this message translates to:
+  /// **'Mit welcher Farbe möchtest du spielen?'**
+  String get chessChooseColor;
+
+  /// No description provided for @chessColorRandom.
+  ///
+  /// In de, this message translates to:
+  /// **'Zufall'**
+  String get chessColorRandom;
+
+  /// No description provided for @chessColorWhite.
+  ///
+  /// In de, this message translates to:
+  /// **'Weiß'**
+  String get chessColorWhite;
+
+  /// No description provided for @chessColorBlack.
+  ///
+  /// In de, this message translates to:
+  /// **'Schwarz'**
+  String get chessColorBlack;
+
+  /// No description provided for @chessChallengeSent.
+  ///
+  /// In de, this message translates to:
+  /// **'Herausforderung gesendet'**
+  String get chessChallengeSent;
+
+  /// No description provided for @chessEmpty.
+  ///
+  /// In de, this message translates to:
+  /// **'Noch keine Partien. Fordere im Mitglieder-Tab jemanden heraus, mit dem du einen Chat hast.'**
+  String get chessEmpty;
+
+  /// No description provided for @chessSectionChallenges.
+  ///
+  /// In de, this message translates to:
+  /// **'Herausforderungen'**
+  String get chessSectionChallenges;
+
+  /// No description provided for @chessSectionSent.
+  ///
+  /// In de, this message translates to:
+  /// **'Gesendete Herausforderungen'**
+  String get chessSectionSent;
+
+  /// No description provided for @chessSectionActive.
+  ///
+  /// In de, this message translates to:
+  /// **'Laufende Partien'**
+  String get chessSectionActive;
+
+  /// No description provided for @chessSectionFinished.
+  ///
+  /// In de, this message translates to:
+  /// **'Beendet'**
+  String get chessSectionFinished;
+
+  /// No description provided for @chessChallengeIncoming.
+  ///
+  /// In de, this message translates to:
+  /// **'Fordert dich heraus – du spielst {color}'**
+  String chessChallengeIncoming(String color);
+
+  /// No description provided for @chessChallengeWaiting.
+  ///
+  /// In de, this message translates to:
+  /// **'Wartet auf Antwort'**
+  String get chessChallengeWaiting;
+
+  /// No description provided for @chessChallengeWaitingFor.
+  ///
+  /// In de, this message translates to:
+  /// **'Warte darauf, dass {name} die Herausforderung annimmt.'**
+  String chessChallengeWaitingFor(String name);
+
+  /// No description provided for @chessAccept.
+  ///
+  /// In de, this message translates to:
+  /// **'Annehmen'**
+  String get chessAccept;
+
+  /// No description provided for @chessDecline.
+  ///
+  /// In de, this message translates to:
+  /// **'Ablehnen'**
+  String get chessDecline;
+
+  /// No description provided for @chessCancelChallenge.
+  ///
+  /// In de, this message translates to:
+  /// **'Zurückziehen'**
+  String get chessCancelChallenge;
+
+  /// No description provided for @chessYourTurn.
+  ///
+  /// In de, this message translates to:
+  /// **'Du bist am Zug'**
+  String get chessYourTurn;
+
+  /// No description provided for @chessTheirTurn.
+  ///
+  /// In de, this message translates to:
+  /// **'{name} ist am Zug'**
+  String chessTheirTurn(String name);
+
+  /// No description provided for @chessToMove.
+  ///
+  /// In de, this message translates to:
+  /// **'am Zug'**
+  String get chessToMove;
+
+  /// No description provided for @chessYou.
+  ///
+  /// In de, this message translates to:
+  /// **'Du'**
+  String get chessYou;
+
+  /// No description provided for @chessVs.
+  ///
+  /// In de, this message translates to:
+  /// **'Schach gegen {name}'**
+  String chessVs(String name);
+
+  /// No description provided for @chessMoveCount.
+  ///
+  /// In de, this message translates to:
+  /// **'{count, plural, =0{noch kein Zug} =1{1 Halbzug} other{{count} Halbzüge}}'**
+  String chessMoveCount(int count);
+
+  /// No description provided for @chessDrawOfferedToYou.
+  ///
+  /// In de, this message translates to:
+  /// **'Remis angeboten'**
+  String get chessDrawOfferedToYou;
+
+  /// No description provided for @chessDrawOfferedBy.
+  ///
+  /// In de, this message translates to:
+  /// **'{name} bietet dir Remis an.'**
+  String chessDrawOfferedBy(String name);
+
+  /// No description provided for @chessDrawOfferSent.
+  ///
+  /// In de, this message translates to:
+  /// **'Du hast Remis angeboten. Ein eigener Zug zieht das Angebot zurück.'**
+  String get chessDrawOfferSent;
+
+  /// No description provided for @chessOfferDraw.
+  ///
+  /// In de, this message translates to:
+  /// **'Remis anbieten'**
+  String get chessOfferDraw;
+
+  /// No description provided for @chessResign.
+  ///
+  /// In de, this message translates to:
+  /// **'Aufgeben'**
+  String get chessResign;
+
+  /// No description provided for @chessResignConfirmTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Partie aufgeben?'**
+  String get chessResignConfirmTitle;
+
+  /// No description provided for @chessResignConfirmBody.
+  ///
+  /// In de, this message translates to:
+  /// **'Dein Gegner gewinnt die Partie. Das lässt sich nicht rückgängig machen.'**
+  String get chessResignConfirmBody;
+
+  /// No description provided for @chessResultWon.
+  ///
+  /// In de, this message translates to:
+  /// **'Gewonnen'**
+  String get chessResultWon;
+
+  /// No description provided for @chessResultLost.
+  ///
+  /// In de, this message translates to:
+  /// **'Verloren'**
+  String get chessResultLost;
+
+  /// No description provided for @chessResultDraw.
+  ///
+  /// In de, this message translates to:
+  /// **'Remis'**
+  String get chessResultDraw;
+
+  /// No description provided for @chessReasonCheckmate.
+  ///
+  /// In de, this message translates to:
+  /// **'Schachmatt'**
+  String get chessReasonCheckmate;
+
+  /// No description provided for @chessReasonStalemate.
+  ///
+  /// In de, this message translates to:
+  /// **'Patt'**
+  String get chessReasonStalemate;
+
+  /// No description provided for @chessReasonInsufficient.
+  ///
+  /// In de, this message translates to:
+  /// **'zu wenig Material'**
+  String get chessReasonInsufficient;
+
+  /// No description provided for @chessReasonThreefold.
+  ///
+  /// In de, this message translates to:
+  /// **'dreifache Wiederholung'**
+  String get chessReasonThreefold;
+
+  /// No description provided for @chessReasonFiftyMoves.
+  ///
+  /// In de, this message translates to:
+  /// **'50-Züge-Regel'**
+  String get chessReasonFiftyMoves;
+
+  /// No description provided for @chessReasonResign.
+  ///
+  /// In de, this message translates to:
+  /// **'Aufgabe'**
+  String get chessReasonResign;
+
+  /// No description provided for @chessReasonAgreement.
+  ///
+  /// In de, this message translates to:
+  /// **'Einigung'**
+  String get chessReasonAgreement;
+
+  /// No description provided for @chessStatusDeclined.
+  ///
+  /// In de, this message translates to:
+  /// **'Die Herausforderung wurde abgelehnt.'**
+  String get chessStatusDeclined;
+
+  /// No description provided for @chessStatusCancelled.
+  ///
+  /// In de, this message translates to:
+  /// **'Die Herausforderung wurde zurückgezogen.'**
+  String get chessStatusCancelled;
+
+  /// No description provided for @chessPromotionTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Umwandeln in …'**
+  String get chessPromotionTitle;
+
+  /// No description provided for @chessGameUnavailable.
+  ///
+  /// In de, this message translates to:
+  /// **'Diese Partie ist nicht (mehr) verfügbar.'**
+  String get chessGameUnavailable;
+
+  /// No description provided for @chessOpenChat.
+  ///
+  /// In de, this message translates to:
+  /// **'Zum Chat'**
+  String get chessOpenChat;
+
+  /// No description provided for @chessOpenGame.
+  ///
+  /// In de, this message translates to:
+  /// **'Zur Partie'**
+  String get chessOpenGame;
+
+  /// No description provided for @chessChatTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Chat'**
+  String get chessChatTitle;
+
+  /// No description provided for @chessChatHint.
+  ///
+  /// In de, this message translates to:
+  /// **'Nachricht'**
+  String get chessChatHint;
+
+  /// No description provided for @chessChatEmpty.
+  ///
+  /// In de, this message translates to:
+  /// **'Noch keine Nachrichten'**
+  String get chessChatEmpty;
+
+  /// No description provided for @chessChatMedia.
+  ///
+  /// In de, this message translates to:
+  /// **'im Chat ansehen'**
+  String get chessChatMedia;
+
+  /// No description provided for @chessChatDeleted.
+  ///
+  /// In de, this message translates to:
+  /// **'Nachricht gelöscht'**
+  String get chessChatDeleted;
+
+  /// No description provided for @chessSend.
+  ///
+  /// In de, this message translates to:
+  /// **'Senden'**
+  String get chessSend;
+
+  /// No description provided for @chessMovesNotification.
+  ///
+  /// In de, this message translates to:
+  /// **'Gegnerische Züge'**
+  String get chessMovesNotification;
+
+  /// No description provided for @chessDesignTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Schach-Design'**
+  String get chessDesignTitle;
+
+  /// No description provided for @chessBoardColors.
+  ///
+  /// In de, this message translates to:
+  /// **'Brettfarbe'**
+  String get chessBoardColors;
+
+  /// No description provided for @chessBoardWood.
+  ///
+  /// In de, this message translates to:
+  /// **'Holz'**
+  String get chessBoardWood;
+
+  /// No description provided for @chessBoardGreen.
+  ///
+  /// In de, this message translates to:
+  /// **'Grün'**
+  String get chessBoardGreen;
+
+  /// No description provided for @chessBoardBlue.
+  ///
+  /// In de, this message translates to:
+  /// **'Blau'**
+  String get chessBoardBlue;
+
+  /// No description provided for @chessBoardGrey.
+  ///
+  /// In de, this message translates to:
+  /// **'Grau'**
+  String get chessBoardGrey;
+
+  /// No description provided for @chessBoardPurple.
+  ///
+  /// In de, this message translates to:
+  /// **'Lila'**
+  String get chessBoardPurple;
+
+  /// No description provided for @chessBoardPink.
+  ///
+  /// In de, this message translates to:
+  /// **'Rosa'**
+  String get chessBoardPink;
+
+  /// No description provided for @chessPieceSetTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Figuren'**
+  String get chessPieceSetTitle;
+
+  /// No description provided for @chessPiecesClassic.
+  ///
+  /// In de, this message translates to:
+  /// **'Klassisch'**
+  String get chessPiecesClassic;
+
+  /// No description provided for @chessPiecesOutline.
+  ///
+  /// In de, this message translates to:
+  /// **'Umriss'**
+  String get chessPiecesOutline;
+
+  /// No description provided for @chessShowCoordinates.
+  ///
+  /// In de, this message translates to:
+  /// **'Koordinaten anzeigen'**
+  String get chessShowCoordinates;
+
+  /// No description provided for @chessShowLegalMoves.
+  ///
+  /// In de, this message translates to:
+  /// **'Mögliche Züge anzeigen'**
+  String get chessShowLegalMoves;
+
+  /// No description provided for @chessShowLegalMovesSubtitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Punkte auf den Feldern, auf die eine Figur ziehen kann'**
+  String get chessShowLegalMovesSubtitle;
+
+  /// No description provided for @chessErrorDisabled.
+  ///
+  /// In de, this message translates to:
+  /// **'Schach ist in dieser Organisation ausgeschaltet.'**
+  String get chessErrorDisabled;
+
+  /// No description provided for @chessErrorNotPlayable.
+  ///
+  /// In de, this message translates to:
+  /// **'Diese Partie kann gerade nicht weitergespielt werden (Chat nicht freigegeben oder Mitglied nicht mehr aktiv).'**
+  String get chessErrorNotPlayable;
+
+  /// No description provided for @chessErrorNotYourTurn.
+  ///
+  /// In de, this message translates to:
+  /// **'Du bist nicht am Zug.'**
+  String get chessErrorNotYourTurn;
+
+  /// No description provided for @chessErrorStale.
+  ///
+  /// In de, this message translates to:
+  /// **'Die Partie hat sich inzwischen geändert – bitte noch einmal ziehen.'**
+  String get chessErrorStale;
+
+  /// No description provided for @chessErrorIllegalMove.
+  ///
+  /// In de, this message translates to:
+  /// **'Dieser Zug ist nicht erlaubt.'**
+  String get chessErrorIllegalMove;
+
+  /// No description provided for @chessErrorChallengeExpired.
+  ///
+  /// In de, this message translates to:
+  /// **'Diese Herausforderung ist abgelaufen.'**
+  String get chessErrorChallengeExpired;
+
+  /// No description provided for @chessErrorTooManyGames.
+  ///
+  /// In de, this message translates to:
+  /// **'Ihr habt schon sehr viele offene Partien. Beendet erst ein paar.'**
+  String get chessErrorTooManyGames;
+
+  /// No description provided for @chessFrozenShort.
+  ///
+  /// In de, this message translates to:
+  /// **'Pausiert'**
+  String get chessFrozenShort;
+
+  /// No description provided for @chessFrozenLong.
+  ///
+  /// In de, this message translates to:
+  /// **'Diese Partie ist pausiert: Der Chat ist nicht freigegeben, Schach ist ausgeschaltet oder ein Spieler ist nicht mehr Mitglied. Aufgeben, Ablehnen und Zurückziehen gehen weiterhin.'**
+  String get chessFrozenLong;
+
+  /// No description provided for @chessChatReadOnly.
+  ///
+  /// In de, this message translates to:
+  /// **'Dieser Chat ist nicht freigegeben – hier kann gerade nicht geschrieben werden.'**
+  String get chessChatReadOnly;
+
+  /// No description provided for @chessErrorGameClosed.
+  ///
+  /// In de, this message translates to:
+  /// **'Diese Partie bzw. Herausforderung ist nicht mehr offen.'**
+  String get chessErrorGameClosed;
+
+  /// No description provided for @chessErrorDrawAlreadyOffered.
+  ///
+  /// In de, this message translates to:
+  /// **'Es liegt bereits ein Remis-Angebot vor.'**
+  String get chessErrorDrawAlreadyOffered;
+
+  /// No description provided for @chessErrorNoDrawOffer.
+  ///
+  /// In de, this message translates to:
+  /// **'Es liegt kein Remis-Angebot mehr vor.'**
+  String get chessErrorNoDrawOffer;
+
+  /// No description provided for @chessErrorOpponentNotActive.
+  ///
+  /// In de, this message translates to:
+  /// **'Dein Gegenüber ist kein aktives Mitglied dieser Organisation mehr.'**
+  String get chessErrorOpponentNotActive;
+
+  /// No description provided for @chessErrorNotMember.
+  ///
+  /// In de, this message translates to:
+  /// **'Du bist kein aktives Mitglied dieser Organisation mehr.'**
+  String get chessErrorNotMember;
+
+  /// No description provided for @chessErrorTooManyMoves.
+  ///
+  /// In de, this message translates to:
+  /// **'Diese Partie hat die maximale Zuganzahl erreicht.'**
+  String get chessErrorTooManyMoves;
+
+  /// No description provided for @chessErrorTooManyChallenges.
+  ///
+  /// In de, this message translates to:
+  /// **'Du hast heute schon viele Herausforderungen verschickt. Versuch es morgen wieder.'**
+  String get chessErrorTooManyChallenges;
+
+  /// No description provided for @systemChessChallenge.
+  ///
+  /// In de, this message translates to:
+  /// **'♟ {name} fordert zu einer Partie Schach heraus'**
+  String systemChessChallenge(String name);
+
+  /// No description provided for @systemChessWon.
+  ///
+  /// In de, this message translates to:
+  /// **'♟ Partie beendet: {name} gewinnt ({reason})'**
+  String systemChessWon(String name, String reason);
+
+  /// No description provided for @systemChessDraw.
+  ///
+  /// In de, this message translates to:
+  /// **'♟ Partie beendet: Remis ({reason})'**
+  String systemChessDraw(String reason);
 }
 
 class _AppLocalizationsDelegate

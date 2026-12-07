@@ -101,7 +101,10 @@ class OrganizationService {
   }
 
   Future<void> updateOrganization(String orgId,
-      {String? name, OrgTag? tag, int? messageRetentionDays}) async {
+      {String? name,
+      OrgTag? tag,
+      int? messageRetentionDays,
+      bool? chessEnabled}) async {
     final clampedRetention = messageRetentionDays?.clamp(
         Organization.retentionMin, Organization.retentionMax);
     final updates = <String, dynamic>{
@@ -109,6 +112,7 @@ class OrganizationService {
       if (tag != null) 'tag': tag.name,
       if (clampedRetention != null)
         'messageRetentionDays': clampedRetention,
+      'chessEnabled': ?chessEnabled,
     };
     if (updates.isNotEmpty) {
       // Audit-Eintrag (settingsChanged) schreibt org-action selbst.

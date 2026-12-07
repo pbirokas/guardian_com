@@ -30,6 +30,8 @@ import '../../../core/providers/chat_list_sort_provider.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../../chat/providers/chat_provider.dart';
 import '../providers/organizations_provider.dart';
+import '../../chess/screens/chess_challenge_sheet.dart';
+import '../../chess/screens/chess_tab.dart';
 import 'bulk_import_screen.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/empty_state.dart';
@@ -92,9 +94,35 @@ class _OrganizationDetailScreenState
       loading: () =>
           const Scaffold(body: Center(child: CircularProgressIndicator())),
       error: (e, _) {
+        // Geteilte Ansicht neben einem Chat: nicht zurückgehen — das würde die
+        // Chat-Seite schließen. Hinweis mit „Erneut versuchen“ statt dessen.
+        if (ChatSplitScope.maybeOf(context) != null) {
+          return Scaffold(
+            body: Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  EmptyState(
+                      icon: Icons.cloud_off_outlined,
+                      message: l.errorMessage(e.toString())),
+                  TextButton(
+                    onPressed: () =>
+                        ref.invalidate(organizationProvider(orgId)),
+                    child: Text(l.connectionRetry),
+                  ),
+                ],
+              ),
+            ),
+          );
+        }
         // Org wurde gelöscht oder ist nicht mehr zugänglich → zurück zur Liste.
         WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (context.mounted) context.pop();
+          if (!context.mounted) return;
+          if (context.canPop()) {
+            context.pop();
+          } else {
+            context.go('/organizations');
+          }
         });
         return const Scaffold(body: Center(child: CircularProgressIndicator()));
       },
@@ -109,7 +137,9 @@ class _OrganizationDetailScreenState
         final isChild = currentMember?.role == OrgRole.child;
         final isGuardian = !isAdmin && !isModerator && !isChild;
 
-        final tabCount = (isAdmin || isModerator) ? 4 : 3;
+        final showChess = org.chessEnabled;
+        final tabCount =
+            3 + (showChess ? 1 : 0) + ((isAdmin || isModerator) ? 1 : 0);
         return ShowCaseWidget(
           builder: (innerCtx) {
             void startTour() {
@@ -124,10 +154,19 @@ class _OrganizationDetailScreenState
               ShowCaseWidget.of(innerCtx).startShowCase(keys);
             }
 
+            // Gewählten Tab merken (PageStorage der Org-Spalte): beim Wechsel
+            // auf einen Chat baut die neue Seite ihre eigene Org-Spalte.
+            final storage = PageStorage.maybeOf(context);
+            final tabKey = 'orgTab_$orgId';
+            final savedTab =
+                storage?.readState(context, identifier: tabKey) as int?;
             return DefaultTabController(
               length: tabCount,
-              initialIndex: 1,
-              child: Scaffold(
+              initialIndex: (savedTab ?? 1).clamp(0, tabCount - 1),
+              child: _TabIndexKeeper(
+                onChanged: (i) =>
+                    storage?.writeState(context, i, identifier: tabKey),
+                child: Scaffold(
                 appBar: AppBar(
                   leading: ChatSplitScope.maybeOf(context) == null
                       ? null
@@ -236,6 +275,7 @@ class _OrganizationDetailScreenState
                       ),
                   ],
                   bottom: AppTabBar(
+                    scrollable: tabCount > 4,
                     tabs: [
                       Showcase(
                         key: _tourMembersKey,
@@ -276,6 +316,10 @@ class _OrganizationDetailScreenState
                             height: AppTabBar.tabHeight,
                             child: _PinnwandTabLabel(orgId: orgId)),
                       ),
+                      if (showChess)
+                        Tab(
+                            height: AppTabBar.tabHeight,
+                            child: ChessTabLabel(orgId: orgId)),
                       if (isAdmin || isModerator)
                         Showcase(
                           key: _tourReportsKey,
@@ -297,9 +341,11 @@ class _OrganizationDetailScreenState
                         isAdmin: isAdmin,
                         isModerator: isModerator),
                     _PinnwandTab(orgId: orgId, canManage: isAdmin || isModerator),
+                    if (showChess) ChessTab(org: org),
                     if (isAdmin || isModerator) _ReportsTab(org: org),
                   ],
                 ),
+              ),
               ),
             );
           },
@@ -379,6 +425,7 @@ class _OrganizationDetailScreenState
     final nameController = TextEditingController(text: org.name);
     OrgTag selectedTag = org.tag;
     int selectedRetention = org.messageRetentionDays;
+    bool chessEnabled = org.chessEnabled;
     const retentionOptions = [30, 60, 90, 180, 365];
 
     final confirmed = await showDialog<bool>(
@@ -441,6 +488,15 @@ class _OrganizationDetailScreenState
                       );
                     }).toList(),
                   ),
+                  const SizedBox(height: 8),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    secondary: const Icon(Icons.extension_outlined),
+                    title: Text(ld.chessEnableTitle),
+                    subtitle: Text(ld.chessEnableSubtitle),
+                    value: chessEnabled,
+                    onChanged: (v) => setState(() => chessEnabled = v),
+                  ),
                 ],
               ),
             ),
@@ -466,6 +522,8 @@ class _OrganizationDetailScreenState
               name: nameController.text.trim(),
               tag: selectedTag,
               messageRetentionDays: selectedRetention,
+              chessEnabled:
+                  chessEnabled != org.chessEnabled ? chessEnabled : null,
             );
       } catch (e) {
         if (context.mounted) {
@@ -3018,6 +3076,13 @@ class _MemberTile extends StatelessWidget {
             .where((m) => m.uid == currentUid)
             .firstOrNull
             ?.role == OrgRole.moderator;
+    // Schach: nur mit genehmigtem 1:1-Chat (der Server prüft das ebenso).
+    final chessConv = org.chessEnabled && !isOwnTile
+        ? approvedDirectChat(
+            ref.read(orgConversationsProvider(org.id)).value ?? const [],
+            currentUid,
+            member.uid)
+        : null;
 
     showModalBottomSheet(
       context: context,
@@ -3025,6 +3090,16 @@ class _MemberTile extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
+            if (chessConv != null)
+              ListTile(
+                leading: const Icon(Icons.extension_outlined),
+                title: Text(l.chessChallengeAction),
+                onTap: () {
+                  Navigator.pop(context);
+                  showChessChallengeSheet(context, ref,
+                      convId: chessConv.id, opponentName: member.displayName);
+                },
+              ),
             // Eigene Benachrichtigungseinstellungen
             if (isOwnTile)
               ListTile(
@@ -3346,7 +3421,9 @@ class _MemberTile extends StatelessWidget {
             .read(organizationServiceProvider)
             .leaveOrganization(org.id);
         ref.invalidate(myOrganizationsProvider);
-        if (context.mounted) context.pop();
+        // go statt pop: in der geteilten Ansicht liegt die Org-Spalte auf
+        // einer Chat-Seite — pop würde nur den Chat schließen.
+        if (context.mounted) context.go('/organizations');
       } catch (e) {
         if (context.mounted) {
           ScaffoldMessenger.of(context)
@@ -5665,4 +5742,42 @@ class _OrgHelpButtonState extends State<_OrgHelpButton>
       ),
     );
   }
+}
+
+/// Meldet Tab-Wechsel des umgebenden [DefaultTabController] (zum Merken des
+/// gewählten Org-Tabs in der geteilten Ansicht).
+class _TabIndexKeeper extends StatefulWidget {
+  const _TabIndexKeeper({required this.onChanged, required this.child});
+  final ValueChanged<int> onChanged;
+  final Widget child;
+
+  @override
+  State<_TabIndexKeeper> createState() => _TabIndexKeeperState();
+}
+
+class _TabIndexKeeperState extends State<_TabIndexKeeper> {
+  TabController? _controller;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final c = DefaultTabController.maybeOf(context);
+    if (c == _controller) return;
+    _controller?.removeListener(_onTab);
+    _controller = c?..addListener(_onTab);
+  }
+
+  void _onTab() {
+    final c = _controller;
+    if (c != null && !c.indexIsChanging) widget.onChanged(c.index);
+  }
+
+  @override
+  void dispose() {
+    _controller?.removeListener(_onTab);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }

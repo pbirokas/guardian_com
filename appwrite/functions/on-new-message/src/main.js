@@ -24,6 +24,60 @@ function buildNotifBody(message, senderName) {
   return `${senderName} hat geschrieben`;
 }
 
+/** uid des Clients, der die Nachricht angelegt hat (`user:`-Eintrag der ACL), sonst null. */
+function clientAuthor(message) {
+  for (const p of message.$permissions ?? []) {
+    const m = /^\w+\("user:([^")/]+)"\)$/.exec(p);
+    if (m) return m[1];
+  }
+  return null;
+}
+
+const CLIENT_SYSTEM_EVENTS = new Set(['memberAdded', 'memberRemoved']);
+
+/**
+ * Prüft eine vom Client angelegte Systemnachricht. Erlaubt sind nur die
+ * Gruppen-Hinweise der App: Ereignis aus der Whitelist, keine Inhalte/Medien,
+ * Akteur = Autor, Ziel = Name eines Mitglieds der Org. Liefert den Grund für
+ * die Ablehnung oder null.
+ */
+async function invalidClientSystemMessage(db, message, author) {
+  if (message.type !== 'system' || message.senderUid !== 'system') return 'not a system message';
+  if (!CLIENT_SYSTEM_EVENTS.has(message.systemEvent)) return `event ${message.systemEvent}`;
+  if (message.text || message.imageUrl || message.audioUrl || message.fileUrl
+      || message.pollId || message.chessGameId
+      || (Array.isArray(message.imageUrls) && message.imageUrls.length)) {
+    return 'content';
+  }
+  let conv;
+  try {
+    conv = await db.getDocument(DB_ID, COL_CONVERSATIONS, message.convId);
+  } catch (_) {
+    return 'conversation not found';
+  }
+  const names = new Map(); // uid → displayName
+  let cursor = null;
+  for (let i = 0; i < 20; i++) {
+    const page = await db.listDocuments(DB_ID, COL_MEMBERS, [
+      Query.equal('orgId', conv.orgId),
+      Query.limit(100),
+      ...(cursor ? [Query.cursorAfter(cursor)] : []),
+    ]);
+    for (const m of page.documents) names.set(m.uid, m.displayName ?? '');
+    if (page.documents.length < 100) break;
+    cursor = page.documents[page.documents.length - 1].$id;
+  }
+  if (!names.has(author)) return 'author not a member';
+  // Die App setzt den Namen aus dem eigenen users-Doc; meist = Member-Name.
+  const actor = message.systemActorName ?? '';
+  if (actor !== names.get(author)) {
+    const user = await db.getDocument(DB_ID, COL_USERS, author).catch(() => null);
+    if (actor !== (user?.displayName ?? '')) return 'actor name';
+  }
+  if (![...names.values()].includes(message.systemTargetName ?? '')) return 'target name';
+  return null;
+}
+
 // Vorschautext wie zuvor im Client (chat_service.dart).
 function buildPreview(message) {
   const imageCount = Array.isArray(message.imageUrls) ? message.imageUrls.length : 0;
@@ -50,8 +104,21 @@ module.exports = async ({ req, res, log, error }) => {
     return res.empty();
   }
 
-  // System-Nachrichten ignorieren
+  // System-Nachrichten: keine Pushes/Alarme. Server-Hinweise (Schach usw.)
+  // tragen keinen `user:`-Eintrag in der ACL. Vom Client angelegte (`memberAdded`/
+  // `memberRemoved` aus Gruppen) werden geprüft — sonst umgeht eine als
+  // „system“ markierte Nachricht Keyword- und Guardian-Alarm oder fälscht
+  // Hinweise wie Schach-Ergebnisse (Release-Review 254).
   if (message.type === 'system' || message.senderUid === 'system') {
+    const author = clientAuthor(message);
+    if (author) {
+      const reason = await invalidClientSystemMessage(db, message, author);
+      if (reason) {
+        log(`Deleting client system message ${message.$id} by ${author}: ${reason}`);
+        await db.deleteDocument(DB_ID, 'chat_messages', message.$id)
+          .catch((e) => error(`Delete ${message.$id} failed: ${e.message}`));
+      }
+    }
     return res.empty();
   }
 

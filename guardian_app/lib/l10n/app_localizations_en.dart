@@ -1970,4 +1970,319 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get claimErrorExpired => 'This request has expired.';
+
+  @override
+  String get chessTitle => 'Chess';
+
+  @override
+  String get chessEnableTitle => 'Chess';
+
+  @override
+  String get chessEnableSubtitle =>
+      'Members can challenge chat partners to a game';
+
+  @override
+  String get chessChallengeAction => '♟ Challenge to chess';
+
+  @override
+  String chessChallengeTitle(String name) {
+    return 'Game against $name';
+  }
+
+  @override
+  String get chessChooseColor => 'Which colour do you want to play?';
+
+  @override
+  String get chessColorRandom => 'Random';
+
+  @override
+  String get chessColorWhite => 'White';
+
+  @override
+  String get chessColorBlack => 'Black';
+
+  @override
+  String get chessChallengeSent => 'Challenge sent';
+
+  @override
+  String get chessEmpty =>
+      'No games yet. Challenge someone you have a chat with from the Members tab.';
+
+  @override
+  String get chessSectionChallenges => 'Challenges';
+
+  @override
+  String get chessSectionSent => 'Sent challenges';
+
+  @override
+  String get chessSectionActive => 'Ongoing games';
+
+  @override
+  String get chessSectionFinished => 'Finished';
+
+  @override
+  String chessChallengeIncoming(String color) {
+    return 'Challenges you – you play $color';
+  }
+
+  @override
+  String get chessChallengeWaiting => 'Waiting for a reply';
+
+  @override
+  String chessChallengeWaitingFor(String name) {
+    return 'Waiting for $name to accept the challenge.';
+  }
+
+  @override
+  String get chessAccept => 'Accept';
+
+  @override
+  String get chessDecline => 'Decline';
+
+  @override
+  String get chessCancelChallenge => 'Withdraw';
+
+  @override
+  String get chessYourTurn => 'Your move';
+
+  @override
+  String chessTheirTurn(String name) {
+    return '$name to move';
+  }
+
+  @override
+  String get chessToMove => 'to move';
+
+  @override
+  String get chessYou => 'You';
+
+  @override
+  String chessVs(String name) {
+    return 'Chess vs. $name';
+  }
+
+  @override
+  String chessMoveCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count moves',
+      one: '1 move',
+      zero: 'no moves yet',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get chessDrawOfferedToYou => 'Draw offered';
+
+  @override
+  String chessDrawOfferedBy(String name) {
+    return '$name offers you a draw.';
+  }
+
+  @override
+  String get chessDrawOfferSent =>
+      'You offered a draw. Making a move withdraws the offer.';
+
+  @override
+  String get chessOfferDraw => 'Offer a draw';
+
+  @override
+  String get chessResign => 'Resign';
+
+  @override
+  String get chessResignConfirmTitle => 'Resign the game?';
+
+  @override
+  String get chessResignConfirmBody =>
+      'Your opponent wins the game. This can\'t be undone.';
+
+  @override
+  String get chessResultWon => 'Won';
+
+  @override
+  String get chessResultLost => 'Lost';
+
+  @override
+  String get chessResultDraw => 'Draw';
+
+  @override
+  String get chessReasonCheckmate => 'checkmate';
+
+  @override
+  String get chessReasonStalemate => 'stalemate';
+
+  @override
+  String get chessReasonInsufficient => 'insufficient material';
+
+  @override
+  String get chessReasonThreefold => 'threefold repetition';
+
+  @override
+  String get chessReasonFiftyMoves => 'fifty-move rule';
+
+  @override
+  String get chessReasonResign => 'resignation';
+
+  @override
+  String get chessReasonAgreement => 'agreement';
+
+  @override
+  String get chessStatusDeclined => 'The challenge was declined.';
+
+  @override
+  String get chessStatusCancelled => 'The challenge was withdrawn.';
+
+  @override
+  String get chessPromotionTitle => 'Promote to …';
+
+  @override
+  String get chessGameUnavailable => 'This game is not available (anymore).';
+
+  @override
+  String get chessOpenChat => 'Open chat';
+
+  @override
+  String get chessOpenGame => 'Open game';
+
+  @override
+  String get chessChatTitle => 'Chat';
+
+  @override
+  String get chessChatHint => 'Message';
+
+  @override
+  String get chessChatEmpty => 'No messages yet';
+
+  @override
+  String get chessChatMedia => 'view in chat';
+
+  @override
+  String get chessChatDeleted => 'Message deleted';
+
+  @override
+  String get chessSend => 'Send';
+
+  @override
+  String get chessMovesNotification => 'Opponent\'s moves';
+
+  @override
+  String get chessDesignTitle => 'Chess design';
+
+  @override
+  String get chessBoardColors => 'Board colour';
+
+  @override
+  String get chessBoardWood => 'Wood';
+
+  @override
+  String get chessBoardGreen => 'Green';
+
+  @override
+  String get chessBoardBlue => 'Blue';
+
+  @override
+  String get chessBoardGrey => 'Grey';
+
+  @override
+  String get chessBoardPurple => 'Purple';
+
+  @override
+  String get chessBoardPink => 'Pink';
+
+  @override
+  String get chessPieceSetTitle => 'Pieces';
+
+  @override
+  String get chessPiecesClassic => 'Classic';
+
+  @override
+  String get chessPiecesOutline => 'Outline';
+
+  @override
+  String get chessShowCoordinates => 'Show coordinates';
+
+  @override
+  String get chessShowLegalMoves => 'Show possible moves';
+
+  @override
+  String get chessShowLegalMovesSubtitle =>
+      'Dots on the squares a piece can move to';
+
+  @override
+  String get chessErrorDisabled => 'Chess is turned off in this organization.';
+
+  @override
+  String get chessErrorNotPlayable =>
+      'This game can\'t continue right now (chat not approved or member no longer active).';
+
+  @override
+  String get chessErrorNotYourTurn => 'It\'s not your move.';
+
+  @override
+  String get chessErrorStale =>
+      'The game has changed in the meantime – please move again.';
+
+  @override
+  String get chessErrorIllegalMove => 'That move isn\'t allowed.';
+
+  @override
+  String get chessErrorChallengeExpired => 'This challenge has expired.';
+
+  @override
+  String get chessErrorTooManyGames =>
+      'You already have a lot of open games. Finish some first.';
+
+  @override
+  String get chessFrozenShort => 'Paused';
+
+  @override
+  String get chessFrozenLong =>
+      'This game is paused: the chat is not approved, chess is turned off or a player is no longer a member. You can still resign, decline or withdraw.';
+
+  @override
+  String get chessChatReadOnly =>
+      'This chat is not approved – you can\'t write here right now.';
+
+  @override
+  String get chessErrorGameClosed =>
+      'This game or challenge is no longer open.';
+
+  @override
+  String get chessErrorDrawAlreadyOffered => 'A draw has already been offered.';
+
+  @override
+  String get chessErrorNoDrawOffer => 'There is no draw offer anymore.';
+
+  @override
+  String get chessErrorOpponentNotActive =>
+      'Your opponent is no longer an active member of this organization.';
+
+  @override
+  String get chessErrorNotMember =>
+      'You are no longer an active member of this organization.';
+
+  @override
+  String get chessErrorTooManyMoves =>
+      'This game has reached the maximum number of moves.';
+
+  @override
+  String get chessErrorTooManyChallenges =>
+      'You\'ve already sent many challenges today. Try again tomorrow.';
+
+  @override
+  String systemChessChallenge(String name) {
+    return '♟ $name challenges to a game of chess';
+  }
+
+  @override
+  String systemChessWon(String name, String reason) {
+    return '♟ Game over: $name wins ($reason)';
+  }
+
+  @override
+  String systemChessDraw(String reason) {
+    return '♟ Game over: draw ($reason)';
+  }
 }

@@ -142,6 +142,9 @@ async function setupUsers() {
   // UID des Elternteils, der die Löschung des Kindkontos beantragt hat
   // (delete-account/startForChild); null bei Selbstlöschung.
   await str(COL.USERS,  'deletionRequestedBy',      36);
+  // Schach-Design (Brettfarbe, Figurensatz, Anzeige-Schalter) — nur über
+  // self-service/setChessPrefs (flaches JSON, Whitelist).
+  await str(COL.USERS,  'chessPrefsJson',           1024);
   // Indexes
   await idx(COL.USERS, 'email_idx',      'key',      ['email']);
   await idx(COL.USERS, 'isChild_idx',    'key',      ['isChild']);
@@ -165,6 +168,8 @@ async function setupOrganizations() {
   // 'deleting' während einer laufenden Org-Löschung (admin-member-action:deleteOrg);
   // cleanup-orphaned-data.js räumt so abgebrochene Löschungen idempotent ab.
   await str(COL.ORGANIZATIONS,  'deletionStatus',       20,   false);
+  // Schach für die Org freigeschaltet (org-action/updateSettings, nur Admin)
+  await bool(COL.ORGANIZATIONS, 'chessEnabled',               false, false);
   // Indexes
   await idx(COL.ORGANIZATIONS, 'adminUid_idx',    'key',      ['adminUid']);
   await idx(COL.ORGANIZATIONS, 'isArchived_idx',  'key',      ['isArchived']);
@@ -270,6 +275,9 @@ async function setupMessages() {
   await str(COL.MESSAGES,  'systemEvent',         50);
   await str(COL.MESSAGES,  'systemActorName',     100);
   await str(COL.MESSAGES,  'systemTargetName',    100);
+  // Schach-Hinweise (chess-action): Partie-ID + Detail (z. B. endReason)
+  await str(COL.MESSAGES,  'chessGameId',         36);
+  await str(COL.MESSAGES,  'systemDetail',        50);
   await bool(COL.MESSAGES, 'isGif',                     false, false);
   await dt(COL.MESSAGES,   'deletedAt');
   await str(COL.MESSAGES,  'deletedBy',          36);
@@ -457,6 +465,39 @@ async function setupReports() {
   await idx('reports', 'createdAt_idx', 'key', ['createdAt'], ['DESC']);
 }
 
+async function setupChessGames() {
+  // Fernschach zwischen zwei Teilnehmern eines genehmigten 1:1-Chats.
+  // Keine Collection-Rechte: Doc-ACL `read user(white)` + `read user(black)`,
+  // geschrieben wird nur von der Function chess-action.
+  await createCollection('chess_games', 'ChessGames', []);
+  await str('chess_games', 'orgId',          36,    true);
+  await str('chess_games', 'convId',         36,    true);
+  await str('chess_games', 'whiteUid',       36,    true);
+  await str('chess_games', 'blackUid',       36,    true);
+  await str('chess_games', 'whiteName',      100,   false, '');
+  await str('chess_games', 'blackName',      100,   false, '');
+  await str('chess_games', 'challengerUid',  36,    true);
+  await str('chess_games', 'status',         20,    true);   // challenged|active|finished|declined|cancelled
+  await str('chess_games', 'fen',            100,   true);
+  await str('chess_games', 'movesJson',      65535, false, '[]'); // SAN-Liste
+  await int('chess_games', 'moveCount',      false, 0, 0);
+  await str('chess_games', 'turnUid',        36);
+  await str('chess_games', 'lastMove',       8);              // z. B. e7e8q
+  await str('chess_games', 'drawOfferedBy',  36);
+  await str('chess_games', 'endReason',      20);             // checkmate|stalemate|insufficient|threefold|fiftyMoves|resign|agreement
+  await str('chess_games', 'winnerUid',      36);
+  await str('chess_games', 'alertStateJson', 1024,  false, '{}');
+  await dt('chess_games',  'createdAt',      true);
+  await dt('chess_games',  'lastMoveAt',     true);
+  await dt('chess_games',  'endedAt');
+  // App: eigene Partien je Org (orgId + whiteUid/blackUid), sortiert nach lastMoveAt
+  await idx('chess_games', 'orgId_idx',       'key', ['orgId']);
+  await idx('chess_games', 'convId_idx',      'key', ['convId']);
+  await idx('chess_games', 'whiteUid_idx',    'key', ['whiteUid']);
+  await idx('chess_games', 'blackUid_idx',    'key', ['blackUid']);
+  await idx('chess_games', 'lastMoveAt_idx',  'key', ['lastMoveAt'], ['DESC']);
+}
+
 async function setupAppConfig() {
   // Versions-Manifest für die In-App-Update-Prüfung. Öffentlich lesbar (Role.any),
   // damit die Prüfung schon vor dem Login/am Login-Screen greift. Enthält nur
@@ -543,6 +584,7 @@ async function main() {
   await setupReports();
   await setupAuditLog();
   await setupReadReceipts();
+  await setupChessGames();
   await setupAppConfig();
   await setupMediaBucket();
 

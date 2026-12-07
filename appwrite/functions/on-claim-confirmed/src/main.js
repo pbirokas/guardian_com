@@ -129,24 +129,27 @@ module.exports = async ({ req, res, log, error }) => {
 
   const updatedMemberships = membershipsRaw.map((m) => ({ ...m, role: 'child' }));
 
-  // Member-Docs in allen Orgs updaten
-  for (const membership of membershipsRaw) {
-    if (!membership.orgId || membership.role === 'child') continue;
-    try {
-      const memberResult = await db.listDocuments(DB_ID, COL_MEMBERS, [
-        Query.equal('orgId', membership.orgId),
-        Query.equal('uid', childUid),
-        Query.limit(1),
-      ]);
-      if (memberResult.documents[0]) {
-        await db.updateDocument(DB_ID, COL_MEMBERS, memberResult.documents[0].$id, {
-          role: 'child',
-        });
-        log(`Downgraded role in org ${membership.orgId}`);
+  // Member-Docs in allen Orgs updaten — über `uid` statt `membershipsJson`
+  // (das ist bei Kindern unvollständig) und paginiert. E-Mail leeren: Member-
+  // Docs sind org-weit lesbar, Kinder zeigen nie ihre E-Mail (Release-Review 254).
+  let cursor = null;
+  for (;;) {
+    const page = await db.listDocuments(DB_ID, COL_MEMBERS, [
+      Query.equal('uid', childUid),
+      Query.limit(100),
+      ...(cursor ? [Query.cursorAfter(cursor)] : []),
+    ]);
+    for (const m of page.documents) {
+      if (m.role === 'child' && !m.email) continue;
+      try {
+        await db.updateDocument(DB_ID, COL_MEMBERS, m.$id, { role: 'child', email: '' });
+        log(`Downgraded role in org ${m.orgId}`);
+      } catch (err) {
+        error(`Failed to downgrade role in org ${m.orgId}: ${err.message}`);
       }
-    } catch (err) {
-      error(`Failed to downgrade role in org ${membership.orgId}: ${err.message}`);
     }
+    if (page.documents.length < 100) break;
+    cursor = page.documents[page.documents.length - 1].$id;
   }
 
   // membershipsJson auf user doc aktualisieren

@@ -21,6 +21,11 @@ abstract final class AppTheme {
       final text = await rootBundle.loadString('assets/fonts/Inter-LICENSE.txt');
       yield LicenseEntryWithLineBreaks(const ['Inter'], text);
     });
+    LicenseRegistry.addLicense(() async* {
+      final text = await rootBundle
+          .loadString('assets/fonts/NotoSansSymbols2-LICENSE.txt');
+      yield LicenseEntryWithLineBreaks(const ['Noto Sans Symbols 2'], text);
+    });
   }
 
   static ThemeData light() => _build(Brightness.light);

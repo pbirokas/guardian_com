@@ -13,7 +13,7 @@
  */
 
 import { config } from 'dotenv';
-import { Client, Functions } from 'node-appwrite';
+import { Client, Functions, ID } from 'node-appwrite';
 
 config();
 
@@ -58,6 +58,7 @@ const FUNCTION_IDS = [
   'self-service',
   'conversation-action',
   'org-action',
+  'chess-action',
   'on-parent-consent',
   'on-poll-vote',
   'process-my-invitations',
@@ -97,7 +98,8 @@ async function setVarForFunction(fnId) {
       // Atomar ersetzen: delete + create ließ bei einem Fehler dazwischen die
       // Variable weg (Function ohne API-Key, Release-Review 182).
       if (existing) await functions.updateVariable(fnId, existing.$id, key, value);
-      else await functions.createVariable(fnId, key, value);
+      // node-appwrite ≥ 23: createVariable verlangt eine variableId (14.x: (fnId, key, value)).
+      else await functions.createVariable({ functionId: fnId, variableId: ID.unique(), key, value });
     }
     console.log(`  ✓ ${fnId}: APPWRITE_API_KEY + APPWRITE_ENDPOINT set`);
     return true;

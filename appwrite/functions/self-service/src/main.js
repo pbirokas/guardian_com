@@ -16,6 +16,7 @@
  *  - setHideEmail      { hideEmail }               → users + alle eigenen Member-Docs
  *  - setNotificationSettings { settings }          → users.notificationSettingsJson
  *  - setFcmToken       { token }                   → users.fcmToken
+ *  - setChessPrefs     { prefs }                   → users.chessPrefsJson (Brett/Figuren/Anzeige)
  *  - setChildAlertInterval { orgId, interval }     → eigenes Member-Doc
  *  - setMessageInterval    { orgId, interval }     → eigenes Member-Doc (+ notificationsEnabled)
  *  - createOrganization    { name, tag }           → Org + eigenes Admin-Member-Doc + membershipsJson
@@ -93,7 +94,9 @@ const ACTIONS = {
     }
     const account = await users.get(callerId);
     const email = String(account.email ?? '').toLowerCase();
-    const displayName = (account.name || email || callerId).substring(0, 100);
+    // Nie die volle E-Mail als Namen (Member-Docs sind org-weit lesbar,
+    // Namen stehen in Schach-Hinweisen und Pushes) — Release-Review 254.
+    const displayName = (account.name || nameFromEmail(email) || 'Mitglied').substring(0, 100);
     try {
       const doc = await db.createDocument(DB_ID, COL_USERS, callerId, {
         email,
@@ -166,9 +169,38 @@ const ACTIONS = {
     for (const v of Object.values(s)) {
       if (!['boolean', 'string', 'number'].includes(typeof v)) throw new HttpError(400, 'Invalid settings value');
     }
-    const json = JSON.stringify(s);
+    // Mit dem Bestand zusammenführen: ältere Apps kennen neue Schlüssel (z. B.
+    // `chessMovesInterval`) nicht und würden sie sonst beim Speichern löschen
+    // (Release-Review 254).
+    const user = await db.getDocument(DB_ID, COL_USERS, callerId);
+    let current = {};
+    try {
+      const parsed = JSON.parse(user.notificationSettingsJson || '{}');
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) current = parsed;
+    } catch (_) { /* kaputter Bestand → neu */ }
+    const json = JSON.stringify({ ...current, ...s });
     if (json.length > 1024) throw new HttpError(400, 'settings too large');
     await db.updateDocument(DB_ID, COL_USERS, callerId, { notificationSettingsJson: json });
+    return {};
+  },
+
+  async setChessPrefs({ db, callerId, body }) {
+    const p = body.prefs;
+    if (!p || typeof p !== 'object' || Array.isArray(p)) throw new HttpError(400, 'prefs object required');
+    // Feste Whitelist; Namen der Designs prüft nur das Format, damit neue
+    // Brett-/Figurensätze keine Function-Änderung brauchen.
+    const clean = {};
+    for (const key of ['boardTheme', 'pieceSet']) {
+      if (p[key] === undefined) continue;
+      if (typeof p[key] !== 'string' || !/^[a-z0-9]{1,20}$/.test(p[key])) throw new HttpError(400, `Invalid ${key}`);
+      clean[key] = p[key];
+    }
+    for (const key of ['showCoordinates', 'showLegalMoves']) {
+      if (p[key] === undefined) continue;
+      if (typeof p[key] !== 'boolean') throw new HttpError(400, `Invalid ${key}`);
+      clean[key] = p[key];
+    }
+    await db.updateDocument(DB_ID, COL_USERS, callerId, { chessPrefsJson: JSON.stringify(clean) });
     return {};
   },
 
@@ -447,6 +479,11 @@ function publicProfile(u) {
     email: u.email ?? '',
     photoUrl: u.photoUrl ?? null,
   };
+}
+
+/** Standard-Anzeigename aus der E-Mail: nur der Teil vor dem @. */
+function nameFromEmail(email) {
+  return String(email ?? '').split('@')[0].trim();
 }
 
 function cleanName(raw) {

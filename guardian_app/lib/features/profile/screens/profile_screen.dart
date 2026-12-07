@@ -253,6 +253,13 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
             trailing: const Icon(Icons.chevron_right),
             onTap: () => context.push('/settings/privacy'),
           ),
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: const Icon(Icons.extension_outlined),
+            title: Text(l.chessDesignTitle),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => context.push('/settings/chess'),
+          ),
           const SizedBox(height: 8),
           const Divider(),
           const SizedBox(height: 8),

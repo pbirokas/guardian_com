@@ -1,8 +1,11 @@
 import 'package:appwrite/appwrite.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
+
+import '../../l10n/app_localizations.dart';
 
 import '../appwrite_client.dart' show FunctionsRawExecution;
 import '../router/chat_navigation.dart';
@@ -41,13 +44,38 @@ class NotificationService {
     final type = message.data['type'] as String?;
     final convId = message.data['convId'] as String?;
     final orgId = message.data['orgId'] as String?;
+    final gameId = message.data['gameId'] as String?;
 
     if (type == 'new_announcement' && orgId != null) {
       router.push('/org/$orgId');
+    } else if (type == 'chess' && gameId != null) {
+      openChessFromNotification(router, gameId);
     } else if (convId != null) {
       openChatFromNotification(router, convId,
           title: message.data['chatTitle'] as String?);
     }
+  }
+
+  static void _handleForeground(RemoteMessage message) {
+    final router = _router;
+    if (router == null || message.data['type'] != 'chess') return;
+    final gameId = message.data['gameId'] as String?;
+    if (gameId == null) return;
+    if (chessIdFromPath(currentTopPath(router)) == gameId) return;
+    final ctx = router.routerDelegate.navigatorKey.currentContext;
+    if (ctx == null) return;
+    final messenger = ScaffoldMessenger.maybeOf(ctx);
+    if (messenger == null) return;
+    final l = AppLocalizations.of(ctx);
+    final title = message.notification?.title ?? '';
+    final body = message.notification?.body ?? '';
+    messenger.showSnackBar(SnackBar(
+      content: Text(title.isEmpty ? body : '$title: $body'),
+      action: SnackBarAction(
+        label: l.chessOpenGame,
+        onPressed: () => openChessFromNotification(router, gameId),
+      ),
+    ));
   }
 
   static const _channel = MethodChannel('com.guardianapp.guardian_app/battery');
@@ -95,8 +123,9 @@ class NotificationService {
     if (token != null) await _saveToken(token);
     _fcm.onTokenRefresh.listen(_saveToken);
 
-    // Foreground: System zeigt die Notification – kein In-App-Banner nötig
-    FirebaseMessaging.onMessage.listen((_) {});
+    // Foreground: Android zeigt FCM-Notifications dann nicht an. Für Schach
+    // ein kurzer Hinweis in der App, außer die Partie ist gerade offen.
+    FirebaseMessaging.onMessage.listen(_handleForeground);
 
     // App war im Hintergrund, Notification getippt → navigieren
     FirebaseMessaging.onMessageOpenedApp.listen(_handleTap);

@@ -8,6 +8,7 @@
  * Usage:
  *   node set-function-vars.js            (setzt/überschreibt bei allen Functions)
  *   node set-function-vars.js --dry-run  (zeigt nur was getan werden würde)
+ *   node set-function-vars.js --only=send-scheduled-messages  (nur diese Function(s), kommagetrennt)
  *
  * Idempotent: existierende Variablen werden überschrieben (delete + create).
  */
@@ -18,6 +19,8 @@ import { Client, Functions, ID } from 'node-appwrite';
 config();
 
 const DRY_RUN = process.argv.includes('--dry-run');
+const ONLY = process.argv.find((a) => a.startsWith('--only='))
+  ?.slice('--only='.length).split(',').map((s) => s.trim()).filter(Boolean);
 
 const API_KEY_VALUE = process.env.APPWRITE_API_KEY;
 const ENDPOINT_VALUE = process.env.APPWRITE_ENDPOINT;
@@ -38,6 +41,7 @@ const FUNCTION_IDS = [
   'cleanup-expired-announcements',
   'cleanup-expired-polls',
   'cleanup-old-messages',
+  'send-scheduled-messages',
   'daily-error-report',
   'get-child-summary',
   'on-child-org-invite',
@@ -113,10 +117,16 @@ async function setVarForFunction(fnId) {
 async function main() {
   console.log('=== set-function-vars ===');
   console.log(`Mode: ${DRY_RUN ? 'DRY RUN' : 'LIVE'}`);
-  console.log(`Setting APPWRITE_API_KEY + APPWRITE_ENDPOINT for ${FUNCTION_IDS.length} functions...\n`);
+  const ids = ONLY ?? FUNCTION_IDS;
+  const unknown = ids.filter((id) => !FUNCTION_IDS.includes(id));
+  if (unknown.length) {
+    console.error(`✗ Nicht in FUNCTION_IDS: ${unknown.join(', ')}`);
+    process.exit(1);
+  }
+  console.log(`Setting APPWRITE_API_KEY + APPWRITE_ENDPOINT for ${ids.length} functions...\n`);
 
   const results = [];
-  for (const fnId of FUNCTION_IDS) {
+  for (const fnId of ids) {
     results.push(await setVarForFunction(fnId));
   }
   const ok = results.filter(Boolean).length;

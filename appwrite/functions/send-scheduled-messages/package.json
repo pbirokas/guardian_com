@@ -1,0 +1,7 @@
+{
+  "name": "send-scheduled-messages",
+  "version": "1.0.0",
+  "dependencies": {
+    "node-appwrite": "26.1.0"
+  }
+}

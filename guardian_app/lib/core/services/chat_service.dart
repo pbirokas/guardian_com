@@ -1063,8 +1063,10 @@ class ChatService {
       tableId: _colScheduled,
       rowId: smId,
       data: sm.toAppwrite(),
-      // Privater Entwurf des Autors bis zum Versand; beim Senden wird daraus
-      // eine reguläre Nachricht mit Team-ACL (siehe `sendScheduledMessage`).
+      // Privater Entwurf des Autors bis zum Versand. Die Function
+      // `send-scheduled-messages` macht daraus zur Fälligkeit eine reguläre
+      // Nachricht mit Team-ACL (Autor = `user:`-Eintrag dieser ACL) und
+      // löscht den Entwurf — die App muss dafür nicht laufen.
       permissions: [
         Permission.read(Role.user(_uid)),
         Permission.update(Role.user(_uid)),
@@ -1079,11 +1081,6 @@ class ChatService {
         databaseId: _dbId,
         tableId: _colScheduled,
         rowId: scheduledMessageId);
-  }
-
-  Future<void> sendScheduledMessage(ScheduledMessage sm) async {
-    await sendMessage(sm.convId, sm.text);
-    await deleteScheduledMessage(sm.convId, sm.id);
   }
 
   // ── Reports ────────────────────────────────────────────────────────────────

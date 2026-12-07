@@ -1700,6 +1700,21 @@
             "vars": {}
         },
         {
+            "$id": "send-scheduled-messages",
+            "name": "send-scheduled-messages",
+            "runtime": "node-16.0",
+            "execute": [],
+            "events": [],
+            "schedule": "* * * * *",
+            "timeout": 60,
+            "enabled": true,
+            "logging": true,
+            "entrypoint": "src/main.js",
+            "commands": "npm install",
+            "path": "functions/send-scheduled-messages",
+            "vars": {}
+        },
+        {
             "$id": "on-org-admin-transferred",
             "name": "on-org-admin-transferred",
             "runtime": "node-16.0",

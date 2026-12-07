@@ -174,7 +174,7 @@ Erreichbar über **Profil → Meine Verknüpfungen**. Der Screen vereint alle As
 - Scrollbar an der rechten Seite
 - Ältere Nachrichten automatisch nachladen beim Hochscrollen
 - **Nachrichten anpinnen** — Admin/Moderator kann eine Nachricht anpinnen; wird als Banner oben im Chat angezeigt
-- **Geplante Nachrichten** — Nachricht für einen späteren Zeitpunkt planen
+- **Geplante Nachrichten** — Nachricht für einen späteren Zeitpunkt planen; der Server versendet sie zur geplanten Zeit (spätestens rund 3 Minuten danach), auch wenn die App geschlossen ist
 - **Abstimmungen (Polls)** — Frage mit Optionen erstellen (Einzel- oder Mehrfachauswahl), optionale Anonymisierung; Abstimmungsergebnisse mit Wähler-Namen (bei nicht-anonymen Umfragen); optionales Ablaufdatum mit Uhrzeit — abgelaufene Umfragen schließen automatisch
 - **System-Nachrichten** — in Gruppen-Chats erscheint beim Hinzufügen oder Entfernen von Mitgliedern eine zentrierte, graue Info-Zeile im Chatverlauf
 
@@ -426,7 +426,7 @@ appwrite/
 │   │                        #   admin-member-action, sync-conversation-permissions,
 │   │                        #   sync-supervisor-team, daily-error-report,
 │   │                        #   cleanup-old-messages, cleanup-expired-polls,
-│   │                        #   cleanup-expired-announcements
+│   │                        #   cleanup-expired-announcements, send-scheduled-messages
 │   └── _shared/             # Geteilte Hilfsfunktionen (FCM, E-Mail, DB-Zugriff)
 └── setup.js                 # Initialisierung/Erweiterung (Collections, Attribute, Indexe)
 
@@ -587,6 +587,7 @@ Alle Functions laufen in Appwrite (Node.js 16). Event-getriggerte Functions reag
 | `cleanup-old-messages` | Cron `30 3 * * *` | Löscht Nachrichten (samt Anhängen im Media-Bucket) und Umfragen älter als `messageRetentionDays` |
 | `cleanup-expired-polls` | Cron `5 3 * * *` | Schließt abgelaufene Abstimmungen |
 | `cleanup-expired-announcements` | Cron `0 3 * * *` | Entfernt abgelaufene Ankündigungen |
+| `send-scheduled-messages` | Cron `* * * * *` | Versendet fällige geplante Nachrichten als normale Nachricht (Autor aus der Entwurfs-ACL, nur in genehmigten Chats und nur, wenn der Autor noch im Conv-Team ist; 120 s Karenzzeit gegen Doppelversand durch alte Apps) |
 
 ---
 

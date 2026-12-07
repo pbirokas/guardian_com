@@ -15,11 +15,12 @@ const match = (doc, q) => {
   if (q.t === 'contains') return (doc[q.a] ?? []).some((x) => q.v.includes(x));
   if (q.t === 'notEqual') return doc[q.a] !== q.v[0];
   if (q.t === 'lessThan') return doc[q.a] < q.v[0];
+  if (q.t === 'lessThanEqual') return doc[q.a] <= q.v[0];
   return true;
 };
 class Databases {
   async getDocument(_d, c, id) { const d = col(c)[id]; if (!d) { const e = new Error('nf'); e.code = 404; throw e; } return JSON.parse(JSON.stringify(d)); }
-  async listDocuments(_d, c, qs = []) { const f = qs.filter((q) => ['equal', 'contains', 'notEqual', 'lessThan'].includes(q.t)); const docs = Object.values(col(c)).filter((d) => f.every((q) => match(d, q))); return { total: docs.length, documents: JSON.parse(JSON.stringify(docs)) }; }
+  async listDocuments(_d, c, qs = []) { const f = qs.filter((q) => ['equal', 'contains', 'notEqual', 'lessThan', 'lessThanEqual'].includes(q.t)); const docs = Object.values(col(c)).filter((d) => f.every((q) => match(d, q))); return { total: docs.length, documents: JSON.parse(JSON.stringify(docs)) }; }
   async createDocument(_d, c, id, data, perms = []) { if (col(c)[id]) { const e = new Error('dup'); e.code = 409; throw e; } col(c)[id] = { $id: id, $createdAt: new Date().toISOString(), ...data, $permissions: perms }; return { ...col(c)[id] }; }
   async updateDocument(_d, c, id, data, perms) { const d = col(c)[id]; if (!d) { const e = new Error('nf'); e.code = 404; throw e; } Object.assign(d, data); if (perms) d.$permissions = perms; return { ...d }; }
   async deleteDocument(_d, c, id) { delete col(c)[id]; }
@@ -35,7 +36,7 @@ class Teams {
 const deletedAuth = [];
 class Users { async get(id) { return { email: `${id}@X.de`, name: `Name ${id}`, emailVerification: true }; } async delete(id) { deletedAuth.push(id); } }
 class Client { setEndpoint() { return this; } setProject() { return this; } setKey() { return this; } }
-const Query = { equal: (a, v) => ({ t: 'equal', a, v: [].concat(v) }), contains: (a, v) => ({ t: 'contains', a, v: [].concat(v) }), notEqual: (a, v) => ({ t: 'notEqual', a, v: [].concat(v) }), lessThan: (a, v) => ({ t: 'lessThan', a, v: [v] }), limit: () => ({ t: 'limit' }), cursorAfter: () => ({ t: 'c' }), orderDesc: () => ({ t: 'o' }), orderAsc: () => ({ t: 'o' }) };
+const Query = { equal: (a, v) => ({ t: 'equal', a, v: [].concat(v) }), contains: (a, v) => ({ t: 'contains', a, v: [].concat(v) }), notEqual: (a, v) => ({ t: 'notEqual', a, v: [].concat(v) }), lessThan: (a, v) => ({ t: 'lessThan', a, v: [v] }), lessThanEqual: (a, v) => ({ t: 'lessThanEqual', a, v: [v] }), limit: () => ({ t: 'limit' }), cursorAfter: () => ({ t: 'c' }), orderDesc: () => ({ t: 'o' }), orderAsc: () => ({ t: 'o' }) };
 const Role = { user: (u) => `user:${u}`, team: (t) => `team:${t}`, users: () => 'users' };
 const Permission = { read: (r) => `read("${r}")`, update: (r) => `update("${r}")`, delete: (r) => `delete("${r}")` };
 const ID = { unique: () => `id${++idc}` };
@@ -851,6 +852,95 @@ const call = async (fn, caller, body, event) => {
   await com.deleteMessageFiles(new (fake.Storage)(), { $id: 'z', imageUrl: url('fX'), $permissions: authorAcl('RU') }, st, () => {});
   assert.deepEqual(st, { deleted: 0, skipped: 1 });
   console.log('cleanup-old-messages OK');
+
+  // send-scheduled-messages: Autor aus der Entwurfs-ACL, nur genehmigte Chats und
+  // Mitglieder des Conv-Teams (Teilnehmer, Guardians, Aufsicht), Karenzzeit für alte Apps, deterministische ID gegen Doppelversand
+  {
+    const ssm = load('send-scheduled-messages');
+    const ago = (s) => new Date(Date.now() - s * 1000).toISOString();
+    const draftAcl = (u) => [`read("user:${u}")`, `update("user:${u}")`, `delete("user:${u}")`];
+    const draft = (id, extra) => ({ $id: id, convId: 'sc', text: 'Hallo später', senderUid: 'SA', senderName: 'gefälscht', scheduledFor: ago(180), createdAt: ago(600), $permissions: draftAcl('SA'), ...extra });
+    store.conversations.sc = { $id: 'sc', orgId: 'so', status: 'approved', participantUids: ['SA', 'SB', 'SK'], guardianUids: [] };
+    store.conversations.sp = { $id: 'sp', orgId: 'so', status: 'pending', participantUids: ['SA', 'SB'], guardianUids: [] };
+    store.members.so_SA = { $id: 'so_SA', orgId: 'so', uid: 'SA', role: 'member', status: 'active', displayName: 'Anna' };
+    store.members.so_SB = { $id: 'so_SB', orgId: 'so', uid: 'SB', role: 'member', status: 'active', displayName: 'Ben' };
+    store.members.so_SK = { $id: 'so_SK', orgId: 'so', uid: 'SK', role: 'member', status: 'removed', displayName: 'Ex' };
+    store.users.SM = { $id: 'SM', displayName: 'Moni' }; // Aufsicht ohne Member-Doc-Namen → users-Doc
+    teamsStore.sc = new Set(['SA', 'SB', 'SM']); // SK entfernt → nicht mehr im Team
+    teamsStore.sp = new Set(['SM']); // pending: Teilnehmer nicht im Team
+    store.chat_messages = {};
+    store.scheduled_messages = {
+      ok: draft('ok'),
+      // senderUid gefälscht → Autor kommt aus der ACL (SA), Feld wird ignoriert
+      forged: draft('forged', { senderUid: 'SB', text: 'zweite' }),
+      fresh: draft('fresh', { scheduledFor: ago(30) }), // Karenzzeit: alte App sendet evtl. noch
+      future: draft('future', { scheduledFor: ago(-3600) }),
+      pending: draft('pending', { convId: 'sp' }),
+      gone: draft('gone', { convId: 'nope' }),
+      outsider: draft('outsider', { $permissions: draftAcl('SX') }), // kein Teilnehmer
+      removed: draft('removed', { $permissions: draftAcl('SK') }), // Teilnehmer, aber nicht mehr im Team
+      supervisor: draft('supervisor', { $permissions: draftAcl('SM'), text: 'Hinweis der Aufsicht' }), // kein Teilnehmer, aber im Team
+      supPending: draft('supPending', { convId: 'sp', $permissions: draftAcl('SM') }), // im Team, Chat nicht genehmigt
+      noacl: draft('noacl', { $permissions: [] }),
+      twoacl: draft('twoacl', { $permissions: [...draftAcl('SA'), 'read("user:SB")'] }),
+      empty: draft('empty', { text: '   ' }),
+      ancient: draft('ancient', { scheduledFor: ago(8 * 86400) }),
+      // Vorlauf abgebrochen nach dem Anlegen: Nachricht existiert schon → nur Entwurf löschen
+      retry: draft('retry'),
+    };
+    const ssmId = ssm._test.messageIdFor;
+    store.chat_messages[ssmId('retry')] = { $id: ssmId('retry'), convId: 'sc', text: 'Hallo später', $permissions: ['read("team:sc")', 'read("user:SA")', 'update("user:SA")', 'delete("user:SA")'] };
+    r = await call(ssm, null, {});
+    assert.equal(r.s, 204);
+    assert.deepEqual(Object.keys(store.scheduled_messages).sort(), ['fresh', 'future']);
+    const m = store.chat_messages[ssmId('ok')];
+    assert.ok(m, 'Nachricht angelegt');
+    assert.deepEqual(m.$permissions, ['read("team:sc")', 'read("user:SA")', 'update("user:SA")', 'delete("user:SA")']);
+    assert.equal(m.senderUid, 'SA'); assert.equal(m.senderName, 'Anna'); assert.equal(m.orgId, 'so');
+    assert.equal(m.type, 'user'); assert.equal(m.isArchived, false); assert.equal(m.reactionsJson, '{}');
+    assert.equal(m.text, 'Hallo später');
+    assert.equal(store.chat_messages[ssmId('forged')].senderUid, 'SA');
+    assert.equal(store.chat_messages[ssmId('supervisor')].senderName, 'Moni');
+    for (const id of ['pending', 'supPending', 'gone', 'outsider', 'removed', 'noacl', 'twoacl', 'empty', 'ancient']) {
+      assert.equal(store.chat_messages[ssmId(id)], undefined, `${id} nicht gesendet`);
+    }
+    assert.equal(Object.keys(store.chat_messages).length, 4); // ok, forged, supervisor, retry (vorhanden)
+    // Zweiter Lauf: nichts doppelt
+    r = await call(ssm, null, {});
+    assert.equal(Object.keys(store.chat_messages).length, 4);
+    // Karenzzeit abschaltbar (nach minVersionCode-Anhebung)
+    process.env.SCHEDULED_SEND_GRACE_SECONDS = '0';
+    r = await call(ssm, null, {});
+    delete process.env.SCHEDULED_SEND_GRACE_SECONDS;
+    assert.deepEqual(Object.keys(store.scheduled_messages), ['future']);
+    assert.ok(store.chat_messages[ssmId('fresh')]);
+    // Zwischen Liste und Versand auf später verschoben → bleibt liegen
+    store.scheduled_messages.moved = draft('moved');
+    const origGet = Databases.prototype.getDocument;
+    Databases.prototype.getDocument = async function (d, c, id) {
+      const doc = await origGet.call(this, d, c, id);
+      if (c === 'scheduled_messages' && id === 'moved') doc.scheduledFor = ago(-600);
+      return doc;
+    };
+    r = await call(ssm, null, {});
+    Databases.prototype.getDocument = origGet;
+    assert.ok(store.scheduled_messages.moved); assert.equal(store.chat_messages[ssmId('moved')], undefined);
+    delete store.scheduled_messages.moved;
+    // ID-Kollision mit einer fremden Nachricht: nicht als gesendet werten, Entwurf weg
+    store.scheduled_messages.clash = draft('clash');
+    store.chat_messages[ssmId('clash')] = { $id: ssmId('clash'), convId: 'other', $permissions: ['delete("user:SB")'] };
+    r = await call(ssm, null, {});
+    assert.equal(store.scheduled_messages.clash, undefined);
+    assert.equal(store.chat_messages[ssmId('clash')].convId, 'other');
+    // Lange Entwurfs-IDs → gültige, deterministische Nachrichten-ID (≤ 36 Zeichen)
+    const longId = ssmId('a'.repeat(36));
+    assert.ok(/^[a-zA-Z0-9_]{1,36}$/.test(longId) && longId === ssmId('a'.repeat(36)));
+    assert.equal(ssmId('abc'), 'sched_abc');
+    // Die Nachricht besteht die Absender-Prüfung von on-new-message (Vorschau gesetzt)
+    await call(load('on-new-message'), null, store.chat_messages[ssmId('ok')]);
+    assert.equal(store.conversations.sc.lastMessage, 'Hallo später');
+    console.log('send-scheduled-messages OK');
+  }
 
   // cleanup-orphaned-media.js: Referenzen aus beliebigen Feldern, Mindestalter, --before, --max
   const orph = await import(require('url').pathToFileURL(path.join(__dirname, 'cleanup-orphaned-media.js')).href);

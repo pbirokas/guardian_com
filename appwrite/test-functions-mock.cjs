@@ -25,6 +25,16 @@ class Databases {
   async updateDocument(_d, c, id, data, perms) { const d = col(c)[id]; if (!d) { const e = new Error('nf'); e.code = 404; throw e; } Object.assign(d, data); if (perms) d.$permissions = perms; return { ...d }; }
   async deleteDocument(_d, c, id) { delete col(c)[id]; }
 }
+// TablesDB-Fake (Fahrplan Schritt 4, docs/ops/functions-tablesdb.md): gleicher Speicher,
+// gleiche Positionsparameter. Ruft Databases.prototype zur Laufzeit auf, damit Tests, die
+// dort eine Methode ersetzen (z. B. getDocument), auch umgestellte Functions treffen.
+class TablesDB {
+  async getRow(...a) { return Databases.prototype.getDocument.apply(this, a); }
+  async listRows(...a) { const { total, documents } = await Databases.prototype.listDocuments.apply(this, a); return { total, rows: documents }; }
+  async createRow(...a) { return Databases.prototype.createDocument.apply(this, a); }
+  async updateRow(...a) { return Databases.prototype.updateDocument.apply(this, a); }
+  async deleteRow(...a) { return Databases.prototype.deleteDocument.apply(this, a); }
+}
 class Teams {
   async get(id) { if (!teamsStore[id]) { const e = new Error('nf'); e.code = 404; throw e; } return {}; }
   async create(id) { teamsStore[id] = new Set(); }
@@ -45,7 +55,7 @@ class Storage { async getFile(_b, id) { if (!files[id]) { const e = new Error('n
 const executions = [];
 const pushes = [];
 class Functions { async createExecution(id, body, async) { executions.push({ id, body: JSON.parse(body), async }); return {}; } }
-const fake = { Functions, Storage, Client, Databases, Teams, Users, Query, Role, Permission, ID };
+const fake = { Functions, Storage, Client, Databases, TablesDB, Teams, Users, Query, Role, Permission, ID };
 const origLoad = Module._load;
 Module._load = function (req, ...rest) { if (req === 'node-appwrite') return fake; if (req === './fcm') return { sendToUsers: async (_db, uids, title, body, data) => { pushes.push({ uids, title, body, data }); } }; return origLoad.call(this, req, ...rest); };
 
@@ -1291,8 +1301,39 @@ const call = async (fn, caller, body, event) => {
     console.log('Release-Review 254 (Name, Einstellungen, Claim-E-Mail, Systemnachrichten, Wiederbeitritt) OK');
   }
 
+  tablesDbGuard();
   await sdkContract();
 })().catch((e) => { console.error('FAIL', e); process.exit(1); });
+
+// Functions, die schon auf TablesDB umgestellt sind (Fahrplan Schritt 4,
+// docs/ops/functions-tablesdb.md). Mit jeder Welle ergänzen. Der Wächter schlägt fehl,
+// wenn eine davon wieder die alte Databases-Schnittstelle nutzt (z. B. durch einen Merge).
+const TABLESDB_FUNCTIONS = [];
+
+function tablesDbGuard() {
+  const fs = require('fs');
+  // Kommentare entfernen: Trigger-Beschreibungen und Erklärungen dürfen Databases erwähnen.
+  const code = (fn) => fs.readdirSync(path.join(FN, fn, 'src')).filter((f) => f.endsWith('.js'))
+    .map((f) => fs.readFileSync(path.join(FN, fn, 'src', f), 'utf8')).join('\n')
+    .replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:'"`])\/\/.*$/gm, '$1');
+  const LEGACY = [
+    /\bDatabases\b/, // new sdk.Databases(…) oder { Databases } = require(…)
+    /\.(?:list|get|create|update|delete|upsert)Documents?\s*\(/,
+    /\.(?:increment|decrement)DocumentAttribute\s*\(/,
+    /(?<!collections\.[\w*${}-]+)\.documents\b/, // Listenergebnis; Ereignisnamen …collections.<c>.documents… sind erlaubt
+  ];
+  const all = fs.readdirSync(FN).filter((fn) => fs.existsSync(path.join(FN, fn, 'src', 'main.js')));
+  for (const fn of TABLESDB_FUNCTIONS) {
+    assert.ok(all.includes(fn), `TABLESDB_FUNCTIONS: unbekannte Function ${fn}`);
+    const src = code(fn);
+    for (const re of LEGACY) {
+      const hit = src.match(re);
+      assert.ok(!hit, hit && `${fn} ist als TablesDB markiert, nutzt aber noch ${hit[0]}`);
+    }
+  }
+  const legacy = all.filter((fn) => !TABLESDB_FUNCTIONS.includes(fn) && LEGACY.some((re) => re.test(code(fn))));
+  console.log(`TablesDB: ${TABLESDB_FUNCTIONS.length} Functions umgestellt, ${legacy.length} noch mit Databases`);
+}
 
 // SDK-Vertrag: Das ECHTE node-appwrite (appwrite/node_modules, gleiche Version wie in
 // functions/*/package.json) gegen einen lokalen Fake-HTTP-Server. Prüft, dass die
@@ -1319,6 +1360,9 @@ async function sdkContract() {
       reqs.push({ method: req.method, path: u.pathname, query: u.searchParams, headers: req.headers, body: body ? JSON.parse(body) : null });
       const send = (status, text) => { res.writeHead(status, { 'content-type': 'application/json' }); res.end(text); };
       if (u.pathname.endsWith('/documents/missing')) return send(404, '{"message":"Document not found","code":404,"type":"document_not_found"}');
+      if (u.pathname.endsWith('/rows/missing')) return send(404, '{"message":"Row not found","code":404,"type":"row_not_found"}');
+      if (u.pathname.endsWith('/rows') && req.method === 'POST' && JSON.parse(body).rowId === 'dup') return send(409, '{"message":"exists","code":409,"type":"row_already_exists"}');
+      if (u.pathname.endsWith('/rows') && req.method === 'GET') return send(200, '{"total":2,"rows":[{"$id":"a","$sequence":"1","$tableId":"members","n":1733000000000},{"$id":"b","$sequence":"2","$tableId":"members","n":3}]}');
       if (u.pathname.endsWith('/memberships') && req.method === 'POST' && JSON.parse(body).userId === 'dup') return send(409, '{"message":"exists","code":409,"type":"team_invite_already_exists"}');
       if (u.pathname.includes('/attributes')) return send(200, `{"total":1,"attributes":[{"key":"n","type":"integer","min":-${BIG},"max":${BIG},"default":null}]}`);
       if (u.pathname.endsWith('/documents') && req.method === 'GET') return send(200, '{"total":2,"documents":[{"$id":"a","$sequence":"1","n":1733000000000},{"$id":"b","$sequence":"2","n":3}]}');
@@ -1357,6 +1401,33 @@ async function sdkContract() {
     assert.deepEqual(last().body, { data: { role: 'member' }, permissions: ['read("user:A")'] });
     await db.deleteDocument('guardian', 'members', 'o1_A');
     assert.equal(last().method, 'DELETE');
+
+    // TablesDB (Schritt 4): gleiche Positionsparameter wie die Document-Methoden,
+    // Liste unter `rows`, Fehler weiter über e.code (type wird row_not_found).
+    const tdb = new sdk.TablesDB(client);
+    const rows = await tdb.listRows('guardian', 'members', [sdk.Query.equal('orgId', 'o1'), sdk.Query.limit(5)]);
+    assert.equal(rows.total, 2); assert.equal(rows.rows.length, 2); assert.equal(rows.documents, undefined);
+    assert.equal(typeof rows.rows[0].n, 'number', 'ms-Zeitstempel bleibt number');
+    r = last();
+    assert.equal(r.method, 'GET'); assert.equal(r.path, '/v1/tablesdb/guardian/tables/members/rows');
+    assert.deepEqual(queries(r.query).map((q) => q.method), ['equal', 'limit']);
+    assert.equal(r.headers['x-appwrite-key'], 'k');
+    await tdb.getRow('guardian', 'members', 'o1_A');
+    r = last(); assert.equal(r.method, 'GET'); assert.equal(r.path, '/v1/tablesdb/guardian/tables/members/rows/o1_A');
+    await tdb.createRow('guardian', 'audit_log', 'id1', { a: 1 }, ['read("team:sup_o1")']);
+    r = last(); assert.equal(r.method, 'POST'); assert.equal(r.path, '/v1/tablesdb/guardian/tables/audit_log/rows');
+    assert.deepEqual(r.body, { rowId: 'id1', data: { a: 1 }, permissions: ['read("team:sup_o1")'] });
+    await tdb.createRow('guardian', 'audit_log', 'id2', { a: 1 });
+    assert.deepEqual(last().body, { rowId: 'id2', data: { a: 1 } });
+    await tdb.updateRow('guardian', 'members', 'o1_A', { role: 'member' });
+    r = last(); assert.equal(r.method, 'PATCH'); assert.equal(r.path, '/v1/tablesdb/guardian/tables/members/rows/o1_A');
+    assert.deepEqual(r.body, { data: { role: 'member' } });
+    await tdb.updateRow('guardian', 'members', 'o1_A', { role: 'member' }, ['read("user:A")']);
+    assert.deepEqual(last().body, { data: { role: 'member' }, permissions: ['read("user:A")'] });
+    await tdb.deleteRow('guardian', 'members', 'o1_A');
+    r = last(); assert.equal(r.method, 'DELETE'); assert.equal(r.path, '/v1/tablesdb/guardian/tables/members/rows/o1_A');
+    await assert.rejects(tdb.getRow('guardian', 'members', 'missing'), (e) => e.code === 404 && e.type === 'row_not_found');
+    await assert.rejects(tdb.createRow('guardian', 'members', 'dup', {}), (e) => e.code === 409);
 
     // Fehler: e.code wie bisher (404/409-Zweige in den Functions)
     await assert.rejects(db.getDocument('guardian', 'members', 'missing'), (e) => e.code === 404 && e.type === 'document_not_found');

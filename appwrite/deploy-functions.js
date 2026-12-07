@@ -57,7 +57,7 @@ const client = new Client()
   .setKey(process.env.APPWRITE_API_KEY);
 const functions = new Functions(client);
 
-// Server 1.9 trennt Build-/Runtime-Spezifikation; SDK 14 kennt nur `specification`.
+// Server 1.9 trennt Build-/Runtime-Spezifikation; SDK 14 (Format 1.6) lieferte nur `specification`.
 const specOf = (f) => f.specification ?? f.runtimeSpecification ?? f.buildSpecification;
 const sorted = (a) => [...(a ?? [])].sort().join(',');
 
@@ -97,10 +97,17 @@ async function main() {
       console.log(`+ ${id}: fehlt → anlegen (runtime ${like.runtime}, spec ${specOf(like)}, ` +
         `execute [${want.execute}], events [${want.events}], timeout ${want.timeout})`);
       if (!DRY) {
-        await functions.create(id, want.name, like.runtime, want.execute, want.events,
-          want.schedule || undefined, want.timeout, true, true, want.entrypoint, want.commands,
-          undefined, undefined, undefined, undefined, undefined, undefined, undefined,
-          undefined, undefined, undefined, specOf(like));
+        // Objekt-Parameter: die Positionsliste hat sich ab node-appwrite 23 verschoben
+        // (14.x: …, template*, specification; 26.x: …, providerBranches, providerPaths,
+        // buildSpecification, runtimeSpecification, deploymentRetention).
+        await functions.create({
+          functionId: id, name: want.name, runtime: like.runtime, execute: want.execute,
+          events: want.events, schedule: want.schedule || undefined, timeout: want.timeout,
+          enabled: true, logging: true, entrypoint: want.entrypoint, commands: want.commands,
+          buildSpecification: like.buildSpecification ?? specOf(like),
+          runtimeSpecification: like.runtimeSpecification ?? specOf(like),
+          deploymentRetention: like.deploymentRetention,
+        });
         console.log('    ✓ angelegt — Spezifikation in der Console prüfen; Variablen: node set-function-vars.js');
       }
     } else {

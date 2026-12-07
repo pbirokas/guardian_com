@@ -1200,4 +1200,108 @@ const call = async (fn, caller, body, event) => {
     assert.ok(teamsStore.rj3.has('RJ'), 'Guardian auch bei ausstehendem Chat');
     console.log('Release-Review 254 (Name, Einstellungen, Claim-E-Mail, Systemnachrichten, Wiederbeitritt) OK');
   }
+
+  await sdkContract();
 })().catch((e) => { console.error('FAIL', e); process.exit(1); });
+
+// SDK-Vertrag: Das ECHTE node-appwrite (appwrite/node_modules, gleiche Version wie in
+// functions/*/package.json) gegen einen lokalen Fake-HTTP-Server. Prüft, dass die
+// Positionsaufrufe der Functions die erwarteten Requests bauen, welches Antwortformat
+// das SDK anfordert, wie Fehlercodes ankommen und wie große Zahlen geparst werden
+// (json-bigint seit 23.0). Nichts geht an den echten Server.
+async function sdkContract() {
+  const http = require('http');
+  const sdkDir = path.join(__dirname, 'node_modules', 'node-appwrite');
+  const sdkVersion = require(path.join(sdkDir, 'package.json')).version;
+  for (const fn of require('fs').readdirSync(FN)) {
+    const pj = path.join(FN, fn, 'package.json');
+    if (!require('fs').existsSync(pj)) continue;
+    assert.equal(require(pj).dependencies['node-appwrite'], sdkVersion, `${fn}: node-appwrite-Version`);
+  }
+  const sdk = require(sdkDir); // Pfad statt 'node-appwrite' → am Fake-Hook vorbei
+  const reqs = [];
+  const BIG = '9223372036854775807';
+  const server = http.createServer((req, res) => {
+    let body = '';
+    req.on('data', (c) => (body += c));
+    req.on('end', () => {
+      const u = new URL(req.url, 'http://x');
+      reqs.push({ method: req.method, path: u.pathname, query: u.searchParams, headers: req.headers, body: body ? JSON.parse(body) : null });
+      const send = (status, text) => { res.writeHead(status, { 'content-type': 'application/json' }); res.end(text); };
+      if (u.pathname.endsWith('/documents/missing')) return send(404, '{"message":"Document not found","code":404,"type":"document_not_found"}');
+      if (u.pathname.endsWith('/memberships') && req.method === 'POST' && JSON.parse(body).userId === 'dup') return send(409, '{"message":"exists","code":409,"type":"team_invite_already_exists"}');
+      if (u.pathname.includes('/attributes')) return send(200, `{"total":1,"attributes":[{"key":"n","type":"integer","min":-${BIG},"max":${BIG},"default":null}]}`);
+      if (u.pathname.endsWith('/documents') && req.method === 'GET') return send(200, '{"total":2,"documents":[{"$id":"a","$sequence":"1","n":1733000000000},{"$id":"b","$sequence":"2","n":3}]}');
+      send(200, '{"$id":"ok"}');
+    });
+  });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  try {
+    const client = new sdk.Client().setEndpoint(`http://127.0.0.1:${server.address().port}/v1`).setProject('p').setKey('k');
+    const db = new sdk.Databases(client);
+    const teams = new sdk.Teams(client);
+    const storage = new sdk.Storage(client);
+    const functions = new sdk.Functions(client);
+    const users = new sdk.Users(client);
+    const last = () => reqs[reqs.length - 1];
+    const queries = (q) => [...q.entries()].filter(([k]) => k.startsWith('queries[')).map(([, v]) => JSON.parse(v));
+
+    // listDocuments: Antwortform + Zahlen
+    const list = await db.listDocuments('guardian', 'members', [sdk.Query.equal('orgId', 'o1'), sdk.Query.limit(5)]);
+    assert.equal(list.total, 2); assert.equal(list.documents.length, 2);
+    assert.equal(typeof list.documents[0].n, 'number', 'ms-Zeitstempel bleibt number');
+    let r = last();
+    assert.equal(r.method, 'GET'); assert.equal(r.path, '/v1/databases/guardian/collections/members/documents');
+    assert.deepEqual(queries(r.query).map((q) => q.method), ['equal', 'limit']);
+    assert.equal(r.headers['x-appwrite-project'], 'p'); assert.equal(r.headers['x-appwrite-key'], 'k');
+    assert.match(r.headers['x-appwrite-response-format'], /^1\.9\./, 'Antwortformat 1.9.x');
+
+    await db.getDocument('guardian', 'members', 'o1_A');
+    assert.equal(last().path, '/v1/databases/guardian/collections/members/documents/o1_A');
+    await db.createDocument('guardian', 'audit_log', 'id1', { a: 1 }, ['read("team:sup_o1")']);
+    r = last(); assert.equal(r.method, 'POST');
+    assert.deepEqual(r.body, { documentId: 'id1', data: { a: 1 }, permissions: ['read("team:sup_o1")'] });
+    await db.updateDocument('guardian', 'members', 'o1_A', { role: 'member' });
+    r = last(); assert.equal(r.method, 'PATCH'); assert.deepEqual(r.body, { data: { role: 'member' } });
+    await db.updateDocument('guardian', 'members', 'o1_A', { role: 'member' }, ['read("user:A")']);
+    assert.deepEqual(last().body, { data: { role: 'member' }, permissions: ['read("user:A")'] });
+    await db.deleteDocument('guardian', 'members', 'o1_A');
+    assert.equal(last().method, 'DELETE');
+
+    // Fehler: e.code wie bisher (404/409-Zweige in den Functions)
+    await assert.rejects(db.getDocument('guardian', 'members', 'missing'), (e) => e.code === 404 && e.type === 'document_not_found');
+    await assert.rejects(teams.createMembership('t1', ['member'], undefined, 'dup'), (e) => e.code === 409);
+
+    // Teams: createMembership(teamId, roles, undefined, uid) → userId, keine E-Mail
+    await teams.createMembership('t1', ['member'], undefined, 'U1');
+    r = last(); assert.equal(r.path, '/v1/teams/t1/memberships'); assert.deepEqual(r.body, { roles: ['member'], userId: 'U1' });
+    await teams.listMemberships('t1', [sdk.Query.equal('userId', 'U1'), sdk.Query.limit(25)]);
+    r = last(); assert.equal(r.path, '/v1/teams/t1/memberships'); assert.equal(queries(r.query).length, 2);
+    await teams.create('org_o1', 'Org o1');
+    assert.deepEqual(last().body, { teamId: 'org_o1', name: 'Org o1' });
+    await teams.deleteMembership('t1', 'm1'); assert.equal(last().path, '/v1/teams/t1/memberships/m1');
+
+    // Storage: updateFile(bucket, id, undefined, perms) → nur permissions
+    await storage.updateFile('media', 'f1', undefined, ['read("team:c1")']);
+    r = last(); assert.equal(r.method, 'PUT'); assert.equal(r.path, '/v1/storage/buckets/media/files/f1');
+    assert.deepEqual(r.body, { permissions: ['read("team:c1")'] });
+
+    // Functions: createExecution(id, body, true) → async; listExecutions(id, queries)
+    await functions.createExecution('delete-account', '{"action":"run"}', true);
+    r = last(); assert.equal(r.path, '/v1/functions/delete-account/executions');
+    assert.deepEqual(r.body, { body: '{"action":"run"}', async: true });
+    await functions.listExecutions('fn1', [sdk.Query.equal('status', 'failed')]);
+    assert.equal(last().path, '/v1/functions/fn1/executions');
+
+    await users.get('U1'); assert.equal(last().path, '/v1/users/U1');
+
+    // json-bigint: nur Werte außerhalb von MAX_SAFE_INTEGER werden BigInt (z. B. Attribut-Grenzen)
+    const attrs = await db.listAttributes('guardian', 'members');
+    assert.equal(typeof attrs.attributes[0].max, 'bigint');
+    assert.throws(() => JSON.stringify(attrs), TypeError, 'JSON.stringify scheitert an BigInt');
+    assert.equal(typeof attrs.total, 'number');
+  } finally {
+    server.close();
+  }
+  console.log(`SDK-Vertrag node-appwrite ${sdkVersion} OK`);
+}

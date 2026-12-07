@@ -84,7 +84,7 @@ node set-function-vars.js                          # set APPWRITE_API_KEY etc. o
 
 ### Appwrite Functions (`appwrite/functions/`)
 
-Node.js Functions, deployed with the Appwrite CLI (`appwrite push function --function-id <id>`), configured in `appwrite/appwrite.config.json`. They use the project API key from `APPWRITE_API_KEY` (set via `set-function-vars.js`) and must rewrite `APPWRITE_FUNCTION_API_ENDPOINT` from `http://` to `https://` (Traefik redirect breaks node-fetch otherwise). Key Functions:
+Node.js Functions, deployed with the Appwrite CLI (`appwrite push function --function-id <id>`), configured in `appwrite/appwrite.config.json`. They use `node-appwrite` **26.1.0 exactly pinned** (26.2+ switched to `undici` and needs Node ≥ 18.17; the Functions run on runtime `node-16.0` — details/Deploy-Plan `docs/ops/node-appwrite-26.md`; SDK contract checked in `test-functions-mock.cjs`). They use the project API key from `APPWRITE_API_KEY` (set via `set-function-vars.js`) and must rewrite `APPWRITE_FUNCTION_API_ENDPOINT` from `http://` to `https://` (Traefik redirect breaks node-fetch otherwise). Key Functions:
 - `on-new-message` (event: chat_messages.create) — FCM push respecting per-user alert intervals, guardian alerts, keyword alerts
 - `on-member-guardians-changed` (event: members.update) — propagates guardian changes to conversations
 - `sync-conversation-permissions` / `sync-supervisor-team` — conversation team membership (see conventions)

@@ -86,7 +86,7 @@ Wie bei node-appwrite 26.1 (`docs/ops/node-appwrite-26.md`), aber mit einer Änd
 | Welle | Datum | PR | Deployments (neu / Rollback) | Prüfung |
 |---|---|---|---|---|
 | 0 | 2026-12-07 | #35 | – | Mock-Test grün: Fake-`TablesDB`, SDK-Vertrag `listRows`/`getRow`/`createRow`/`updateRow`/`deleteRow` (Pfade, Bodys, 404/409), Wächter meldet 0 umgestellt, 31 alt |
-| 1 | 2026-12-07 ~15:36 UTC | #36 | `cleanup-expired-announcements` 6b16d249c8c44d072adc / 6b1132c7ea2014083523, `cleanup-expired-polls` 6b16d25504478849dab6 / 6b1132bcbf2c9ed481c1, `cleanup-old-messages` 6b16d2600b2a8d8c6090 / 6b154353855f4eabafcd, `send-scheduled-messages` 6b16d26b165426711548 / 6b16a81dd12762ddb1b4, `get-child-summary` 6b16d270ee38cc61915b / 6b1132e9257a8ae6ac94 | Alle aktiv + Build `ready`. Die drei Aufräum-Functions einmal manuell gestartet: 204, ohne Fehler (nichts fällig). `send-scheduled-messages` läuft minütlich mit 204. Offen: echte geplante Nachricht, Kind-Übersicht in der App |
+| 1 | 2026-12-07 ~15:36 UTC | #36 | `cleanup-expired-announcements` 6b16d249c8c44d072adc / 6b1132c7ea2014083523, `cleanup-expired-polls` 6b16d25504478849dab6 / 6b1132bcbf2c9ed481c1, `cleanup-old-messages` 6b16d2600b2a8d8c6090 / 6b154353855f4eabafcd, `send-scheduled-messages` 6b16d26b165426711548 / 6b16a81dd12762ddb1b4, `get-child-summary` 6b16d270ee38cc61915b / 6b1132e9257a8ae6ac94 | Alle aktiv + Build `ready`. Die drei Aufräum-Functions einmal manuell gestartet: 204, ohne Fehler (nichts fällig). `send-scheduled-messages` läuft minütlich mit 204. App-Test durch den User: geplante Nachricht um 15:59 gesendet (1 sent; der TablesDB-Schreibzugriff löste `on-new-message` auf dem alten Ereignisnamen aus, 3 Pushes), Kind-Übersicht für zwei Kinder 200 |
 | 2 | | | | |
 | 3 | | | | |
 | 4 | | | | |

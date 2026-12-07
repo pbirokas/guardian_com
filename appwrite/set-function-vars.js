@@ -58,6 +58,7 @@ const FUNCTION_IDS = [
   'self-service',
   'conversation-action',
   'org-action',
+  'chess-action',
   'on-parent-consent',
   'on-poll-vote',
   'process-my-invitations',

@@ -6,8 +6,7 @@ import '../../features/auth/screens/connection_error_screen.dart';
 import '../../features/auth/screens/splash_screen.dart';
 import '../../features/auth/providers/auth_provider.dart';
 import '../../features/organizations/screens/organizations_screen.dart';
-import '../../features/organizations/screens/organization_detail_screen.dart';
-import '../../features/chat/screens/chat_screen.dart';
+import '../../features/organizations/screens/org_split_screens.dart';
 import '../../features/profile/screens/profile_screen.dart';
 import '../../features/profile/screens/notifications_screen.dart';
 import '../../features/profile/screens/privacy_screen.dart';
@@ -15,6 +14,10 @@ import '../../features/relationships/screens/relationships_screen.dart';
 import '../../features/relationships/screens/child_summary_screen.dart';
 import '../../features/update/update_required_screen.dart';
 import '../providers/app_update_provider.dart';
+import '../layout/split_view.dart';
+import '../../features/chess/screens/chess_game_screen.dart';
+import '../../features/chess/screens/chess_settings_screen.dart';
+import '../widgets/chat_avatar.dart';
 import '../services/app_update_service.dart';
 
 class _AuthNotifier extends ChangeNotifier {
@@ -105,14 +108,26 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/org/:orgId',
         builder: (context, state) =>
-            OrganizationDetailScreen(orgId: state.pathParameters['orgId']!),
+            OrgRouteScreen(orgId: state.pathParameters['orgId']!),
       ),
       GoRoute(
         path: '/chat/:chatId',
-        builder: (context, state) => ChatScreen(
-          chatId: state.pathParameters['chatId']!,
-          partnerName: state.extra as String?,
-        ),
+        // Eigene Seitenklasse: in der geteilten Ansicht nur kurz überblenden.
+        pageBuilder: (context, state) {
+          final extra = parseChatRouteExtra(state.extra);
+          return SplitAwarePage<void>(
+            key: state.pageKey,
+            name: state.name ?? state.path,
+            arguments: state.extra,
+            restorationId: state.pageKey.value,
+            child: ChatRouteScreen(
+              chatId: state.pathParameters['chatId']!,
+              title: extra.title,
+              avatar: extra.avatar,
+              orgId: extra.orgId,
+            ),
+          );
+        },
       ),
       GoRoute(
         path: '/profile',
@@ -125,6 +140,15 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/settings/privacy',
         builder: (context, state) => const PrivacyScreen(),
+      ),
+      GoRoute(
+        path: '/settings/chess',
+        builder: (context, state) => const ChessSettingsScreen(),
+      ),
+      GoRoute(
+        path: '/chess/:gameId',
+        builder: (context, state) =>
+            ChessGameScreen(gameId: state.pathParameters['gameId']!),
       ),
       GoRoute(
         path: '/relationships',

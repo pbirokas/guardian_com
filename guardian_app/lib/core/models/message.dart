@@ -35,6 +35,10 @@ class Message {
   final String? systemEvent; // 'memberAdded' | 'memberRemoved'
   final String? systemActorName;
   final String? systemTargetName;
+
+  /// Schach-Hinweise (`chess-action`): Partie und Detail (endReason).
+  final String? chessGameId;
+  final String? systemDetail;
   final bool isGif;
   final DateTime? deletedAt;
   final String? deletedBy;
@@ -73,6 +77,8 @@ class Message {
     this.systemEvent,
     this.systemActorName,
     this.systemTargetName,
+    this.chessGameId,
+    this.systemDetail,
     this.isGif = false,
     this.deletedAt,
     this.deletedBy,
@@ -112,6 +118,8 @@ class Message {
       systemEvent: data['systemEvent'] as String?,
       systemActorName: data['systemActorName'] as String?,
       systemTargetName: data['systemTargetName'] as String?,
+      chessGameId: data['chessGameId'] as String?,
+      systemDetail: data['systemDetail'] as String?,
       isGif: data['isGif'] as bool? ?? false,
       deletedAt: data['deletedAt'] != null
           ? DateTime.parse(data['deletedAt'] as String).toLocal()

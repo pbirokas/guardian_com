@@ -9,6 +9,7 @@ import '../../core/services/share_service.dart';
 import '../../l10n/app_localizations.dart';
 import '../chat/providers/chat_provider.dart';
 import '../organizations/providers/organizations_provider.dart';
+import '../../core/theme/app_theme.dart';
 
 class SharePickerSheet extends ConsumerStatefulWidget {
   final ShareData shareData;
@@ -47,7 +48,7 @@ class _SharePickerSheetState extends ConsumerState<SharePickerSheet> {
       if (mounted) {
         setState(() => _sendingConvId = null);
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(e.toString()), backgroundColor: Colors.red),
+          SnackBar(content: Text(e.toString()), backgroundColor: context.colors.error),
         );
       }
     }

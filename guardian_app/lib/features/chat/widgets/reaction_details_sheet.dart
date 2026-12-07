@@ -7,11 +7,13 @@ import '../../../core/utils/initials.dart';
 
 /// Ein Reagierender mit aufgelöstem Namen/Avatar.
 class _Reactor {
+  final String uid;
   final String name;
   final String? photoUrl;
   final String emoji;
 
-  const _Reactor({required this.name, this.photoUrl, required this.emoji});
+  const _Reactor(
+      {required this.uid, required this.name, this.photoUrl, required this.emoji});
 }
 
 /// Zeigt an, wer mit welchem Emoji auf eine Nachricht reagiert hat.
@@ -44,12 +46,12 @@ class _ReactionDetailsSheetState extends State<ReactionDetailsSheet> {
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
-    final theme = Theme.of(context);
 
     final memberByUid = {for (final m in widget.members) m.uid: m};
     final reactors = widget.reactions.entries.map((e) {
       final member = memberByUid[e.key];
       return _Reactor(
+        uid: e.key,
         name: member?.displayName ?? l.unknownUser,
         photoUrl: member?.photoUrl,
         emoji: e.value,
@@ -73,15 +75,6 @@ class _ReactionDetailsSheetState extends State<ReactionDetailsSheet> {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Container(
-            width: 40,
-            height: 4,
-            margin: const EdgeInsets.symmetric(vertical: 12),
-            decoration: BoxDecoration(
-              color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.4),
-              borderRadius: BorderRadius.circular(2),
-            ),
-          ),
           SizedBox(
             height: 52,
             child: ListView(
@@ -117,6 +110,7 @@ class _ReactionDetailsSheetState extends State<ReactionDetailsSheet> {
                 return ListTile(
                   leading: UserAvatar(
                     photoUrl: r.photoUrl,
+                    colorKey: r.uid,
                     fallbackText:
                         initialsFor(r.name),
                   ),

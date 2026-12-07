@@ -98,6 +98,8 @@ const TARGET = {
   claim_requests: { name: 'ClaimRequests', permissions: [] },
   // Nur mark-as-read (API-Key) schreibt; Doc-ACL read/update/delete user(uid).
   read_receipts: { name: 'ReadReceipts', permissions: [] },
+  // Schach: Doc-ACL read user(white/black), geschrieben nur von chess-action.
+  chess_games: { name: 'ChessGames', permissions: [] },
   // ── Phase 2a (Notfall, Release-Review 182) ──────────────────────────────
   // Einladungen legt nur noch admin-member-action/inviteByEmail an (App ≥ 167
   // = minVersionCode); lesen: Einladender + Guardians per Doc-ACL
@@ -190,6 +192,7 @@ const LEGACY_BEFORE = {
   reports:             [R, C, U, D],
   audit_log:           [R, C, D],
   read_receipts:       [R],
+  chess_games:         [], // neu angelegt ohne Collection-Rechte — kein Rollback-Ziel
 };
 
 function samePerms(a, b) {

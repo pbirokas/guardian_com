@@ -61,6 +61,7 @@ const COL_INVITATIONS   = 'invitations';
 const COL_CONSENTS      = 'org_invite_consents';
 const COL_AUDIT         = 'audit_log';
 const COL_REPORTS       = 'reports';
+const COL_CHESS         = 'chess_games';
 
 // Zähler für den Abschlussbericht
 const counts = {};
@@ -175,13 +176,14 @@ async function main() {
         deleteBatch(COL_POLLS,     [Query.equal('convId', conv.$id)]),
         deleteBatch(COL_SCHEDULED, [Query.equal('convId', conv.$id)]),
         deleteBatch(COL_RECEIPTS,  [Query.equal('convId', conv.$id)]),
+        deleteBatch(COL_CHESS,     [Query.equal('convId', conv.$id)]),
       ]);
       await deleteDoc(COL_CONVS, conv.$id);
     }
   }
 
   // 4. Org-weite Collections bereinigen
-  for (const col of [COL_ANNOUNCEMENTS, COL_INVITATIONS, COL_CONSENTS, COL_AUDIT, COL_REPORTS]) {
+  for (const col of [COL_ANNOUNCEMENTS, COL_INVITATIONS, COL_CONSENTS, COL_AUDIT, COL_REPORTS, COL_CHESS]) {
     console.log(`Prüfe ${col} …`);
     for await (const doc of listAll(col)) {
       if (doc.orgId && !existingOrgIds.has(doc.orgId)) {

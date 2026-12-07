@@ -45,6 +45,7 @@
  *    Admins/Mods als „Aktion erforderlich“ im Mitglieder-Tab.
  *  - Audit-Log, Meldungen, Einladungen, Pinnwand: Name → „Gelöschter Nutzer“,
  *    gemeldeter Nachrichtentext geleert.
+ *  - Schachpartien (nur 1:1-Chats): mit dem Chat gelöscht, Reste per Spieler-UID.
  *  - read_receipts, scheduled_messages, claim_requests, offene Einladungen an
  *    die eigene E-Mail, Eltern-Zustimmungen: gelöscht bzw. UID entfernt.
  *  - Eltern-Kind-Verknüpfungen: UID aus verifiedChildUids der Eltern bzw.
@@ -72,6 +73,7 @@ const COL = {
   audit: 'audit_log',
   reports: 'reports',
   claims: 'claim_requests',
+  chess: 'chess_games',
 };
 
 /** Muss zu `kDeletedUserName` in guardian_app/lib/core/models/message.dart passen. */
@@ -338,6 +340,8 @@ async function deleteEverything(ctx, uid, user) {
   await deleteAll(ctx, COL.polls, [Query.equal('createdBy', uid)]);
   await deleteAll(ctx, COL.receipts, [Query.equal('uid', uid)]);
   await deleteAll(ctx, COL.scheduled, [Query.equal('senderUid', uid)]);
+  await deleteAll(ctx, COL.chess, [Query.equal('whiteUid', uid)]);
+  await deleteAll(ctx, COL.chess, [Query.equal('blackUid', uid)]);
   await deleteAll(ctx, COL.claims, [Query.equal('fromUid', uid)]);
   await deleteAll(ctx, COL.claims, [Query.equal('toUid', uid)]);
   if (email) await deleteAll(ctx, COL.invitations, [Query.equal('email', email)]);
@@ -581,6 +585,7 @@ async function deleteConversationCompletely(ctx, convId) {
   await deleteAll(ctx, COL.polls, [Query.equal('convId', convId)]);
   await deleteAll(ctx, COL.scheduled, [Query.equal('convId', convId)]);
   await deleteAll(ctx, COL.receipts, [Query.equal('convId', convId)]);
+  await deleteAll(ctx, COL.chess, [Query.equal('convId', convId)]);
   await del(db, COL.convs, convId);
 }
 
@@ -593,7 +598,7 @@ async function deleteOrgCompletely(ctx, orgId) {
     await deleteConversationCompletely(ctx, conv.$id);
   }
   const byOrg = [Query.equal('orgId', orgId)];
-  for (const c of [COL.announcements, COL.invitations, COL.consents, COL.audit, COL.reports, COL.members]) {
+  for (const c of [COL.announcements, COL.invitations, COL.consents, COL.audit, COL.reports, COL.chess, COL.members]) {
     await deleteAll(ctx, c, byOrg);
   }
   await del(db, COL.orgs, orgId);

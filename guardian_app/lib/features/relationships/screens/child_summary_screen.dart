@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 import '../../../core/models/child_summary.dart';
 import '../../../l10n/app_localizations.dart';
 import '../providers/relationships_provider.dart';
+import '../../../core/theme/app_theme.dart';
 
 class ChildSummaryScreen extends ConsumerStatefulWidget {
   final String childUid;
@@ -58,7 +59,7 @@ class _ChildSummaryScreenState extends ConsumerState<ChildSummaryScreen> {
             Text(l.childSummaryTitle),
             Text(
               widget.childName,
-              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.normal),
+              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.normal),
             ),
           ],
         ),
@@ -105,7 +106,7 @@ class _ChildSummaryScreenState extends ConsumerState<ChildSummaryScreen> {
           child: Text(
             l.summaryError,
             textAlign: TextAlign.center,
-            style: const TextStyle(color: Colors.grey),
+            style: TextStyle(color: context.colors.onSurfaceVariant),
           ),
         ),
       );
@@ -113,7 +114,7 @@ class _ChildSummaryScreenState extends ConsumerState<ChildSummaryScreen> {
     final summary = _summary!;
     if (summary.orgs.isEmpty) {
       return Center(
-        child: Text(l.summaryNoActivity, style: const TextStyle(color: Colors.grey)),
+        child: Text(l.summaryNoActivity, style: TextStyle(color: context.colors.onSurfaceVariant)),
       );
     }
     return ListView(
@@ -124,7 +125,7 @@ class _ChildSummaryScreenState extends ConsumerState<ChildSummaryScreen> {
           child: Text(
             l.summaryGeneratedAt(
                 DateFormat('dd.MM.yyyy HH:mm').format(summary.generatedAt)),
-            style: const TextStyle(fontSize: 12, color: Colors.grey),
+            style: TextStyle(fontSize: 12, color: context.colors.onSurfaceVariant),
           ),
         ),
         for (final org in summary.orgs) _OrgCard(org: org, l: l),
@@ -228,7 +229,7 @@ class _StatChip extends StatelessWidget {
   Widget build(BuildContext context) {
     return Chip(
       avatar: Icon(icon, size: 14, color: color),
-      label: Text(label, style: TextStyle(fontSize: 13, color: color)),
+      label: Text(label, style: TextStyle(fontSize: 12, color: color)),
       padding: const EdgeInsets.symmetric(horizontal: 2),
       visualDensity: VisualDensity.compact,
     );

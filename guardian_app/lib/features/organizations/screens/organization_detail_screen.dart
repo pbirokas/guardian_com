@@ -15,7 +15,7 @@ import '../../../core/models/announcement.dart';
 import '../../../core/models/org_audit_entry.dart';
 import '../../../core/models/app_user.dart';
 import '../../../core/dialogs/edit_group_dialog.dart';
-import '../../../core/widgets/group_avatar.dart';
+import '../../../core/widgets/app_tab_bar.dart';
 import '../../../core/widgets/user_avatar.dart';
 import '../../../core/utils/export_file.dart';
 import '../../../core/utils/initials.dart';
@@ -30,7 +30,15 @@ import '../../../core/providers/chat_list_sort_provider.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../../chat/providers/chat_provider.dart';
 import '../providers/organizations_provider.dart';
+import '../../chess/screens/chess_challenge_sheet.dart';
+import '../../chess/screens/chess_tab.dart';
 import 'bulk_import_screen.dart';
+import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/empty_state.dart';
+import '../../../core/widgets/list_skeleton.dart';
+import '../../../core/widgets/chat_avatar.dart';
+import '../../../core/widgets/motion.dart';
+import '../../../core/layout/split_view.dart';
 
 class OrganizationDetailScreen extends ConsumerStatefulWidget {
   final String orgId;
@@ -63,7 +71,8 @@ class _OrganizationDetailScreenState
   void initState() {
     super.initState();
     _membersRefreshTimer = Timer.periodic(const Duration(seconds: 15), (_) {
-      if (mounted) ref.invalidate(orgMembersProvider(orgId));
+      if (!mounted || isCoveredSplitPane(context)) return;
+      ref.invalidate(orgMembersProvider(orgId));
     });
   }
 
@@ -85,9 +94,35 @@ class _OrganizationDetailScreenState
       loading: () =>
           const Scaffold(body: Center(child: CircularProgressIndicator())),
       error: (e, _) {
+        // Geteilte Ansicht neben einem Chat: nicht zurückgehen — das würde die
+        // Chat-Seite schließen. Hinweis mit „Erneut versuchen“ statt dessen.
+        if (ChatSplitScope.maybeOf(context) != null) {
+          return Scaffold(
+            body: Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  EmptyState(
+                      icon: Icons.cloud_off_outlined,
+                      message: l.errorMessage(e.toString())),
+                  TextButton(
+                    onPressed: () =>
+                        ref.invalidate(organizationProvider(orgId)),
+                    child: Text(l.connectionRetry),
+                  ),
+                ],
+              ),
+            ),
+          );
+        }
         // Org wurde gelöscht oder ist nicht mehr zugänglich → zurück zur Liste.
         WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (context.mounted) context.pop();
+          if (!context.mounted) return;
+          if (context.canPop()) {
+            context.pop();
+          } else {
+            context.go('/organizations');
+          }
         });
         return const Scaffold(body: Center(child: CircularProgressIndicator()));
       },
@@ -102,7 +137,9 @@ class _OrganizationDetailScreenState
         final isChild = currentMember?.role == OrgRole.child;
         final isGuardian = !isAdmin && !isModerator && !isChild;
 
-        final tabCount = (isAdmin || isModerator) ? 4 : 3;
+        final showChess = org.chessEnabled;
+        final tabCount =
+            3 + (showChess ? 1 : 0) + ((isAdmin || isModerator) ? 1 : 0);
         return ShowCaseWidget(
           builder: (innerCtx) {
             void startTour() {
@@ -117,11 +154,24 @@ class _OrganizationDetailScreenState
               ShowCaseWidget.of(innerCtx).startShowCase(keys);
             }
 
+            // Gewählten Tab merken (PageStorage der Org-Spalte): beim Wechsel
+            // auf einen Chat baut die neue Seite ihre eigene Org-Spalte.
+            final storage = PageStorage.maybeOf(context);
+            final tabKey = 'orgTab_$orgId';
+            final savedTab =
+                storage?.readState(context, identifier: tabKey) as int?;
             return DefaultTabController(
               length: tabCount,
-              initialIndex: 1,
-              child: Scaffold(
+              initialIndex: (savedTab ?? 1).clamp(0, tabCount - 1),
+              child: _TabIndexKeeper(
+                onChanged: (i) =>
+                    storage?.writeState(context, i, identifier: tabKey),
+                child: Scaffold(
                 appBar: AppBar(
+                  leading: ChatSplitScope.maybeOf(context) == null
+                      ? null
+                      : BackButton(
+                          onPressed: () => context.go('/organizations')),
                   toolbarHeight: kToolbarHeight + 16,
                   title: Column(
                     mainAxisSize: MainAxisSize.min,
@@ -141,11 +191,11 @@ class _OrganizationDetailScreenState
                               style: TextStyle(fontSize: 12, color: org.tag.color),
                             ),
                             const SizedBox(width: 8),
-                            Icon(Icons.timer_outlined, size: 12, color: Colors.grey[500]),
+                            Icon(Icons.timer_outlined, size: 12, color: context.colors.onSurfaceVariant),
                             const SizedBox(width: 2),
                             Text(
                               l.orgRetentionDays(org.messageRetentionDays),
-                              style: TextStyle(fontSize: 12, color: Colors.grey[500]),
+                              style: TextStyle(fontSize: 12, color: context.colors.onSurfaceVariant),
                             ),
                           ],
                         ),
@@ -184,7 +234,6 @@ class _OrganizationDetailScreenState
                                 showModalBottomSheet<void>(
                                   context: context,
                                   isScrollControlled: true,
-                                  backgroundColor: Colors.transparent,
                                   builder: (_) => _AuditLogSheet(orgId: orgId),
                                 );
                             }
@@ -225,19 +274,22 @@ class _OrganizationDetailScreenState
                         ),
                       ),
                   ],
-                  bottom: TabBar(
-                    labelPadding: const EdgeInsets.symmetric(horizontal: 8),
+                  bottom: AppTabBar(
+                    scrollable: tabCount > 4,
                     tabs: [
                       Showcase(
                         key: _tourMembersKey,
                         title: l.tourOrgMembersTitle,
                         description: l.tourOrgMembersDesc,
                         child: Tab(
-                          icon: _MembersTabIcon(
-                            orgId: orgId,
-                            isAdminOrMod: isAdmin || isModerator,
+                          height: AppTabBar.tabHeight,
+                          child: TabIconLabel(
+                            icon: _MembersTabIcon(
+                              orgId: orgId,
+                              isAdminOrMod: isAdmin || isModerator,
+                            ),
+                            text: l.tabMembers,
                           ),
-                          text: l.tabMembers,
                         ),
                       ),
                       Showcase(
@@ -249,6 +301,7 @@ class _OrganizationDetailScreenState
                             ? l.tourOrgGuardianChatDesc
                             : l.tourOrgChatDesc,
                         child: Tab(
+                          height: AppTabBar.tabHeight,
                           child: _ChatTabLabel(
                             orgId: orgId,
                             isAdminOrMod: isAdmin || isModerator,
@@ -259,14 +312,22 @@ class _OrganizationDetailScreenState
                         key: _tourPinnwandKey,
                         title: l.tourOrgPinnwandTitle,
                         description: l.tourOrgPinnwandDesc,
-                        child: Tab(child: _PinnwandTabLabel(orgId: orgId)),
+                        child: Tab(
+                            height: AppTabBar.tabHeight,
+                            child: _PinnwandTabLabel(orgId: orgId)),
                       ),
+                      if (showChess)
+                        Tab(
+                            height: AppTabBar.tabHeight,
+                            child: ChessTabLabel(orgId: orgId)),
                       if (isAdmin || isModerator)
                         Showcase(
                           key: _tourReportsKey,
                           title: l.tourOrgReportsTitle,
                           description: l.tourOrgReportsDesc,
-                          child: Tab(child: _ReportsTabLabel(orgId: orgId)),
+                          child: Tab(
+                              height: AppTabBar.tabHeight,
+                              child: _ReportsTabLabel(orgId: orgId)),
                         ),
                     ],
                   ),
@@ -280,9 +341,11 @@ class _OrganizationDetailScreenState
                         isAdmin: isAdmin,
                         isModerator: isModerator),
                     _PinnwandTab(orgId: orgId, canManage: isAdmin || isModerator),
+                    if (showChess) ChessTab(org: org),
                     if (isAdmin || isModerator) _ReportsTab(org: org),
                   ],
                 ),
+              ),
               ),
             );
           },
@@ -302,9 +365,6 @@ class _OrganizationDetailScreenState
     showModalBottomSheet<void>(
       context: innerCtx,
       isScrollControlled: true,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
-      ),
       builder: (_) => HelpSheet(
         screenTitle: org.name,
         topics: [
@@ -365,6 +425,7 @@ class _OrganizationDetailScreenState
     final nameController = TextEditingController(text: org.name);
     OrgTag selectedTag = org.tag;
     int selectedRetention = org.messageRetentionDays;
+    bool chessEnabled = org.chessEnabled;
     const retentionOptions = [30, 60, 90, 180, 365];
 
     final confirmed = await showDialog<bool>(
@@ -385,13 +446,12 @@ class _OrganizationDetailScreenState
                     maxLength: 40,
                     decoration: InputDecoration(
                       labelText: ld.orgName,
-                      border: const OutlineInputBorder(),
                     ),
                     textCapitalization: TextCapitalization.words,
                   ),
                   const SizedBox(height: 16),
                   Text(ld.category,
-                      style: const TextStyle(fontSize: 12, color: Colors.grey)),
+                      style: TextStyle(fontSize: 12, color: context.colors.onSurfaceVariant)),
                   const SizedBox(height: 8),
                   Wrap(
                     spacing: 8,
@@ -413,7 +473,7 @@ class _OrganizationDetailScreenState
                   ),
                   const SizedBox(height: 16),
                   Text(ld.orgRetentionSectionTitle,
-                      style: const TextStyle(fontSize: 12, color: Colors.grey)),
+                      style: TextStyle(fontSize: 12, color: context.colors.onSurfaceVariant)),
                   const SizedBox(height: 8),
                   Wrap(
                     spacing: 8,
@@ -427,6 +487,15 @@ class _OrganizationDetailScreenState
                             setState(() => selectedRetention = days),
                       );
                     }).toList(),
+                  ),
+                  const SizedBox(height: 8),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    secondary: const Icon(Icons.extension_outlined),
+                    title: Text(ld.chessEnableTitle),
+                    subtitle: Text(ld.chessEnableSubtitle),
+                    value: chessEnabled,
+                    onChanged: (v) => setState(() => chessEnabled = v),
                   ),
                 ],
               ),
@@ -453,6 +522,8 @@ class _OrganizationDetailScreenState
               name: nameController.text.trim(),
               tag: selectedTag,
               messageRetentionDays: selectedRetention,
+              chessEnabled:
+                  chessEnabled != org.chessEnabled ? chessEnabled : null,
             );
       } catch (e) {
         if (context.mounted) {
@@ -582,7 +653,7 @@ class _OrganizationDetailScreenState
                 children: [
                   Text(
                     ld.keywordsDescription,
-                    style: const TextStyle(fontSize: 13, color: Colors.grey),
+                    style: TextStyle(fontSize: 12, color: context.colors.onSurfaceVariant),
                   ),
                   const SizedBox(height: 12),
                   Row(
@@ -592,7 +663,6 @@ class _OrganizationDetailScreenState
                           controller: controller,
                           decoration: InputDecoration(
                             hintText: ld.addKeywordHint,
-                            border: const OutlineInputBorder(),
                             isDense: true,
                           ),
                           textCapitalization: TextCapitalization.none,
@@ -621,7 +691,7 @@ class _OrganizationDetailScreenState
                   const SizedBox(height: 12),
                   if (keywords.isEmpty)
                     Text(ld.noKeywordsDefined,
-                        style: const TextStyle(color: Colors.grey, fontSize: 13))
+                        style: TextStyle(color: context.colors.onSurfaceVariant, fontSize: 12))
                   else
                     Flexible(
                       child: SingleChildScrollView(
@@ -707,7 +777,7 @@ class _ChatsTabState extends ConsumerState<_ChatsTab> {
   }
 
   void _refresh() {
-    if (!mounted) return;
+    if (!mounted || isCoveredSplitPane(context)) return;
     ref.invalidate(orgConversationsProvider(org.id));
     ref.invalidate(adminConversationsProvider(org.id));
     ref.invalidate(pendingRequestsProvider(org.id));
@@ -750,6 +820,7 @@ class _ChatsTabState extends ConsumerState<_ChatsTab> {
             currentUid: currentUid,
             ref: ref,
             isAdminOrMod: canModerate,
+            heroAvatar: true,
             onArchive: canModerate
                 ? () => runReportingErrors(context, () => ref.read(chatServiceProvider).archiveConversation(convs[i].id))
                 : null,
@@ -788,8 +859,8 @@ class _ChatsTabState extends ConsumerState<_ChatsTab> {
     final sortMode =
         ref.watch(chatListSortProvider).value ?? ChatListSortMode.grouped;
 
-    return convsAsync.when(
-      loading: () => const Center(child: CircularProgressIndicator()),
+    return FadeSwitcher(child: convsAsync.when(
+      loading: () => const ListSkeleton(),
       error: (e, _) => Center(child: Text(l.errorMessage(e.toString()))),
       data: (convs) {
         // Nur Conversations wo der User selbst Teilnehmer ist → reguläre Liste.
@@ -857,6 +928,9 @@ class _ChatsTabState extends ConsumerState<_ChatsTab> {
         return Stack(
           children: [
             CustomScrollView(
+              // Scroll-Position überlebt den Chat-Wechsel in der geteilten
+              // Ansicht (siehe orgPaneStorage).
+              key: const PageStorageKey('org-chats'),
               slivers: [
                 // Ausstehende Anfragen der Kinder (für Guardians)
                 if (!isAdmin && guardianPending.isNotEmpty)
@@ -871,7 +945,7 @@ class _ChatsTabState extends ConsumerState<_ChatsTab> {
                               l.childChatRequests(guardianPending.length),
                               style: TextStyle(
                                   fontSize: 12,
-                                  color: Colors.amber[800],
+                                  color: context.appColors.warning,
                                   fontWeight: FontWeight.bold),
                             ),
                           ),
@@ -997,7 +1071,7 @@ class _ChatsTabState extends ConsumerState<_ChatsTab> {
                               l.pendingRequests(ownPendingConvs.length),
                               style: TextStyle(
                                   fontSize: 12,
-                                  color: Colors.grey[600],
+                                  color: context.colors.onSurfaceVariant,
                                   fontWeight: FontWeight.bold),
                             ),
                           ),
@@ -1020,20 +1094,9 @@ class _ChatsTabState extends ConsumerState<_ChatsTab> {
                 // Eigene genehmigte Chats
                 if (approved.isEmpty && allSupervisorConvs.isEmpty && ownPendingConvs.isEmpty)
                   SliverFillRemaining(
-                    child: Center(
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(Icons.chat_bubble_outline,
-                              size: 56, color: Colors.grey[400]),
-                          const SizedBox(height: 12),
-                          Text(
-                            l.noChatsGuardian,
-                            textAlign: TextAlign.center,
-                            style: const TextStyle(color: Colors.grey),
-                          ),
-                        ],
-                      ),
+                    child: EmptyState(
+                      icon: Icons.chat_bubble_outline,
+                      message: l.noChatsGuardian,
                     ),
                   )
                 else ...[
@@ -1225,7 +1288,7 @@ class _ChatsTabState extends ConsumerState<_ChatsTab> {
           ],
         );
       },
-    );
+    ));
   }
 }
 
@@ -1259,13 +1322,12 @@ Future<void> _showCreateGroupDialog(BuildContext context, WidgetRef ref,
                   maxLength: 40,
                   decoration: InputDecoration(
                     labelText: ld.groupName,
-                    border: const OutlineInputBorder(),
                   ),
                   textCapitalization: TextCapitalization.words,
                 ),
                 const SizedBox(height: 16),
                 Text(ld.addMembers,
-                    style: const TextStyle(fontSize: 12, color: Colors.grey)),
+                    style: TextStyle(fontSize: 12, color: context.colors.onSurfaceVariant)),
                 const SizedBox(height: 8),
                 ...selectableMembers.map((m) => CheckboxListTile(
                       value: selected.contains(m.uid),
@@ -1278,6 +1340,7 @@ Future<void> _showCreateGroupDialog(BuildContext context, WidgetRef ref,
                         radius: 16,
                         photoUrl: m.photoUrl,
                         fallbackText: initialsFor(m.displayName),
+                        colorKey: m.uid,
                       ),
                       dense: true,
                       contentPadding: EdgeInsets.zero,
@@ -1341,39 +1404,40 @@ class _ChatTabLabel extends ConsumerWidget {
     return Stack(
       clipBehavior: Clip.none,
       children: [
-        Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Icon(Icons.chat_outlined),
-            Text(l.tabChats, style: const TextStyle(fontSize: 10)),
-          ],
-        ),
+        TabIconLabel(
+            icon: const Icon(Icons.chat_outlined), text: l.tabChats),
         // Ungelesene eigene Chats — Zahl in Primärfarbe (rechts).
-        if (unreadCount > 0)
-          _countBadge(unreadCount, Theme.of(context).colorScheme.primary,
-              left: false),
+        _countBadge(unreadCount, context.colors.primary, context.colors.onPrimary,
+            left: false),
         // Offene Anfragen (nur Admin/Mod) — eigenes rotes Badge (links),
         // getrennt vom Ungelesen-Zähler, damit die Zahl eindeutig bleibt.
-        if (pendingCount > 0) _countBadge(pendingCount, Colors.red, left: true),
+        _countBadge(pendingCount, context.colors.error, context.colors.onError,
+            left: true),
       ],
     );
   }
 
   /// Kleines Zähler-Badge in der Ecke des Tab-Icons (links = Anfragen,
   /// rechts = Ungelesene).
-  static Widget _countBadge(int count, Color color, {required bool left}) {
+  /// Bei `count == 0` ausgeblendet (schrumpft weg).
+  static Widget _countBadge(int count, Color color, Color onColor,
+      {required bool left}) {
     return Positioned(
       top: -4,
       left: left ? -10 : null,
       right: left ? null : -10,
-      child: Container(
-        padding: const EdgeInsets.all(3),
-        decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-        child: Text('$count',
-            style: const TextStyle(
-                fontSize: 10,
-                color: Colors.white,
-                fontWeight: FontWeight.bold)),
+      child: PopIn(
+        child: count <= 0
+            ? null
+            : Container(
+                padding: const EdgeInsets.all(3),
+                decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+                child: Text('$count',
+                    style: TextStyle(
+                        fontSize: 11,
+                        color: onColor,
+                        fontWeight: FontWeight.bold)),
+              ),
       ),
     );
   }
@@ -1430,8 +1494,8 @@ class _MembersTab extends ConsumerWidget {
         ? widgetRef.watch(pendingMemberSuggestionsProvider(org.id)).value ?? []
         : <MemberSuggestion>[];
 
-    return membersAsync.when(
-      loading: () => const Center(child: CircularProgressIndicator()),
+    return FadeSwitcher(child: membersAsync.when(
+      loading: () => const ListSkeleton(),
       error: (e, _) => Center(child: Text(l.errorMessage(e.toString()))),
       data: (members) {
         final currentUid = ref.read(authStateProvider).value!.uid;
@@ -1446,6 +1510,7 @@ class _MembersTab extends ConsumerWidget {
         return Stack(
           children: [
             CustomScrollView(
+              key: const PageStorageKey('org-members'),
               slivers: [
                 // Ausstehende Mitglied-Vorschläge (nur für Admin/Moderator)
                 if ((isAdmin || isModerator) && pendingSuggestions.isNotEmpty)
@@ -1459,7 +1524,7 @@ class _MembersTab extends ConsumerWidget {
                             l.suggestions(pendingSuggestions.length),
                             style: TextStyle(
                                 fontSize: 12,
-                                color: Colors.blue[700],
+                                color: context.colors.primary,
                                 fontWeight: FontWeight.bold),
                           ),
                         ),
@@ -1485,7 +1550,7 @@ class _MembersTab extends ConsumerWidget {
                             l.pendingChildInvitations(pendingChildInvites.length + pendingPreRegInvites.length),
                             style: TextStyle(
                                 fontSize: 12,
-                                color: Colors.amber[800],
+                                color: context.appColors.warning,
                                 fontWeight: FontWeight.bold),
                           ),
                         ),
@@ -1511,7 +1576,7 @@ class _MembersTab extends ConsumerWidget {
                     ? SliverFillRemaining(
                         child: Center(
                           child: Text(l.noMembers,
-                              style: const TextStyle(color: Colors.grey)),
+                              style: TextStyle(color: context.colors.onSurfaceVariant)),
                         ),
                       )
                     : SliverPadding(
@@ -1605,7 +1670,7 @@ class _MembersTab extends ConsumerWidget {
         ],
       );
     },
-  );
+  ));
   }
 
   Future<void> _showInviteDialog(
@@ -1653,7 +1718,7 @@ class _MembersTab extends ConsumerWidget {
                       decoration: BoxDecoration(
                         border: Border(
                           bottom: BorderSide(
-                            color: tabIndex == 0 ? primary : Colors.grey.shade300,
+                            color: tabIndex == 0 ? primary : context.colors.outlineVariant,
                             width: tabIndex == 0 ? 2 : 1,
                           ),
                         ),
@@ -1661,7 +1726,7 @@ class _MembersTab extends ConsumerWidget {
                       child: Text(ld.emailTab,
                           textAlign: TextAlign.center,
                           style: TextStyle(
-                            fontSize: 13,
+                            fontSize: 12,
                             fontWeight: tabIndex == 0 ? FontWeight.bold : FontWeight.normal,
                             color: tabIndex == 0 ? primary : null,
                           )),
@@ -1681,7 +1746,7 @@ class _MembersTab extends ConsumerWidget {
                       decoration: BoxDecoration(
                         border: Border(
                           bottom: BorderSide(
-                            color: tabIndex == 1 ? primary : Colors.grey.shade300,
+                            color: tabIndex == 1 ? primary : context.colors.outlineVariant,
                             width: tabIndex == 1 ? 2 : 1,
                           ),
                         ),
@@ -1689,7 +1754,7 @@ class _MembersTab extends ConsumerWidget {
                       child: Text(ld.addressBookTab,
                           textAlign: TextAlign.center,
                           style: TextStyle(
-                            fontSize: 13,
+                            fontSize: 12,
                             fontWeight: tabIndex == 1 ? FontWeight.bold : FontWeight.normal,
                             color: tabIndex == 1 ? primary : null,
                           )),
@@ -1718,7 +1783,6 @@ class _MembersTab extends ConsumerWidget {
                   }),
                   decoration: InputDecoration(
                     labelText: ld.emailAddress,
-                    border: const OutlineInputBorder(),
                     prefixIcon: const Icon(Icons.email_outlined),
                     errorText: emailController.text.isNotEmpty && !emailValid
                         ? ld.invalidEmailAddress
@@ -1727,7 +1791,7 @@ class _MembersTab extends ConsumerWidget {
                 ),
                 const SizedBox(height: 16),
                 Text(ld.role,
-                    style: const TextStyle(fontSize: 12, color: Colors.grey)),
+                    style: TextStyle(fontSize: 12, color: context.colors.onSurfaceVariant)),
                 const SizedBox(height: 8),
                 SegmentedButton<OrgRole>(
                   segments: roleLabels.entries
@@ -1742,22 +1806,22 @@ class _MembersTab extends ConsumerWidget {
                 if (selectedRole == OrgRole.child) ...[
                   const SizedBox(height: 16),
                   Text(ld.guardians,
-                      style: const TextStyle(fontSize: 12, color: Colors.grey)),
+                      style: TextStyle(fontSize: 12, color: context.colors.onSurfaceVariant)),
                   const SizedBox(height: 4),
                   Container(
                     padding: const EdgeInsets.all(8),
                     decoration: BoxDecoration(
-                      color: Colors.amber.withAlpha(20),
+                      color: context.appColors.warning.withAlpha(20),
                       borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: Colors.amber.shade300),
+                      border: Border.all(color: context.appColors.warning.withAlpha(120)),
                     ),
                     child: Row(
                       children: [
-                        Icon(Icons.info_outline, size: 14, color: Colors.amber[800]),
+                        Icon(Icons.info_outline, size: 14, color: context.appColors.warning),
                         const SizedBox(width: 6),
                         Expanded(
                           child: Text(ld.childGuardianHint,
-                              style: TextStyle(fontSize: 11, color: Colors.amber[900])),
+                              style: TextStyle(fontSize: 11, color: context.appColors.warning)),
                         ),
                       ],
                     ),
@@ -1765,7 +1829,7 @@ class _MembersTab extends ConsumerWidget {
                   const SizedBox(height: 8),
                   if (possibleGuardians.isEmpty)
                     Text(ld.noGuardiansAvailable,
-                        style: const TextStyle(fontSize: 12, color: Colors.red))
+                        style: TextStyle(fontSize: 12, color: context.colors.error))
                   else
                     ...possibleGuardians.map((m) => CheckboxListTile(
                           value: selectedGuardians.contains(m),
@@ -1809,7 +1873,7 @@ class _MembersTab extends ConsumerWidget {
                       padding: const EdgeInsets.all(24),
                       child: Text(ld.addressBookEmpty,
                           textAlign: TextAlign.center,
-                          style: const TextStyle(color: Colors.grey)),
+                          style: TextStyle(color: context.colors.onSurfaceVariant)),
                     ),
                   );
                 }
@@ -1830,11 +1894,11 @@ class _MembersTab extends ConsumerWidget {
                           subtitle: entry.hideEmail
                               ? Row(children: [
                                   Icon(Icons.no_accounts_outlined,
-                                      size: 12, color: Colors.grey[500]),
+                                      size: 12, color: context.colors.onSurfaceVariant),
                                   const SizedBox(width: 4),
                                   Text(ld.emailHidden,
                                       style: TextStyle(
-                                          fontSize: 11, color: Colors.grey[500])),
+                                          fontSize: 11, color: context.colors.onSurfaceVariant)),
                                 ])
                               : Text(entry.email,
                                   style: const TextStyle(fontSize: 11)),
@@ -1875,8 +1939,8 @@ class _MembersTab extends ConsumerWidget {
                                 padding: const EdgeInsets.symmetric(
                                     horizontal: 8, vertical: 4),
                                 child: Text(ld.noGuardiansAvailable,
-                                    style: const TextStyle(
-                                        fontSize: 11, color: Colors.red)),
+                                    style: TextStyle(
+                                        fontSize: 11, color: context.colors.error)),
                               )
                             else
                               ...possibleGuardians.map((g) => CheckboxListTile(
@@ -2039,7 +2103,7 @@ class _MembersTab extends ConsumerWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(ld.requestChatSubtitle,
-                    style: const TextStyle(fontSize: 13, color: Colors.grey)),
+                    style: TextStyle(fontSize: 12, color: context.colors.onSurfaceVariant)),
                 const SizedBox(height: 12),
                 ...others.map((m) {
                   final isSelected = selected == m;
@@ -2053,6 +2117,7 @@ class _MembersTab extends ConsumerWidget {
                             radius: 16,
                             photoUrl: m.photoUrl,
                             fallbackText: initialsFor(m.displayName),
+                        colorKey: m.uid,
                           ),
                           const SizedBox(width: 12),
                           Expanded(
@@ -2060,11 +2125,11 @@ class _MembersTab extends ConsumerWidget {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(m.displayName, style: const TextStyle(fontWeight: FontWeight.w500)),
-                                Text(m.email, style: const TextStyle(fontSize: 12, color: Colors.grey)),
+                                Text(m.email, style: TextStyle(fontSize: 12, color: context.colors.onSurfaceVariant)),
                               ],
                             ),
                           ),
-                          if (isSelected) const Icon(Icons.check_circle, color: Colors.blue),
+                          if (isSelected) Icon(Icons.check_circle, color: context.colors.primary),
                         ],
                       ),
                     ),
@@ -2074,18 +2139,18 @@ class _MembersTab extends ConsumerWidget {
                 Container(
                   padding: const EdgeInsets.all(10),
                   decoration: BoxDecoration(
-                    color: Colors.blue.withAlpha(20),
+                    color: context.colors.primary.withAlpha(20),
                     borderRadius: BorderRadius.circular(8),
                   ),
                   child: Row(
                     children: [
-                      const Icon(Icons.info_outline,
-                          size: 16, color: Colors.blue),
+                      Icon(Icons.info_outline,
+                          size: 16, color: context.colors.primary),
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(
                           ld.requestChatHint,
-                          style: const TextStyle(fontSize: 12, color: Colors.blue),
+                          style: TextStyle(fontSize: 12, color: context.colors.primary),
                         ),
                       ),
                     ],
@@ -2171,7 +2236,6 @@ class _MembersTab extends ConsumerWidget {
                     }),
                     decoration: InputDecoration(
                       labelText: ld.emailAddress,
-                      border: const OutlineInputBorder(),
                       prefixIcon: const Icon(Icons.email_outlined),
                       errorText: emailController.text.isNotEmpty && !emailValid
                           ? ld.invalidEmailAddress
@@ -2182,7 +2246,7 @@ class _MembersTab extends ConsumerWidget {
                   Align(
                     alignment: Alignment.centerLeft,
                     child: Text(ld.role,
-                        style: const TextStyle(fontSize: 12, color: Colors.grey)),
+                        style: TextStyle(fontSize: 12, color: context.colors.onSurfaceVariant)),
                   ),
                   const SizedBox(height: 8),
                   SegmentedButton<OrgRole>(
@@ -2203,20 +2267,19 @@ class _MembersTab extends ConsumerWidget {
                     Align(
                       alignment: Alignment.centerLeft,
                       child: Text(ld.guardian,
-                          style: const TextStyle(fontSize: 12, color: Colors.grey)),
+                          style: TextStyle(fontSize: 12, color: context.colors.onSurfaceVariant)),
                     ),
                     const SizedBox(height: 4),
                     if (possibleGuardians.isEmpty)
                       Text(
                         ld.noGuardiansAvailable,
-                        style: const TextStyle(fontSize: 12, color: Colors.red),
+                        style: TextStyle(fontSize: 12, color: context.colors.error),
                       )
                     else
                       DropdownButtonFormField<OrgMember>(
                         initialValue: selectedGuardian,
                         hint: const Text('Guardian wählen'),
                         decoration: const InputDecoration(
-                          border: OutlineInputBorder(),
                           prefixIcon: Icon(Icons.shield_outlined),
                         ),
                         items: possibleGuardians
@@ -2321,17 +2384,17 @@ class _SuggestionTile extends StatelessWidget {
                   suggestion.role == OrgRole.child
                       ? 'Kind · Guardian: ${guardianNames.isNotEmpty ? guardianNames : '–'}'
                       : l.roleMember,
-                  style: const TextStyle(fontSize: 12, color: Colors.grey),
+                  style: TextStyle(fontSize: 12, color: context.colors.onSurfaceVariant),
                 ),
                 Text(
                   'von ${suggestion.suggestedByName}',
-                  style: const TextStyle(fontSize: 11, color: Colors.grey),
+                  style: TextStyle(fontSize: 11, color: context.colors.onSurfaceVariant),
                 ),
               ],
             ),
           ),
           TextButton(
-            style: TextButton.styleFrom(foregroundColor: Colors.red),
+            style: TextButton.styleFrom(foregroundColor: context.colors.error),
             onPressed: () async {
               try {
                 await ref
@@ -2397,7 +2460,7 @@ class _OrgNotificationToggle extends ConsumerWidget {
     return IconButton(
       icon: Icon(
         muted ? Icons.notifications_off_outlined : Icons.notifications_outlined,
-        color: muted ? Colors.grey : null,
+        color: muted ? context.colors.onSurfaceVariant : null,
       ),
       tooltip: l.orgNotificationsTitle,
       onPressed: () => _showIntervalSheet(context, ref, interval),
@@ -2408,9 +2471,6 @@ class _OrgNotificationToggle extends ConsumerWidget {
       BuildContext context, WidgetRef ref, MessageAlertInterval current) {
     showModalBottomSheet<void>(
       context: context,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
-      ),
       builder: (ctx) {
         final ld = AppLocalizations.of(ctx);
         return SafeArea(
@@ -2466,6 +2526,11 @@ class _ConversationTile extends StatelessWidget {
   final VoidCallback? onUnarchive;
   final VoidCallback? onDelete;
 
+  /// Avatar fliegt beim Öffnen in die Kopfzeile des Chats. Nur setzen, wo
+  /// jeder Chat genau einmal gelistet ist (doppelte Hero-Tags auf einer
+  /// Seite sind ein Fehler) — hier: eigene genehmigte Chats.
+  final bool heroAvatar;
+
   const _ConversationTile({
     required this.conv,
     required this.members,
@@ -2476,6 +2541,7 @@ class _ConversationTile extends StatelessWidget {
     this.onArchive,
     this.onUnarchive,
     this.onDelete,
+    this.heroAvatar = false,
   });
 
   void _showOptions(BuildContext context) {
@@ -2519,8 +2585,8 @@ class _ConversationTile extends StatelessWidget {
               ),
             if (onDelete != null)
               ListTile(
-                leading: const Icon(Icons.delete_outline, color: Colors.red),
-                title: Text(l.delete, style: const TextStyle(color: Colors.red)),
+                leading: Icon(Icons.delete_outline, color: context.colors.error),
+                title: Text(l.delete, style: TextStyle(color: context.colors.error)),
                 onTap: () { Navigator.pop(ctx); onDelete!(); },
               ),
           ],
@@ -2565,7 +2631,8 @@ class _ConversationTile extends StatelessWidget {
           radius: 18,
           photoUrl: photo,
           fallbackText: initial,
-          textStyle: const TextStyle(fontSize: 13),
+          colorKey: m.uid,
+          textStyle: const TextStyle(fontSize: 12),
         ),
         title: Text(m.displayName, style: const TextStyle(fontSize: 14)),
         trailing: Container(
@@ -2584,8 +2651,6 @@ class _ConversationTile extends StatelessWidget {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(16))),
       builder: (ctx) => DraggableScrollableSheet(
         expand: false,
         initialChildSize: 0.5,
@@ -2593,17 +2658,8 @@ class _ConversationTile extends StatelessWidget {
         maxChildSize: 0.85,
         builder: (_, scrollController) => Column(
           children: [
-            const SizedBox(height: 8),
-            Container(
-              width: 40,
-              height: 4,
-              decoration: BoxDecoration(
-                color: Colors.grey[400],
-                borderRadius: BorderRadius.circular(2),
-              ),
-            ),
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
               child: Row(children: [
                 const Icon(Icons.group_outlined, size: 18),
                 const SizedBox(width: 8),
@@ -2624,12 +2680,12 @@ class _ConversationTile extends StatelessWidget {
                         style: TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w600,
-                            color: Colors.grey[600])),
+                            color: context.colors.onSurfaceVariant)),
                   ),
                   if (participants.isEmpty)
                     Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-                      child: Text('—', style: TextStyle(color: Colors.grey[400])),
+                      child: Text('—', style: TextStyle(color: context.colors.outline)),
                     )
                   else
                     ...participants.map(memberRow),
@@ -2642,12 +2698,12 @@ class _ConversationTile extends StatelessWidget {
                           style: TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.w600,
-                              color: Colors.grey[600])),
+                              color: context.colors.onSurfaceVariant)),
                     ),
                     Padding(
                       padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
                       child: Text(l.chatSupervisorHint,
-                          style: TextStyle(fontSize: 11, color: Colors.grey[500])),
+                          style: TextStyle(fontSize: 11, color: context.colors.onSurfaceVariant)),
                     ),
                     ...supervisors.map(memberRow),
                   ],
@@ -2704,11 +2760,11 @@ class _ConversationTile extends StatelessWidget {
     final l = AppLocalizations.of(context);
     final isArchived = conv.status == ConversationStatus.archived;
     final String title;
-    final Widget avatar;
+    final ChatAvatarData avatarData;
 
     if (conv.isGroup) {
       title = conv.name ?? 'Gruppe';
-      avatar = GroupAvatar(imageUrl: conv.imageUrl);
+      avatarData = ChatAvatarData.group(conv.imageUrl);
     } else {
       // Bei überwachten Chats immer das Kind anzeigen, unabhängig davon wer
       // schaut – sonst sehen Guardians zufällig den anderen Erwachsenen.
@@ -2734,12 +2790,18 @@ class _ConversationTile extends StatelessWidget {
       title = (personalName != null && personalName.isNotEmpty)
           ? personalName
           : (other?.displayName ?? 'Unbekannt');
-      final photoUrl = other?.photoUrl;
-      avatar = UserAvatar(
-        photoUrl: photoUrl,
-        fallbackText: initialsFor(title),
+      avatarData = ChatAvatarData.person(
+        imageUrl: other?.photoUrl,
+        initials: initialsFor(title),
+        colorKey: other?.uid,
       );
     }
+    final Widget avatar = ChatAvatar(
+      data: avatarData,
+      heroTag: heroAvatar && !isSplitView(context)
+          ? chatHeroTag(conv.id)
+          : null,
+    );
 
     Widget leading = isSupervisor
         ? Stack(
@@ -2751,10 +2813,10 @@ class _ConversationTile extends StatelessWidget {
                 child: Container(
                   padding: const EdgeInsets.all(2),
                   decoration: BoxDecoration(
-                    color: Colors.grey[600],
+                    color: context.colors.onSurfaceVariant,
                     shape: BoxShape.circle,
                   ),
-                  child: const Icon(Icons.visibility, size: 10, color: Colors.white),
+                  child: Icon(Icons.visibility, size: 10, color: context.colors.surface),
                 ),
               ),
             ],
@@ -2778,8 +2840,8 @@ class _ConversationTile extends StatelessWidget {
             bottom: 0,
             child: Container(
               padding: const EdgeInsets.all(2),
-              decoration: BoxDecoration(color: Colors.grey[500], shape: BoxShape.circle),
-              child: const Icon(Icons.archive, size: 10, color: Colors.white),
+              decoration: BoxDecoration(color: context.colors.onSurfaceVariant, shape: BoxShape.circle),
+              child: Icon(Icons.archive, size: 10, color: context.colors.surface),
             ),
           ),
         ],
@@ -2790,10 +2852,13 @@ class _ConversationTile extends StatelessWidget {
     final hasUnread = !isArchived && conv.hasUnreadWith(currentUid, receipts);
 
     return ListTile(
+      selected: ChatSplitScope.maybeOf(context)?.selectedChatId == conv.id,
+      selectedTileColor: context.colors.secondaryContainer,
+      selectedColor: context.colors.onSecondaryContainer,
       leading: leading,
       title: Text(title,
           style: isArchived
-              ? TextStyle(color: Colors.grey[500])
+              ? TextStyle(color: context.colors.onSurfaceVariant)
               : hasUnread
                   ? const TextStyle(fontWeight: FontWeight.bold)
                   : null),
@@ -2808,12 +2873,12 @@ class _ConversationTile extends StatelessWidget {
                 Icon(
                   conv.isGroup ? Icons.group : Icons.person,
                   size: 11,
-                  color: Colors.grey[500],
+                  color: context.colors.onSurfaceVariant,
                 ),
                 const SizedBox(width: 3),
                 Text(
                   conv.isGroup ? l.chatTypeGroup : l.chatTypeDirect,
-                  style: TextStyle(fontSize: 10, color: Colors.grey[500]),
+                  style: TextStyle(fontSize: 11, color: context.colors.onSurfaceVariant),
                 ),
               ],
             ),
@@ -2824,56 +2889,61 @@ class _ConversationTile extends StatelessWidget {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: isArchived
-                    ? TextStyle(color: Colors.grey[400])
+                    ? TextStyle(color: context.colors.outline)
                     : hasUnread
                         ? const TextStyle(fontWeight: FontWeight.w500)
                         : null)
           else
             Text(l.noMessages,
                 style:
-                    TextStyle(color: isArchived ? Colors.grey[400] : Colors.grey)),
+                    TextStyle(color: isArchived ? context.colors.outline : context.colors.onSurfaceVariant)),
         ],
       ),
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          if (hasUnread)
-            Container(
-              width: 10,
-              height: 10,
-              margin: const EdgeInsets.only(right: 6),
-              decoration: BoxDecoration(
-                color: Theme.of(context).colorScheme.primary,
-                shape: BoxShape.circle,
-              ),
-            ),
+          PopIn(
+            child: !hasUnread
+                ? null
+                : Container(
+                    width: 10,
+                    height: 10,
+                    margin: const EdgeInsets.only(right: 6),
+                    decoration: BoxDecoration(
+                      color: Theme.of(context).colorScheme.primary,
+                      shape: BoxShape.circle,
+                    ),
+                  ),
+          ),
           if (conv.lastMessageAt != null)
             Text(_formatTime(conv.lastMessageAt!),
                 style: TextStyle(
                     fontSize: 11,
                     fontWeight: hasUnread ? FontWeight.bold : FontWeight.normal,
                     color: isArchived
-                        ? Colors.grey[400]
+                        ? context.colors.outline
                         : hasUnread
                             ? Theme.of(context).colorScheme.primary
-                            : Colors.grey)),
+                            : context.colors.onSurfaceVariant)),
           if (isSupervisor) ...[
             const SizedBox(width: 4),
             GestureDetector(
               onTap: () => _showChatInfoSheet(context),
-              child: Icon(Icons.info_outline, size: 18, color: Colors.grey[500]),
+              child: Icon(Icons.info_outline, size: 18, color: context.colors.onSurfaceVariant),
             ),
           ],
           if (isAdminOrMod) ...[
             const SizedBox(width: 4),
             GestureDetector(
               onTap: () => _showOptions(context),
-              child: Icon(Icons.more_vert, size: 18, color: Colors.grey[500]),
+              child: Icon(Icons.more_vert, size: 18, color: context.colors.onSurfaceVariant),
             ),
           ],
         ],
       ),
-      onTap: () => context.push('/chat/${conv.id}', extra: title),
+      onTap: () => openChat(context, conv.id,
+          extra: chatRouteExtra(
+              title: title, avatar: avatarData, orgId: conv.orgId)),
       onLongPress: (!conv.isGroup && conv.participantUids.contains(currentUid) && !isAdminOrMod)
           ? () => _showRenameDialog(context)
           : null,
@@ -2882,9 +2952,12 @@ class _ConversationTile extends StatelessWidget {
 
   String _formatTime(DateTime dt) {
     final now = DateTime.now();
-    if (dt.day == now.day) {
+    // Ganzes Datum vergleichen — nur `day` hielt z. B. den 5.11. am 5.12.
+    // für heute.
+    if (dt.year == now.year && dt.month == now.month && dt.day == now.day) {
       return '${dt.hour.toString().padLeft(2, '0')}:${dt.minute.toString().padLeft(2, '0')}';
     }
+    if (dt.year != now.year) return '${dt.day}.${dt.month}.${dt.year % 100}';
     return '${dt.day}.${dt.month}.';
   }
 }
@@ -2918,9 +2991,9 @@ class _PendingRequestTile extends StatelessWidget {
         .firstOrNull;
 
     return ListTile(
-      leading: const CircleAvatar(
-        backgroundColor: Colors.orange,
-        child: Icon(Icons.chat_outlined, color: Colors.white, size: 18),
+      leading: CircleAvatar(
+        backgroundColor: context.appColors.warning,
+        child: Icon(Icons.chat_outlined, color: context.appColors.onWarning, size: 18),
       ),
       title: Text(
           '${requester?.displayName ?? '?'} → ${other?.displayName ?? '?'}'),
@@ -2929,12 +3002,12 @@ class _PendingRequestTile extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           IconButton(
-            icon: const Icon(Icons.check_circle_outline, color: Colors.green),
+            icon: Icon(Icons.check_circle_outline, color: context.appColors.success),
             tooltip: l.approveTooltip,
             onPressed: onApprove,
           ),
           IconButton(
-            icon: const Icon(Icons.cancel_outlined, color: Colors.red),
+            icon: Icon(Icons.cancel_outlined, color: context.colors.error),
             tooltip: l.rejectTooltip,
             onPressed: onReject,
           ),
@@ -2987,11 +3060,11 @@ class _MemberTile extends StatelessWidget {
         OrgRole.child => l.roleChild,
       };
 
-  Color _roleColor(OrgRole role) => switch (role) {
-        OrgRole.admin => Colors.red,
-        OrgRole.moderator => Colors.orange,
-        OrgRole.member => Colors.blue,
-        OrgRole.child => Colors.green,
+  Color _roleColor(BuildContext context, OrgRole role) => switch (role) {
+        OrgRole.admin => context.colors.error,
+        OrgRole.moderator => context.appColors.warning,
+        OrgRole.member => context.colors.primary,
+        OrgRole.child => context.appColors.success,
       };
 
   void _showOptions(BuildContext context) {
@@ -3003,6 +3076,13 @@ class _MemberTile extends StatelessWidget {
             .where((m) => m.uid == currentUid)
             .firstOrNull
             ?.role == OrgRole.moderator;
+    // Schach: nur mit genehmigtem 1:1-Chat (der Server prüft das ebenso).
+    final chessConv = org.chessEnabled && !isOwnTile
+        ? approvedDirectChat(
+            ref.read(orgConversationsProvider(org.id)).value ?? const [],
+            currentUid,
+            member.uid)
+        : null;
 
     showModalBottomSheet(
       context: context,
@@ -3010,6 +3090,16 @@ class _MemberTile extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
+            if (chessConv != null)
+              ListTile(
+                leading: const Icon(Icons.extension_outlined),
+                title: Text(l.chessChallengeAction),
+                onTap: () {
+                  Navigator.pop(context);
+                  showChessChallengeSheet(context, ref,
+                      convId: chessConv.id, opponentName: member.displayName);
+                },
+              ),
             // Eigene Benachrichtigungseinstellungen
             if (isOwnTile)
               ListTile(
@@ -3022,9 +3112,9 @@ class _MemberTile extends StatelessWidget {
               ),
             if (isOwnTile)
               ListTile(
-                leading: const Icon(Icons.exit_to_app, color: Colors.red),
+                leading: Icon(Icons.exit_to_app, color: context.colors.error),
                 title: Text(l.leaveOrganization,
-                    style: const TextStyle(color: Colors.red)),
+                    style: TextStyle(color: context.colors.error)),
                 onTap: () {
                   Navigator.pop(context);
                   _confirmLeave(context);
@@ -3080,10 +3170,10 @@ class _MemberTile extends StatelessWidget {
                   },
                 ),
                 ListTile(
-                  leading: const Icon(Icons.admin_panel_settings_outlined,
-                      color: Colors.orange),
+                  leading: Icon(Icons.admin_panel_settings_outlined,
+                      color: context.appColors.warning),
                   title: Text(l.transferAdmin,
-                      style: const TextStyle(color: Colors.orange)),
+                      style: TextStyle(color: context.appColors.warning)),
                   onTap: () {
                     Navigator.pop(context);
                     _confirmTransferAdmin(context);
@@ -3091,8 +3181,8 @@ class _MemberTile extends StatelessWidget {
                 ),
               ],
               ListTile(
-                leading: const Icon(Icons.person_remove_outlined, color: Colors.red),
-                title: Text(l.remove, style: const TextStyle(color: Colors.red)),
+                leading: Icon(Icons.person_remove_outlined, color: context.colors.error),
+                title: Text(l.remove, style: TextStyle(color: context.colors.error)),
                 onTap: () {
                   Navigator.pop(context);
                   _confirmRemove(context);
@@ -3186,7 +3276,16 @@ class _MemberTile extends StatelessWidget {
       ref.invalidate(orgConversationsProvider(org.id));
       ref.invalidate(adminConversationsProvider(org.id));
       if (context.mounted) {
-        context.push('/chat/${conv.id}', extra: member.displayName);
+        openChat(context, conv.id,
+            extra: chatRouteExtra(
+              orgId: org.id,
+              title: member.displayName,
+              avatar: ChatAvatarData.person(
+                imageUrl: member.photoUrl,
+                initials: initialsFor(member.displayName),
+                colorKey: member.uid,
+              ),
+            ));
       }
     } catch (e) {
       if (context.mounted) {
@@ -3279,7 +3378,7 @@ class _MemberTile extends StatelessWidget {
               child: Text(ld.cancel),
             ),
             FilledButton(
-              style: FilledButton.styleFrom(backgroundColor: Colors.red),
+              style: FilledButton.styleFrom(backgroundColor: context.colors.error, foregroundColor: context.colors.onError),
               onPressed: () => Navigator.pop(ctx, true),
               child: Text(ld.remove),
             ),
@@ -3308,7 +3407,7 @@ class _MemberTile extends StatelessWidget {
               child: Text(ld.cancel),
             ),
             FilledButton(
-              style: FilledButton.styleFrom(backgroundColor: Colors.red),
+              style: FilledButton.styleFrom(backgroundColor: context.colors.error, foregroundColor: context.colors.onError),
               onPressed: () => Navigator.pop(ctx, true),
               child: Text(ld.leave),
             ),
@@ -3322,7 +3421,9 @@ class _MemberTile extends StatelessWidget {
             .read(organizationServiceProvider)
             .leaveOrganization(org.id);
         ref.invalidate(myOrganizationsProvider);
-        if (context.mounted) context.pop();
+        // go statt pop: in der geteilten Ansicht liegt die Org-Spalte auf
+        // einer Chat-Seite — pop würde nur den Chat schließen.
+        if (context.mounted) context.go('/organizations');
       } catch (e) {
         if (context.mounted) {
           ScaffoldMessenger.of(context)
@@ -3347,7 +3448,7 @@ class _MemberTile extends StatelessWidget {
               child: Text(ld.cancel),
             ),
             FilledButton(
-              style: FilledButton.styleFrom(backgroundColor: Colors.orange),
+              style: FilledButton.styleFrom(backgroundColor: context.appColors.warning, foregroundColor: context.appColors.onWarning),
               onPressed: () => Navigator.pop(ctx, true),
               child: Text(ld.transfer),
             ),
@@ -3386,6 +3487,7 @@ class _MemberTile extends StatelessWidget {
       leading: UserAvatar(
         photoUrl: member.photoUrl,
         fallbackText: initialsFor(member.displayName),
+        colorKey: member.uid,
       ),
       title: Text(member.displayName),
       subtitle: Column(
@@ -3394,22 +3496,22 @@ class _MemberTile extends StatelessWidget {
         children: [
           if (member.hideEmail)
             Row(children: [
-              Icon(Icons.no_accounts_outlined, size: 12, color: Colors.grey[500]),
+              Icon(Icons.no_accounts_outlined, size: 12, color: context.colors.onSurfaceVariant),
               const SizedBox(width: 4),
               Text(AppLocalizations.of(context).emailHidden,
-                  style: TextStyle(fontSize: 12, color: Colors.grey[500])),
+                  style: TextStyle(fontSize: 12, color: context.colors.onSurfaceVariant)),
             ])
           else
             Text(member.email, style: const TextStyle(fontSize: 12)),
           if (guardians.isNotEmpty)
             Row(
               children: [
-                Icon(Icons.shield_outlined, size: 11, color: Colors.amber[700]),
+                Icon(Icons.shield_outlined, size: 11, color: context.appColors.warning),
                 const SizedBox(width: 3),
                 Expanded(
                   child: Text(
                     guardians.map((g) => g.displayName).join(', '),
-                    style: TextStyle(fontSize: 11, color: Colors.amber[800]),
+                    style: TextStyle(fontSize: 11, color: context.appColors.warning),
                     overflow: TextOverflow.ellipsis,
                   ),
                 ),
@@ -3418,15 +3520,15 @@ class _MemberTile extends StatelessWidget {
           if (needsGuardian)
             Row(
               children: [
-                const Icon(Icons.warning_amber_rounded,
-                    size: 12, color: Colors.red),
+                Icon(Icons.warning_amber_rounded,
+                    size: 12, color: context.colors.error),
                 const SizedBox(width: 3),
                 Expanded(
                   child: Text(
                     l.childWithoutGuardian,
-                    style: const TextStyle(
+                    style: TextStyle(
                         fontSize: 11,
-                        color: Colors.red,
+                        color: context.colors.error,
                         fontWeight: FontWeight.bold),
                     overflow: TextOverflow.ellipsis,
                   ),
@@ -3456,7 +3558,7 @@ class _MemberTile extends StatelessWidget {
                 child: Icon(
                   Icons.family_restroom,
                   size: 18,
-                  color: isVerifiedChild ? Colors.green : Colors.blue,
+                  color: isVerifiedChild ? context.appColors.success : context.colors.primary,
                 ),
               ),
             );
@@ -3464,12 +3566,12 @@ class _MemberTile extends StatelessWidget {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
             decoration: BoxDecoration(
-              color: _roleColor(member.role).withAlpha(30),
+              color: _roleColor(context, member.role).withAlpha(30),
               borderRadius: BorderRadius.circular(12),
             ),
             child: Text(
               _roleLabel(member.role, l),
-              style: TextStyle(fontSize: 11, color: _roleColor(member.role)),
+              style: TextStyle(fontSize: 11, color: _roleColor(context, member.role)),
             ),
           ),
           if (_hasActions)
@@ -3555,8 +3657,8 @@ class _PendingChildTile extends StatelessWidget {
     final l = AppLocalizations.of(context);
     return ListTile(
       leading: CircleAvatar(
-        backgroundColor: Colors.amber.withAlpha(40),
-        child: Icon(Icons.child_care, color: Colors.amber[800], size: 20),
+        backgroundColor: context.appColors.warning.withAlpha(40),
+        child: Icon(Icons.child_care, color: context.appColors.warning, size: 20),
       ),
       title: Text(child.displayName),
       subtitle: Text(
@@ -3570,7 +3672,7 @@ class _PendingChildTile extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           if (canApprove) IconButton(
-            icon: const Icon(Icons.check_circle_outline, color: Colors.green),
+            icon: Icon(Icons.check_circle_outline, color: context.appColors.success),
             tooltip: l.approveChildTooltip,
             onPressed: () async {
               try {
@@ -3596,7 +3698,7 @@ class _PendingChildTile extends StatelessWidget {
             },
           ),
           IconButton(
-            icon: const Icon(Icons.cancel_outlined, color: Colors.red),
+            icon: Icon(Icons.cancel_outlined, color: context.colors.error),
             tooltip: l.rejectTooltip,
             onPressed: () async {
               try {
@@ -3641,13 +3743,8 @@ class _PinnwandTabLabel extends ConsumerWidget {
       children: [
         Padding(
           padding: EdgeInsets.only(right: hasActive ? 8 : 0),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Icon(Icons.campaign_outlined, size: 24),
-              Text(l.tabPinboard, style: const TextStyle(fontSize: 10)),
-            ],
-          ),
+          child: TabIconLabel(
+              icon: const Icon(Icons.campaign_outlined), text: l.tabPinboard),
         ),
         if (hasActive)
           Positioned(
@@ -3656,8 +3753,8 @@ class _PinnwandTabLabel extends ConsumerWidget {
             child: Container(
               width: 8,
               height: 8,
-              decoration: const BoxDecoration(
-                color: Colors.green,
+              decoration: BoxDecoration(
+                color: context.appColors.success,
                 shape: BoxShape.circle,
               ),
             ),
@@ -3680,13 +3777,8 @@ class _ReportsTabLabel extends ConsumerWidget {
       children: [
         Padding(
           padding: EdgeInsets.only(right: count > 0 ? 8 : 0),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Icon(Icons.flag_outlined, size: 24),
-              Text(l.tabReports, style: const TextStyle(fontSize: 10)),
-            ],
-          ),
+          child: TabIconLabel(
+              icon: const Icon(Icons.flag_outlined), text: l.tabReports),
         ),
         if (count > 0)
           Positioned(
@@ -3694,13 +3786,13 @@ class _ReportsTabLabel extends ConsumerWidget {
             top: -4,
             child: Container(
               padding: const EdgeInsets.all(3),
-              decoration: const BoxDecoration(
-                color: Colors.red,
+              decoration: BoxDecoration(
+                color: context.colors.error,
                 shape: BoxShape.circle,
               ),
               child: Text(
                 '$count',
-                style: const TextStyle(fontSize: 9, color: Colors.white),
+                style: TextStyle(fontSize: 9, color: context.colors.onError),
               ),
             ),
           ),
@@ -3728,8 +3820,8 @@ class _ReportsTabState extends ConsumerState<_ReportsTab> {
     final l = AppLocalizations.of(context);
     final reportsAsync = ref.watch(_orgReportsProvider(widget.org.id));
 
-    return reportsAsync.when(
-      loading: () => const Center(child: CircularProgressIndicator()),
+    return FadeSwitcher(child: reportsAsync.when(
+      loading: () => const ListSkeleton(),
       error: (e, _) => Center(child: Text(l.errorMessage(e.toString()))),
       data: (allReports) {
         final pending =
@@ -3754,7 +3846,7 @@ class _ReportsTabState extends ConsumerState<_ReportsTab> {
                             ? Icons.visibility_off_outlined
                             : Icons.archive_outlined,
                         size: 16,
-                        color: Colors.grey[600],
+                        color: context.colors.onSurfaceVariant,
                       ),
                       const SizedBox(width: 8),
                       Text(
@@ -3762,7 +3854,7 @@ class _ReportsTabState extends ConsumerState<_ReportsTab> {
                             ? l.hideArchived
                             : l.showArchived(archived.length),
                         style:
-                            TextStyle(fontSize: 13, color: Colors.grey[600]),
+                            TextStyle(fontSize: 12, color: context.colors.onSurfaceVariant),
                       ),
                     ],
                   ),
@@ -3770,13 +3862,10 @@ class _ReportsTabState extends ConsumerState<_ReportsTab> {
               ),
             Expanded(
               child: visible.isEmpty
-                  ? Center(
-                      child: Text(
-                        _showArchived
-                            ? l.noReports
-                            : l.noPendingReports,
-                        style: const TextStyle(color: Colors.grey),
-                      ),
+                  ? EmptyState(
+                      icon: Icons.flag_outlined,
+                      message:
+                          _showArchived ? l.noReports : l.noPendingReports,
                     )
                   : ListView.separated(
                       padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
@@ -3788,14 +3877,14 @@ class _ReportsTabState extends ConsumerState<_ReportsTab> {
                         return ListTile(
                           leading: CircleAvatar(
                             backgroundColor: isPending
-                                ? Colors.red.withAlpha(30)
-                                : Colors.grey.withAlpha(30),
+                                ? context.colors.error.withAlpha(30)
+                                : context.colors.onSurfaceVariant.withAlpha(30),
                             child: Icon(
                               isPending
                                   ? Icons.flag_outlined
                                   : Icons.archive_outlined,
                               color:
-                                  isPending ? Colors.red : Colors.grey,
+                                  isPending ? context.colors.error : context.colors.onSurfaceVariant,
                               size: 20,
                             ),
                           ),
@@ -3805,7 +3894,7 @@ class _ReportsTabState extends ConsumerState<_ReportsTab> {
                               fontWeight: isPending
                                   ? FontWeight.bold
                                   : FontWeight.normal,
-                              color: isPending ? null : Colors.grey[600],
+                              color: isPending ? null : context.colors.onSurfaceVariant,
                             ),
                           ),
                           subtitle: Column(
@@ -3816,15 +3905,15 @@ class _ReportsTabState extends ConsumerState<_ReportsTab> {
                                 maxLines: 2,
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
-                                  fontSize: 13,
-                                  color: isPending ? null : Colors.grey[500],
+                                  fontSize: 12,
+                                  color: isPending ? null : context.colors.onSurfaceVariant,
                                 ),
                               ),
                               Text(
                                 isPending ? l.reportPending : l.reportReviewed,
                                 style: TextStyle(
                                   fontSize: 11,
-                                  color: isPending ? Colors.red : Colors.grey,
+                                  color: isPending ? context.colors.error : context.colors.onSurfaceVariant,
                                 ),
                               ),
                             ],
@@ -3846,9 +3935,9 @@ class _ReportsTabState extends ConsumerState<_ReportsTab> {
                                 PopupMenuItem(
                                   value: 'reviewed',
                                   child: ListTile(
-                                    leading: const Icon(
+                                    leading: Icon(
                                         Icons.check_circle_outline,
-                                        color: Colors.green),
+                                        color: context.appColors.success),
                                     title: Text(l.markReviewed),
                                     contentPadding: EdgeInsets.zero,
                                   ),
@@ -3856,10 +3945,10 @@ class _ReportsTabState extends ConsumerState<_ReportsTab> {
                               PopupMenuItem(
                                 value: 'delete_msg',
                                 child: ListTile(
-                                  leading: const Icon(Icons.delete_outline,
-                                      color: Colors.red),
+                                  leading: Icon(Icons.delete_outline,
+                                      color: context.colors.error),
                                   title: Text(l.deleteMessage,
-                                      style: const TextStyle(color: Colors.red)),
+                                      style: TextStyle(color: context.colors.error)),
                                   contentPadding: EdgeInsets.zero,
                                 ),
                               ),
@@ -3867,7 +3956,7 @@ class _ReportsTabState extends ConsumerState<_ReportsTab> {
                           ),
                           onTap: () {
                             final convId = report['convId'] as String?;
-                            if (convId != null) context.push('/chat/$convId');
+                            if (convId != null) openChat(context, convId);
                           },
                         );
                       },
@@ -3876,7 +3965,7 @@ class _ReportsTabState extends ConsumerState<_ReportsTab> {
           ],
         );
       },
-    );
+    ));
   }
 
   Future<void> _deleteMessage(
@@ -3893,7 +3982,7 @@ class _ReportsTabState extends ConsumerState<_ReportsTab> {
                 onPressed: () => Navigator.pop(ctx, false),
                 child: Text(ld.cancel)),
             FilledButton(
-              style: FilledButton.styleFrom(backgroundColor: Colors.red),
+              style: FilledButton.styleFrom(backgroundColor: context.colors.error, foregroundColor: context.colors.onError),
               onPressed: () => Navigator.pop(ctx, true),
               child: Text(ld.delete),
             ),
@@ -3933,8 +4022,8 @@ class _PendingInviteTile extends StatelessWidget {
     final email = invite['email'] as String? ?? '?';
     return ListTile(
       leading: CircleAvatar(
-        backgroundColor: Colors.amber.withAlpha(40),
-        child: Icon(Icons.child_care, color: Colors.amber[800], size: 20),
+        backgroundColor: context.appColors.warning.withAlpha(40),
+        child: Icon(Icons.child_care, color: context.appColors.warning, size: 20),
       ),
       title: Text(email),
       subtitle: const Text(
@@ -3942,7 +4031,7 @@ class _PendingInviteTile extends StatelessWidget {
         style: TextStyle(fontSize: 12),
       ),
       trailing: IconButton(
-        icon: const Icon(Icons.cancel_outlined, color: Colors.red),
+        icon: Icon(Icons.cancel_outlined, color: context.colors.error),
         tooltip: l.withdrawInvitationTitle,
         onPressed: () async {
           final confirmed = await showDialog<bool>(
@@ -3958,7 +4047,7 @@ class _PendingInviteTile extends StatelessWidget {
                     child: Text(ld.cancel),
                   ),
                   FilledButton(
-                    style: FilledButton.styleFrom(backgroundColor: Colors.red),
+                    style: FilledButton.styleFrom(backgroundColor: context.colors.error, foregroundColor: context.colors.onError),
                     onPressed: () => Navigator.pop(ctx, true),
                     child: Text(ld.withdraw),
                   ),
@@ -4012,15 +4101,15 @@ class _PinnwandTabState extends ConsumerState<_PinnwandTab> {
     final l = AppLocalizations.of(context);
     final announcementsAsync = ref.watch(announcementsProvider(widget.orgId));
 
-    return announcementsAsync.when(
-      loading: () => const Center(child: CircularProgressIndicator()),
+    return FadeSwitcher(child: announcementsAsync.when(
+      loading: () => const ListSkeleton(),
       error: (e, _) => Center(child: Text(l.errorMessage(e.toString()))),
       data: (items) => Stack(
         children: [
           items.isEmpty
-              ? Center(
-                  child: Text(l.noAnnouncements,
-                      style: const TextStyle(color: Colors.grey)),
+              ? EmptyState(
+                  icon: Icons.campaign_outlined,
+                  message: l.noAnnouncements,
                 )
               : ListView.separated(
                   padding: const EdgeInsets.fromLTRB(16, 16, 16, 80),
@@ -4082,7 +4171,7 @@ class _PinnwandTabState extends ConsumerState<_PinnwandTab> {
             ),
         ],
       ),
-    );
+    ));
   }
 }
 
@@ -4121,7 +4210,6 @@ Future<void> _showAnnouncementDialog(BuildContext context, WidgetRef ref,
                   maxLength: 120,
                   decoration: InputDecoration(
                     labelText: ld.announcementTitleLabel,
-                    border: const OutlineInputBorder(),
                   ),
                 ),
                 const SizedBox(height: 12),
@@ -4131,7 +4219,6 @@ Future<void> _showAnnouncementDialog(BuildContext context, WidgetRef ref,
                   maxLength: 2000,
                   decoration: InputDecoration(
                     labelText: ld.announcementContentLabel,
-                    border: const OutlineInputBorder(),
                     alignLabelWithHint: true,
                   ),
                 ),
@@ -4142,7 +4229,7 @@ Future<void> _showAnnouncementDialog(BuildContext context, WidgetRef ref,
                       child: OutlinedButton.icon(
                         icon: const Icon(Icons.event_outlined, size: 16),
                         label: Text(expLabel,
-                            style: const TextStyle(fontSize: 13)),
+                            style: const TextStyle(fontSize: 12)),
                         onPressed: () async {
                           final picked = await showDatePicker(
                             context: ctx,
@@ -4279,7 +4366,6 @@ Future<void> _showEventDialog(BuildContext context, WidgetRef ref,
                   },
                   decoration: InputDecoration(
                     labelText: ld.announcementTitleLabel,
-                    border: const OutlineInputBorder(),
                     errorText: titleMissing ? '' : null,
                   ),
                 ),
@@ -4292,7 +4378,7 @@ Future<void> _showEventDialog(BuildContext context, WidgetRef ref,
                         icon: const Icon(Icons.calendar_today_outlined,
                             size: 16),
                         label: Text(dateLine,
-                            style: const TextStyle(fontSize: 13)),
+                            style: const TextStyle(fontSize: 12)),
                         onPressed: () async {
                           final picked = await showDatePicker(
                             context: ctx,
@@ -4314,7 +4400,7 @@ Future<void> _showEventDialog(BuildContext context, WidgetRef ref,
                         icon: const Icon(Icons.access_time_outlined,
                             size: 16),
                         label: Text(timeLine,
-                            style: const TextStyle(fontSize: 13)),
+                            style: const TextStyle(fontSize: 12)),
                         onPressed: () async {
                           final picked = await showTimePicker(
                             context: ctx,
@@ -4331,7 +4417,7 @@ Future<void> _showEventDialog(BuildContext context, WidgetRef ref,
                 OutlinedButton.icon(
                   icon: const Icon(Icons.access_time_outlined, size: 16),
                   label: Text(endTimeLine,
-                      style: const TextStyle(fontSize: 13)),
+                      style: const TextStyle(fontSize: 12)),
                   onPressed: () async {
                     final picked = await showTimePicker(
                       context: ctx,
@@ -4361,7 +4447,6 @@ Future<void> _showEventDialog(BuildContext context, WidgetRef ref,
                   maxLength: 200,
                   decoration: InputDecoration(
                     labelText: ld.eventLocation,
-                    border: const OutlineInputBorder(),
                     prefixIcon: const Icon(Icons.location_on_outlined),
                   ),
                 ),
@@ -4372,7 +4457,6 @@ Future<void> _showEventDialog(BuildContext context, WidgetRef ref,
                   maxLength: 1000,
                   decoration: InputDecoration(
                     labelText: ld.eventDescription,
-                    border: const OutlineInputBorder(),
                     alignLabelWithHint: true,
                   ),
                 ),
@@ -4389,7 +4473,7 @@ Future<void> _showEventDialog(BuildContext context, WidgetRef ref,
                   Padding(
                     padding: const EdgeInsets.only(top: 8),
                     child: Text(ld.eventIncomplete,
-                        style: TextStyle(color: errorColor, fontSize: 13)),
+                        style: TextStyle(color: errorColor, fontSize: 12)),
                   ),
               ],
             ),
@@ -4646,10 +4730,10 @@ class _AnnouncementCard extends ConsumerWidget {
                       PopupMenuItem(
                         value: 'delete',
                         child: ListTile(
-                          leading: const Icon(Icons.delete_outline,
-                              color: Colors.red),
+                          leading: Icon(Icons.delete_outline,
+                              color: context.colors.error),
                           title: Text(l.delete,
-                              style: const TextStyle(color: Colors.red)),
+                              style: TextStyle(color: context.colors.error)),
                           contentPadding: EdgeInsets.zero,
                           dense: true,
                         ),
@@ -4665,14 +4749,14 @@ class _AnnouncementCard extends ConsumerWidget {
                 children: [
                   Icon(Icons.access_time_outlined,
                       size: 12,
-                      color: isPast ? Colors.grey[400] : colorScheme.primary),
+                      color: isPast ? context.colors.outline : colorScheme.primary),
                   const SizedBox(width: 4),
                   Text(
                     _formatEventDate(announcement.eventDate!,
                         announcement.eventEndDate),
                     style: TextStyle(
                       fontSize: 12,
-                      color: isPast ? Colors.grey[400] : colorScheme.primary,
+                      color: isPast ? context.colors.outline : colorScheme.primary,
                       fontWeight: FontWeight.w500,
                     ),
                   ),
@@ -4682,12 +4766,12 @@ class _AnnouncementCard extends ConsumerWidget {
                       padding: const EdgeInsets.symmetric(
                           horizontal: 6, vertical: 1),
                       decoration: BoxDecoration(
-                        color: Colors.grey[300],
+                        color: context.colors.outlineVariant,
                         borderRadius: BorderRadius.circular(4),
                       ),
                       child: Text(l.eventPast,
                           style: TextStyle(
-                              fontSize: 10, color: Colors.grey[600])),
+                              fontSize: 11, color: context.colors.onSurfaceVariant)),
                     ),
                   ],
                 ],
@@ -4699,13 +4783,13 @@ class _AnnouncementCard extends ConsumerWidget {
               Row(
                 children: [
                   Icon(Icons.location_on_outlined,
-                      size: 12, color: Colors.grey[500]),
+                      size: 12, color: context.colors.onSurfaceVariant),
                   const SizedBox(width: 4),
                   Expanded(
                     child: Text(
                       announcement.location!,
                       style:
-                          TextStyle(fontSize: 12, color: Colors.grey[600]),
+                          TextStyle(fontSize: 12, color: context.colors.onSurfaceVariant),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
@@ -4734,8 +4818,8 @@ class _AnnouncementCard extends ConsumerWidget {
                         : Icons.event_available_outlined,
                     size: 12,
                     color: isExpired
-                        ? Colors.red[400]
-                        : Colors.green[600],
+                        ? context.colors.error
+                        : context.appColors.success,
                   ),
                   const SizedBox(width: 4),
                   Text(
@@ -4748,8 +4832,8 @@ class _AnnouncementCard extends ConsumerWidget {
                     style: TextStyle(
                       fontSize: 11,
                       color: isExpired
-                          ? Colors.red[400]
-                          : Colors.green[600],
+                          ? context.colors.error
+                          : context.appColors.success,
                       fontWeight: FontWeight.w500,
                     ),
                   ),
@@ -4762,7 +4846,7 @@ class _AnnouncementCard extends ConsumerWidget {
               Text(
                 l.eventRsvpCount(announcement.rsvpYesCount,
                     announcement.rsvpNoCount, announcement.rsvpMaybeCount),
-                style: TextStyle(fontSize: 11, color: Colors.grey[500]),
+                style: TextStyle(fontSize: 11, color: context.colors.onSurfaceVariant),
               ),
             ],
             if (hasReactions) ...[
@@ -4780,11 +4864,11 @@ class _AnnouncementCard extends ConsumerWidget {
             Row(
               children: [
                 Icon(Icons.person_outline,
-                    size: 12, color: Colors.grey[500]),
+                    size: 12, color: context.colors.onSurfaceVariant),
                 const SizedBox(width: 4),
                 Text(
                   l.announcementBy(announcement.authorName),
-                  style: TextStyle(fontSize: 11, color: Colors.grey[500]),
+                  style: TextStyle(fontSize: 11, color: context.colors.onSurfaceVariant),
                 ),
                 const Spacer(),
                 if (announcement.updatedAt != null) ...[
@@ -4792,14 +4876,14 @@ class _AnnouncementCard extends ConsumerWidget {
                     '${l.announcementEdited} · ',
                     style: TextStyle(
                         fontSize: 11,
-                        color: Colors.grey[500],
+                        color: context.colors.onSurfaceVariant,
                         fontStyle: FontStyle.italic),
                   ),
                 ],
                 Text(
                   _formatDate(
                       announcement.updatedAt ?? announcement.createdAt),
-                  style: TextStyle(fontSize: 11, color: Colors.grey[500]),
+                  style: TextStyle(fontSize: 11, color: context.colors.onSurfaceVariant),
                 ),
               ],
             ),
@@ -4849,7 +4933,7 @@ class _AnnouncementCard extends ConsumerWidget {
               child: Text(ld.cancel),
             ),
             FilledButton(
-              style: FilledButton.styleFrom(backgroundColor: Colors.red),
+              style: FilledButton.styleFrom(backgroundColor: context.colors.error, foregroundColor: context.colors.onError),
               onPressed: () => Navigator.pop(ctx, true),
               child: Text(ld.delete),
             ),
@@ -4931,16 +5015,6 @@ class _EventDetailSheet extends ConsumerWidget {
       expand: false,
       builder: (ctx, scrollCtrl) => Column(
         children: [
-          // Drag handle
-          Container(
-            margin: const EdgeInsets.symmetric(vertical: 8),
-            width: 40,
-            height: 4,
-            decoration: BoxDecoration(
-              color: colorScheme.outlineVariant,
-              borderRadius: BorderRadius.circular(2),
-            ),
-          ),
           Expanded(
             child: ListView(
               controller: scrollCtrl,
@@ -4958,7 +5032,7 @@ class _EventDetailSheet extends ConsumerWidget {
                     icon: Icons.access_time_outlined,
                     text: _formatEventDate(event.eventDate!, event.eventEndDate),
                     color: event.isPastEvent
-                        ? Colors.grey
+                        ? context.colors.onSurfaceVariant
                         : colorScheme.primary,
                   ),
 
@@ -4998,7 +5072,7 @@ class _EventDetailSheet extends ConsumerWidget {
                       _RsvpButton(
                         label: l.eventRsvpYes,
                         icon: Icons.check_circle_outline,
-                        color: Colors.green,
+                        color: context.appColors.success,
                         selected: myStatus == RsvpStatus.yes,
                         onTap: () => _respond(context, ref, orgId, event.id,
                             currentUid, myStatus == RsvpStatus.yes ? null : RsvpStatus.yes, l),
@@ -5007,7 +5081,7 @@ class _EventDetailSheet extends ConsumerWidget {
                       _RsvpButton(
                         label: l.eventRsvpMaybe,
                         icon: Icons.help_outline,
-                        color: Colors.orange,
+                        color: context.appColors.warning,
                         selected: myStatus == RsvpStatus.maybe,
                         onTap: () => _respond(context, ref, orgId, event.id,
                             currentUid, myStatus == RsvpStatus.maybe ? null : RsvpStatus.maybe, l),
@@ -5016,7 +5090,7 @@ class _EventDetailSheet extends ConsumerWidget {
                       _RsvpButton(
                         label: l.eventRsvpNo,
                         icon: Icons.cancel_outlined,
-                        color: Colors.red,
+                        color: context.colors.error,
                         selected: myStatus == RsvpStatus.no,
                         onTap: () => _respond(context, ref, orgId, event.id,
                             currentUid, myStatus == RsvpStatus.no ? null : RsvpStatus.no, l),
@@ -5032,13 +5106,13 @@ class _EventDetailSheet extends ConsumerWidget {
                     l.eventRsvpCount(event.rsvpYesCount, event.rsvpNoCount,
                         event.rsvpMaybeCount),
                     style:
-                        TextStyle(fontSize: 13, color: Colors.grey[600]),
+                        TextStyle(fontSize: 12, color: context.colors.onSurfaceVariant),
                   ),
                   const SizedBox(height: 8),
                 ] else ...[
                   Text(l.eventNoRsvp,
                       style:
-                          TextStyle(fontSize: 13, color: Colors.grey[500])),
+                          TextStyle(fontSize: 12, color: context.colors.onSurfaceVariant)),
                   const SizedBox(height: 8),
                 ],
 
@@ -5164,7 +5238,7 @@ class _EventInfoRow extends StatelessWidget {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Icon(icon, size: 16, color: color ?? Colors.grey[600]),
+        Icon(icon, size: 16, color: color ?? context.colors.onSurfaceVariant),
         const SizedBox(width: 8),
         Expanded(
           child: Text(text,
@@ -5246,9 +5320,9 @@ class _RsvpDetailList extends ConsumerWidget {
         RsvpStatus.maybe => l.eventRsvpMaybeLabel(uids.length),
       };
       final color = switch (status) {
-        RsvpStatus.yes => Colors.green,
-        RsvpStatus.no => Colors.red,
-        RsvpStatus.maybe => Colors.orange,
+        RsvpStatus.yes => context.appColors.success,
+        RsvpStatus.no => context.colors.error,
+        RsvpStatus.maybe => context.appColors.warning,
       };
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -5316,7 +5390,7 @@ class _GuardianChildrenRsvp extends ConsumerWidget {
         const SizedBox(height: 8),
         Text(l.eventChildRsvp,
             style:
-                const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
+                const TextStyle(fontWeight: FontWeight.w600, fontSize: 12)),
         const SizedBox(height: 6),
         for (final child in myChildren)
           _ChildRsvpRow(
@@ -5340,17 +5414,17 @@ class _ChildRsvpRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final (label, color) = switch (status) {
-      RsvpStatus.yes => (l.eventRsvpYes, Colors.green),
-      RsvpStatus.no => (l.eventRsvpNo, Colors.red),
-      RsvpStatus.maybe => (l.eventRsvpMaybe, Colors.orange),
-      null => ('–', Colors.grey),
+      RsvpStatus.yes => (l.eventRsvpYes, context.appColors.success),
+      RsvpStatus.no => (l.eventRsvpNo, context.colors.error),
+      RsvpStatus.maybe => (l.eventRsvpMaybe, context.appColors.warning),
+      null => ('–', context.colors.onSurfaceVariant),
     };
     return Row(
       children: [
         Text(child.displayName,
-            style: const TextStyle(fontSize: 13)),
+            style: const TextStyle(fontSize: 12)),
         const Spacer(),
-        Text(label, style: TextStyle(fontSize: 13, color: color)),
+        Text(label, style: TextStyle(fontSize: 12, color: color)),
       ],
     );
   }
@@ -5401,7 +5475,7 @@ class _AnnouncementReactionChips extends StatelessWidget {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text(e.key, style: const TextStyle(fontSize: 13)),
+                Text(e.key, style: const TextStyle(fontSize: 12)),
                 if (e.value > 1) ...[
                   const SizedBox(width: 3),
                   Text(
@@ -5489,12 +5563,11 @@ class _AuditLogSheet extends ConsumerWidget {
       maxChildSize: 0.92,
       expand: false,
       builder: (_, controller) => Material(
-        color: Theme.of(context).colorScheme.surface,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
+        type: MaterialType.transparency,
         child: Column(
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(20, 16, 16, 8),
+              padding: const EdgeInsets.fromLTRB(20, 0, 16, 8),
               child: Row(
                 children: [
                   const Icon(Icons.history_outlined),
@@ -5523,7 +5596,7 @@ class _AuditLogSheet extends ConsumerWidget {
                   if (entries.isEmpty) {
                     return Center(
                       child: Text(l.auditNoEntries,
-                          style: TextStyle(color: Colors.grey[500])),
+                          style: TextStyle(color: context.colors.onSurfaceVariant)),
                     );
                   }
                   return ListView.separated(
@@ -5552,13 +5625,13 @@ class _AuditLogSheet extends ConsumerWidget {
                                   if (detail.isNotEmpty) ...[
                                     const SizedBox(height: 2),
                                     Text(detail,
-                                        style: const TextStyle(fontSize: 13)),
+                                        style: const TextStyle(fontSize: 12)),
                                   ],
                                   const SizedBox(height: 4),
                                   Text(
                                     l.auditBy(e.actorName),
                                     style: TextStyle(
-                                        fontSize: 12, color: Colors.grey[600]),
+                                        fontSize: 12, color: context.colors.onSurfaceVariant),
                                   ),
                                 ],
                               ),
@@ -5567,7 +5640,7 @@ class _AuditLogSheet extends ConsumerWidget {
                             Text(
                               _formatTs(e.timestamp),
                               style: TextStyle(
-                                  fontSize: 11, color: Colors.grey[500]),
+                                  fontSize: 11, color: context.colors.onSurfaceVariant),
                             ),
                           ],
                         ),
@@ -5669,4 +5742,42 @@ class _OrgHelpButtonState extends State<_OrgHelpButton>
       ),
     );
   }
+}
+
+/// Meldet Tab-Wechsel des umgebenden [DefaultTabController] (zum Merken des
+/// gewählten Org-Tabs in der geteilten Ansicht).
+class _TabIndexKeeper extends StatefulWidget {
+  const _TabIndexKeeper({required this.onChanged, required this.child});
+  final ValueChanged<int> onChanged;
+  final Widget child;
+
+  @override
+  State<_TabIndexKeeper> createState() => _TabIndexKeeperState();
+}
+
+class _TabIndexKeeperState extends State<_TabIndexKeeper> {
+  TabController? _controller;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final c = DefaultTabController.maybeOf(context);
+    if (c == _controller) return;
+    _controller?.removeListener(_onTab);
+    _controller = c?..addListener(_onTab);
+  }
+
+  void _onTab() {
+    final c = _controller;
+    if (c != null && !c.indexIsChanging) widget.onChanged(c.index);
+  }
+
+  @override
+  void dispose() {
+    _controller?.removeListener(_onTab);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }

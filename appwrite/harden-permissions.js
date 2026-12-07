@@ -414,7 +414,13 @@ async function main() {
     claimUpdated++;
     if (!DRY) {
       try {
-        await db.updateDocument(DB_ID, COL_CLAIMS, claim.$id, {}, desired);
+        // Bestätigte Claims ohne linkedAt im selben Schreibvorgang markieren:
+        // das ACL-Update löst on-claim-confirmed aus, das sonst eine
+        // inzwischen aufgehobene Verknüpfung neu anlegen würde (wie
+        // harden-claims.js; Release-Review 254).
+        const data = claim.status === 'confirmed' && !claim.linkedAt
+          ? { linkedAt: claim.$updatedAt } : {};
+        await db.updateDocument(DB_ID, COL_CLAIMS, claim.$id, data, desired);
       } catch (e) {
         console.error(`  ✗ Claim-ACL ${claim.$id}: ${e.message}`);
       }

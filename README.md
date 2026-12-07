@@ -276,6 +276,18 @@ Die Schritt-für-Schritt-Tour auf der Organisations-Übersicht hebt die wichtigs
 - Vergangene Termine bleiben archiviert und werden visuell markiert
 - Reaktionen per **langem Druck** (👍❤️😂😮😢😡👎) funktionieren weiterhin auf Ankündigungen und Terminkarten
 
+### Schach (Fernschach mit Chat-Partnern)
+- Admins schalten Schach pro Organisation ein (Organisation bearbeiten → **Schach**); dann erscheint der Tab **Schach** neben der Pinnwand
+- Herausfordern im **Mitglieder-Tab** → Mitglied antippen → „♟ Schach herausfordern“ — nur bei einem **genehmigten 1:1-Chat**; Farbe Weiß/Schwarz/Zufall
+- Fernschach **ohne Uhr**: ziehen, wann man will; mehrere Partien gleichzeitig, auch gegen dieselbe Person
+- Züge per Antippen (Figur, dann Zielfeld), mögliche Züge als Punkte, Umwandlung per Auswahl; der Server prüft jeden Zug
+- Aufgeben, Remis anbieten/annehmen; **kein** Zurücknehmen; Herausforderungen verfallen nach 7 Tagen, höchstens 5 pro Tag
+- Partien, die gerade nicht weitergehen können (Chat nicht freigegeben, Schach aus, Gegenüber nicht mehr Mitglied), stehen als **Pausiert** in der Liste
+- Unter dem Brett (breit: daneben) der normale Chat der beiden — dieselben Nachrichten und dieselbe Aufsicht wie im Chats-Tab
+- Nur die **beiden Spieler** sehen die Partie; Herausforderung und Ergebnis erscheinen als Hinweis im Chat
+- Push bei gegnerischem Zug mit eigenem Intervall (Benachrichtigungen → Schach); **Schach-Design** im Profil (Brettfarbe, Figuren, Koordinaten, mögliche Züge)
+- Details, Rollout und Tests: `docs/features/chess.md`
+
 ### Änderungsprotokoll (Org-Detail → `⋮`-Menü)
 - Admins und Moderatoren können über das `⋮`-Menü das **Änderungsprotokoll** der Organisation öffnen
 - Jeder Eintrag zeigt: **Was** wurde geändert, **von wem** und **wann**
@@ -300,7 +312,7 @@ Die Schritt-für-Schritt-Tour auf der Organisations-Übersicht hebt die wichtigs
 - **Kinderkonto löschen** (Meine Verknüpfungen → ⋮ beim Kind): Ein verifizierter Elternteil (gegenseitige Verknüpfung) löscht das Konto seines Kindes mit derselben Löschung wie oben; die Sperre „Kind mit verknüpften Eltern“ entfällt dabei. Ein Elternteil reicht, weitere verknüpfte Eltern bekommen einen Push. Am Ende verschwindet das Kind aus `verifiedChildUids` aller Eltern.
 - **E-Mail-Datenschutz:** Schalter „E-Mail-Adresse verbergen" in den Datenschutz-Einstellungen (Profil → Datenschutz) — ersetzt die Adresse in der Mitgliederliste durch ein Datenschutz-Icon
 - **Automatische Datenaktualisierung:** Alle Chats und Organisationen werden nach einer Netzwerkunterbrechung oder Rückkehr aus dem Hintergrund automatisch neu geladen
-- Dark / Light Mode
+- Dark / Light Mode mit eigenem, einheitlichem Design (Markenfarbe aus dem App-Icon, Schrift Inter gebündelt in `assets/fonts/`, zentral in `core/theme/app_theme.dart`; sanfte Übergänge, die „Animationen reduzieren“ respektieren)
 - **UI-Skalierung (Windows/Linux)** — 100 % bis 200 % in Schritten, einstellbar im Profil — optimiert für 4K-Monitore
 - **„Über die App"-Dialog** — zeigt Versionsnummer, Open-Source-Lizenzen und GitHub-Link
 - Organisations-Liste auf Desktop auf max. 640 px Breite begrenzt (linksbündig)
@@ -316,7 +328,7 @@ Die Schritt-für-Schritt-Tour auf der Organisations-Übersicht hebt die wichtigs
 |---|---|---|
 | **Android** | ✅ | Google Play, FCM, E-Mail-Code |
 | **Windows** | ✅ | System Tray, Taskleisten-Badge, E-Mail-Code (OTP) |
-| **Web / PWA** | 🧪 Stufe 1 | `app.guardian-com.de` über Appwrite Sites; für iPhone/iPad installierbar („Zum Home-Bildschirm“). Noch ohne Push und Sprachnachrichten |
+| **Web / PWA** | 🧪 Stufe 1 | `app.guardian-com.de` über Appwrite Sites; für iPhone/iPad installierbar („Zum Home-Bildschirm“); ab 840 px Breite Chat-Liste und Chat nebeneinander. Noch ohne Push und Sprachnachrichten |
 | **iOS / macOS (nativ)** | ⏳ nicht konfiguriert | Apple-Nutzer verwenden die Web-App |
 
 ### Windows-Build erstellen
@@ -529,6 +541,11 @@ org_invite_consents/{$id}       ← Einwilligung der Eltern für Org-Einladungen
   parentUids[]                  ← Alle verifizierten Eltern
   status                        ← pending | approved | vetoed
 reports/{$id}                   ← Gemeldete Nachrichten
+chess_games/{$id}               ← Schachpartien (nur die beiden Spieler lesen; schreibt nur chess-action)
+  orgId, convId, whiteUid, blackUid, whiteName, blackName, challengerUid
+  status                        ← challenged | active | finished | declined | cancelled
+  fen, movesJson, moveCount, turnUid, lastMove, drawOfferedBy
+  endReason, winnerUid, alertStateJson, createdAt, lastMoveAt, endedAt
 app_config/android              ← Versions-Manifest für In-App-Update-Prüfung (öffentlich lesbar)
   latestVersionCode, minVersionCode, latestVersionName
   playStoreUrl, githubReleasesUrl
@@ -559,6 +576,7 @@ Alle Functions laufen in Appwrite (Node.js 16). Event-getriggerte Functions reag
 | `self-service` | Callable | Eigene Daten ändern (Profil, Benachrichtigungen, FCM-Token, Intervalle, Org gründen, users-Doc anlegen, Eltern-Anfrage senden/beantworten) und verifizierte Verwandte abrufen (`listRelatives`) — users-/Member-Docs sind für Clients nur lesbar, fremde users-Docs gar nicht |
 | `conversation-action` | Callable | Alle Chat-Schreibaktionen (anlegen, genehmigen/ablehnen, archivieren, Gruppe bearbeiten, Mitglieder, Pin) mit Rollenprüfung — Conversations sind für Clients nur lesbar |
 | `org-action` | Callable | Org-Einstellungen, Schlüsselwörter, Archivieren (Admin) und Pinnwand (Admin/Mod) mit Rollenprüfung; schreibt das Änderungsprotokoll selbst |
+| `chess-action` | Callable | Schach: Herausfordern, Annehmen/Ablehnen/Zurückziehen, Züge (geprüft mit chess.js), Aufgeben, Remis; Systemhinweis im Chat und Push mit eigenem Intervall — Partien sind für Clients nur lesbar |
 | `set-reaction` | Callable | Eigene Reaktion auf Nachricht/Ankündigung bzw. Termin-Zusage setzen (keine Feld-Rechte in Appwrite) |
 | `moderate-message` | Callable | Admin/Mod archiviert oder löscht eine fremde Nachricht |
 | `admin-member-action` | Callable | Privilegierte Mitglieds-/Org-Aktionen inkl. Einladen per E-Mail (`inviteByEmail`, Lookup serverseitig), Chat löschen und Kind-Einladung ablehnen |

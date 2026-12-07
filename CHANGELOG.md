@@ -4,8 +4,54 @@ Alle nennenswerten Änderungen an diesem Projekt werden hier dokumentiert.
 
 ---
 
+## 2.2.0 — 2026-12-06
+
+- **Verbesserungen und Fehlerbehebungen aus der Prüfung seit Build 224.**
+  - **Schach:** Partien, die gerade nicht weitergespielt werden können (Chat nicht freigegeben, Schach ausgeschaltet, Gegenüber nicht mehr Mitglied), stehen als „Pausiert“ in der Liste und zählen nicht mehr als „am Zug“. Der Chat unter dem Brett ist dann nur lesbar. Eigene Herausforderungen lassen sich jetzt auch in der Partie zurückziehen, und nach dem Annehmen öffnet sich die Partie zuverlässig. Pro Tag gehen höchstens 5 Herausforderungen raus. Fehlermeldungen sind verständlich formuliert. Zwischen Chat und Partie hin und her zu wechseln stapelt keine Seiten mehr.
+  - **Anzeigename:** Wer keinen Namen im Profil eingetragen hat, erscheint für andere nicht mehr mit der vollständigen E-Mail-Adresse, sondern nur mit dem Teil vor dem @.
+  - **Eltern-Verknüpfung:** Wird ein Konto als Kind bestätigt, ist seine E-Mail-Adresse danach für die Organisation nicht mehr sichtbar.
+  - **Wieder beigetreten:** Wer eine Organisation verlässt und später wieder beitritt, sieht seine bisherigen Chats wieder.
+  - **Systemhinweise im Chat** (z. B. „… hat das Spiel gewonnen“) können nicht mehr gefälscht werden.
+  - **Große Bildschirme:** Passen nicht alle Tabs einer Organisation in die linke Spalte (z. B. mit Schach als Admin), zeigt eine Scrollleiste, dass es weitergeht; am PC scrollt auch das Mausrad. Der gewählte Tab bleibt beim Chat-Wechsel erhalten, Hinweise erscheinen nicht mehr doppelt, ein Ladefehler der Organisation schließt nicht mehr den offenen Chat, und „Organisation verlassen“ führt zur Übersicht. In der Web-App öffnet ein Rechtsklick auf eine Nachricht nur noch das Menü der App.
+  - **Benachrichtigungen:** Kann eine Einstellung nicht gespeichert werden, erscheint ein Hinweis. Ältere App-Versionen setzen die Schach-Einstellung beim Speichern nicht mehr zurück.
+
+### Schach (neu in 2.2.0)
+
+
+- **Neu: Schach mit Chat-Partnern.** Wer mit jemandem einen freigegebenen Einzel-Chat hat, kann ihn im Mitglieder-Tab zu einer Partie Schach herausfordern (Farbe: Weiß, Schwarz oder Zufall). Gespielt wird ohne Uhr: Jeder zieht, wann er will, eine Partie kann also beliebig lange pausieren. Laufende, angebotene und beendete Partien stehen im neuen Tab **Schach** neben der Pinnwand; ein Zähler zeigt, wo man am Zug ist. Unter dem Brett ist der normale Chat der beiden eingeblendet, auf großen Bildschirmen daneben.
+  - **Freischaltung:** Der Admin schaltet Schach pro Organisation ein (Organisation bearbeiten). Standard ist aus.
+  - **Sichtbarkeit:** Die Partie sehen nur die beiden Spieler. Eltern und Aufsicht sehen im Chat, dass herausgefordert wurde und wie die Partie ausging.
+  - **Regeln:** Jeder Zug wird auf dem Server geprüft (Schach, Matt, Patt, Rochade, en passant, Umwandlung, Remis durch Wiederholung, 50-Züge-Regel, zu wenig Material). Aufgeben und Remis anbieten gehen über das Menü der Partie, Züge zurücknehmen geht nicht. Herausforderungen verfallen nach 7 Tagen.
+  - **Benachrichtigungen:** Push bei jedem gegnerischen Zug, einstellbar unter Benachrichtigungen → Schach (jeder Zug, max. stündlich, max. täglich, nie). Ist die App offen, erscheint stattdessen ein kurzer Hinweis, außer die Partie ist gerade offen.
+  - **Design:** Profil → Schach-Design: sechs Brettfarben, zwei Figurensätze, Koordinaten und mögliche Züge ein-/ausblenden. Die Auswahl gilt auf allen Geräten.
+
+## 2026-12-05
+
+- **Moderneres Erscheinungsbild (Schritt 1).** Die App hat jetzt ein eigenes, einheitliches Design statt der Flutter-Standardoptik. Das Blau ist kräftiger und entspricht dem App-Icon. Eingabefelder sind gefüllt und abgerundet, beim Tippen erscheint eine blaue Linie. Untere Auswahlfenster haben einheitlich einen Griff oben und größere Rundungen. Hinweise unten im Bildschirm schweben als abgerundete Karte, Dialoge und Menüs sind runder, Überschriften etwas kräftiger. Hell- und Dunkelmodus nutzen dieselben Regeln. Die Tabs einer Organisation (Mitglieder, Chats, Pinnwand, Meldungen) sitzen jetzt in einem farblich abgesetzten Band, der aktive Tab ist blau hinterlegt, und alle Tab-Beschriftungen sind gleich groß.
+- **Einheitliche Farben, besser lesbar im Dunkelmodus (Schritt 2).** Rund 250 fest eingestellte Farben (Grau für Nebentexte, Rot für Löschen und Fehler, Grün und Orange für Erfolg und Warnung, Blau für Hinweise) kommen jetzt aus dem Design der App. Im Dunkelmodus sind sie dadurch heller und besser lesbar, im hellen Modus kräftiger. Rollen-Kennzeichen (Admin, Moderator, Mitglied, Kind), Terminzusagen, Zähler und das Offline-Banner nutzen dieselben Töne. Unverändert bleiben die Farben der Organisations-Kategorien und der schwarze Bildbetrachter.
+- **Neue Schrift: Inter.** Die App nutzt jetzt die Schrift Inter statt der Systemschrift Roboto. Inter ist auf Bildschirmen besonders gut lesbar und wirkt moderner. Die Schrift ist in der App enthalten und wird auch in der Web-App vom eigenen Server geladen, nicht von Google. Zusätzlich wurden die vielen leicht unterschiedlichen Textgrößen vereinheitlicht (10 → 11 und 13 → 12 Pixel). Die Lizenz von Inter steht unter „Über die App“ → Lizenzen. Emojis wie ❤️, ☀️ oder ⚠️ bleiben farbig: Inter hätte dafür eigene schwarze Zeichen, die sind aus der Schrift entfernt.
+- **Chat aufgeräumt (Schritt 3).**
+  - **Nachrichten-Folgen:** Mehrere Nachrichten derselben Person hintereinander rücken enger zusammen und wirken wie ein Block; zwischen verschiedenen Personen bleibt mehr Abstand.
+  - **Datum:** Der Datumstrenner ist jetzt ein kleines Etikett in der Mitte. „Gestern“ wird jetzt auch am Monatsersten und über den Jahreswechsel richtig erkannt.
+  - **Eingabezeile:** Emoji, Text und Anhang sitzen in einer gemeinsamen abgerundeten Zeile. Ist das Feld leer, zeigt der runde Knopf daneben ein Mikrofon für Sprachnachrichten (Android und Windows); sobald man tippt, wird daraus der Senden-Knopf.
+  - **Gedrückt halten:** Langes Drücken auf eine Nachricht (am Rechner: Rechtsklick) zeigt die Reaktionen direkt über der Nachricht und die Aktionen (Antworten, Kopieren, Bearbeiten, Löschen, Melden …) daneben, statt eines Fensters vom unteren Rand.
+- **Listen und leere Seiten (Schritt 4).**
+  - **Avatare:** Personen ohne Profilbild bekommen eine feste Farbe für ihre Initialen, überall dieselbe. So lassen sich Personen in Listen schneller unterscheiden.
+  - **Leere Seiten:** Keine Organisationen, keine Chats, keine Nachrichten, keine Ankündigungen oder Meldungen zeigen jetzt einheitlich ein Symbol im Kreis mit Text.
+  - **Laden:** Beim ersten Laden von Organisationen, Chats, Mitgliedern, Pinnwand, Meldungen und Nachrichten erscheinen graue Platzhalter in der Form der Einträge statt eines Drehkreises. Wer in den Systemeinstellungen Animationen reduziert hat, sieht sie ohne Pulsieren.
+  - **Fehler behoben:** In der Chat-Liste zeigte eine Nachricht vom selben Tag eines früheren Monats (z. B. 5.11. am 5.12.) nur die Uhrzeit, als wäre sie von heute. Jetzt steht dort das Datum, bei älteren Jahren mit Jahr.
+- **Sanfte Übergänge (Schritt 5).**
+  - **Chat öffnen:** Das Bild des Chats fliegt aus der Liste in die Kopfzeile. Die Kopfzeile zeigt jetzt bei jedem Chat ein Bild, auch bei Einzel-Chats (Profilbild oder Initialen) und bei Gruppen ohne eigenes Bild.
+  - **Seitenwechsel:** Am PC und in der Web-App am Rechner gleiten Seiten jetzt wie unter Android von rechts herein, statt heranzuzoomen. Android und iPhone/iPad behalten ihre gewohnten Übergänge samt Wischgeste.
+  - **Listen:** Nach dem Laden blenden die Einträge weich ein, statt abrupt die Platzhalter zu ersetzen.
+  - **Zähler:** Ungelesen-Punkte und Zähler-Badges (Organisationen, Tabs) wachsen beim Erscheinen auf und schrumpfen beim Verschwinden.
+  - **Hinweise im Chat:** „Anfrage ausstehend“/„Archiviert“, die angeheftete Nachricht und die Eingabezeile klappen auf und zu, wenn sich der Zustand eines Chats ändert.
+  - Wer in den Systemeinstellungen Animationen reduziert hat, bekommt die Wechsel sofort und ohne Bewegung.
+- **Geteilte Ansicht auf großen Bildschirmen (Schritt 6).** Ist das Fenster mindestens 840 Pixel breit (iPad quer, Web-App und Windows am Rechner, Android-Tablets), zeigt eine Organisation links ihre Tabs mit der Chat-Liste und rechts den gewählten Chat. Ein Klick auf einen anderen Chat wechselt nur die rechte Seite, der offene Chat ist links hervorgehoben. Ohne gewählten Chat steht rechts ein Hinweis. „Zurück“ in der linken Spalte führt zur Übersicht der Organisationen; die Zurück-Taste oder -Geste des Geräts schließt den Chat. Auf schmalen Bildschirmen und beim Verkleinern des Fensters bleibt alles wie bisher, ein offener Chat bleibt dabei offen.
+
 ## 2026-12-03
 
+- **Technik: App-Bibliotheken auf den neuesten Stand gebracht (ohne Versionssprünge).** 97 Pakete wurden innerhalb ihrer bisherigen Hauptversion aktualisiert, darunter Firebase (Push, Absturzberichte), Bildauswahl, Bild-Zwischenspeicher, Navigation und Sprachaufnahme. Für Nutzer ändert sich nichts Sichtbares. Ausnahme: Das Kalender-Paket bleibt auf 3.1.0, weil 3.1.1 eine neuere Android-Build-Umgebung voraussetzt. Das Appwrite-SDK bleibt bei 26.1.0, weil neuere Versionen für Appwrite 2.x gebaut sind.
 - **Sicherheit und Datenschutz: weitere Punkte aus der Prüfung seit Build 182.**
   - **Einladungen:** Einladungen werden nur noch mit bestätigter E-Mail-Adresse angenommen. Wer seine E-Mail-Adresse nachträglich ändert, kann damit keine fremde Einladung mehr übernehmen.
   - **Rollen:** Nur der Admin kann ein Erwachsenen-Konto zum Kind machen, und nie bei Eltern mit verknüpften Kindern, Guardians eines Kindes der Organisation oder Admins und Moderatoren. Wer nicht mehr Kind ist, hat keine Guardians mehr, die seine Chats mitlesen. Ausstehende Kinder bestätigen Admins und Moderatoren; Guardians sehen keinen Bestätigen-Knopf mehr, der bisher nur eine Fehlermeldung brachte, und können weiterhin ablehnen.

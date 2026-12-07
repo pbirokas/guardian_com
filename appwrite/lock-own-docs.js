@@ -25,6 +25,12 @@
  *
  * Reihenfolge: siehe docs/security/self-escalation.md §4 (members/claims nach
  * dem Function-Deploy; users/conversations erst nach minVersionCode).
+ *
+ * VERALTET für members/claims (Release-Review 254): Das Soll oben ist überholt —
+ * Member-Docs tragen seit Phase 2 `read team(org_<orgId>)` + `read user(uid)` +
+ * `read user(<guardian>)` (pflegt sync-supervisor-team), Claims seit Review 224
+ * KEIN `update` mehr (harden-claims.js). Ein Lauf würde beides wieder öffnen;
+ * ohne --rollback sind diese Teile deshalb gesperrt. Standard: users,conversations.
  */
 
 import { config } from 'dotenv';
@@ -50,7 +56,16 @@ const onlyArg = process.argv.find((a) => a.startsWith('--only='));
 // wieder. Nur members/claims (users/conversations: alte App braucht dort nichts
 // vor Stufe 4, und nach Stufe 4 ist die alte App ohnehin gesperrt).
 const ROLLBACK = process.argv.includes('--rollback');
-const ONLY = onlyArg ? onlyArg.split('=')[1].split(',').map((s) => s.trim()).filter(Boolean) : PARTS;
+const ONLY = onlyArg
+  ? onlyArg.split('=')[1].split(',').map((s) => s.trim()).filter(Boolean)
+  : ['users', 'conversations'];
+
+if (!ROLLBACK && ONLY.some((p) => ['members', 'claims'].includes(p))) {
+  console.error('✗ members/claims: Soll dieses Skripts ist veraltet und würde Phase 2 bzw. den');
+  console.error('  Claim-Fix aus Review 224 rückgängig machen. Members-ACL pflegt sync-supervisor-team,');
+  console.error('  Claims: node harden-claims.js. Nur --rollback (Notfall) ist hier noch erlaubt.');
+  process.exit(1);
+}
 
 if (confirmArg && !CONFIRMED) {
   console.error(`✗ --confirm stimmt nicht mit APPWRITE_PROJECT_ID (${projectId}) überein. Abbruch.`);

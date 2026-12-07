@@ -4,6 +4,10 @@ Alle nennenswerten Änderungen an diesem Projekt werden hier dokumentiert.
 
 ---
 
+## 2026-12-07
+
+- **Technik: Die App liest und schreibt Daten über die neue Appwrite-Schnittstelle (TablesDB).** Die bisherige Schnittstelle (Collections/Documents) ist seit Appwrite 1.8 veraltet; die Umstellung bereitet das Upgrade auf Appwrite 2.x vor. Für Nutzer ändert sich nichts Sichtbares. Push-Benachrichtigungen und Live-Aktualisierungen laufen unverändert weiter, weil der Server für beide Schnittstellen dieselben Ereignisse auslöst; geprüft wird das mit `appwrite/check-tablesdb-events.mjs`, das nach jedem Server-Upgrade erneut laufen soll.
+
 ## 2.2.0 — 2026-12-06
 
 - **Verbesserungen und Fehlerbehebungen aus der Prüfung seit Build 224.**

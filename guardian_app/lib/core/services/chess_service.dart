@@ -18,12 +18,12 @@ class ChessService {
     required Client client,
     required RealtimeBroadcaster broadcaster,
     required String uid,
-  })  : _db = Databases(client),
+  })  : _db = TablesDB(client),
         _functions = Functions(client),
         _broadcaster = broadcaster,
         _uid = uid;
 
-  final Databases _db;
+  final TablesDB _db;
   final Functions _functions;
   final RealtimeBroadcaster _broadcaster;
   final String _uid;
@@ -46,9 +46,9 @@ class ChessService {
     Future<void> reload() async {
       if (ctrl.isClosed || _uid.isEmpty) return;
       try {
-        final result = await _db.listDocuments(
+        final result = await _db.listRows(
           databaseId: _dbId,
-          collectionId: _colGames,
+          tableId: _colGames,
           queries: [
             Query.equal('orgId', orgId),
             Query.or([
@@ -59,7 +59,7 @@ class ChessService {
             Query.limit(200),
           ],
         );
-        final games = result.documents
+        final games = result.rows
             .map((d) => ChessGame.fromAppwrite({r'$id': d.$id, ...d.data}))
             .toList();
         if (!ctrl.isClosed) ctrl.add(games);
@@ -89,10 +89,10 @@ class ChessService {
     Future<void> reload() async {
       if (ctrl.isClosed) return;
       try {
-        final doc = await _db.getDocument(
+        final doc = await _db.getRow(
           databaseId: _dbId,
-          collectionId: _colGames,
-          documentId: gameId,
+          tableId: _colGames,
+          rowId: gameId,
         );
         if (!ctrl.isClosed) {
           ctrl.add(ChessGame.fromAppwrite({r'$id': doc.$id, ...doc.data}));
@@ -181,8 +181,8 @@ class ChessService {
     Future<void> reload() async {
       if (ctrl.isClosed || _uid.isEmpty) return;
       try {
-        final doc = await _db.getDocument(
-            databaseId: _dbId, collectionId: _colUsers, documentId: _uid);
+        final doc = await _db.getRow(
+            databaseId: _dbId, tableId: _colUsers, rowId: _uid);
         emit(doc.data);
       } catch (_) {
         if (!ctrl.isClosed) ctrl.add(const ChessPrefs());

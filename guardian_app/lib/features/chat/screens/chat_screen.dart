@@ -102,8 +102,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   double? _batchSavedMax;
   Message? _replyingTo;
 
-  // ── Geplante Nachrichten ───────────────────────────────────────────────────
-  Timer? _scheduleTimer;
+  // Geplante Nachrichten versendet der Server (Function
+  // `send-scheduled-messages`), nicht die App — der Chat muss nicht offen sein.
   late ChatService _chatService;
 
   // ── Debounce-Timer ────────────────────────────────────────────────────────
@@ -155,11 +155,6 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
         setState(() => _showEmojiPicker = false);
       }
     });
-    // Jede Minute prüfen ob eine geplante Nachricht fällig ist
-    _scheduleTimer = Timer.periodic(
-      const Duration(minutes: 1),
-      (_) => _checkScheduledMessages(),
-    );
   }
 
   void _toggleEmojiPicker() {
@@ -374,27 +369,12 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     _scrollController.dispose();
     _searchController.dispose();
     _inputFocusNode.dispose();
-    _scheduleTimer?.cancel();
     _recordingTimer?.cancel();
     _markReadTimer?.cancel();
     _router.routerDelegate.removeListener(_onRouteChanged);
     _refreshTimer?.cancel();
     _recorder.dispose();
     super.dispose();
-  }
-
-  Future<void> _checkScheduledMessages() async {
-    if (!mounted) return;
-    final now = DateTime.now();
-    try {
-      final snapshot = await _chatService.watchScheduledMessages(widget.chatId).first;
-      if (!mounted) return;
-      for (final sm in snapshot) {
-        if (sm.scheduledFor.isBefore(now) || sm.scheduledFor.isAtSameMomentAs(now)) {
-          await _chatService.sendScheduledMessage(sm);
-        }
-      }
-    } catch (_) {}
   }
 
   Future<void> _showScheduleDialog() async {

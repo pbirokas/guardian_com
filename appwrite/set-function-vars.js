@@ -38,6 +38,7 @@ const FUNCTION_IDS = [
   'cleanup-expired-announcements',
   'cleanup-expired-polls',
   'cleanup-old-messages',
+  'send-scheduled-messages',
   'daily-error-report',
   'get-child-summary',
   'on-child-org-invite',

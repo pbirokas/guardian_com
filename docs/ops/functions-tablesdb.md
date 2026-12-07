@@ -1,0 +1,92 @@
+# Functions auf TablesDB (Fahrplan Schritt 4)
+
+**Stand 2026-12-07: Plan, noch nichts umgesetzt.** Branch `feat/functions-tablesdb`.
+
+Ziel: Alle Functions und Wartungsskripte lesen und schreiben über `TablesDB` (`listRows`, `getRow` …) statt über `Databases` (`listDocuments`, `getDocument` …). Die alte Schnittstelle ist seit Server 1.8 veraltet. Server 2.x ist der nächste Schritt (Fahrplan Schritt 6), und davor soll nichts mehr an ihr hängen. Die App ist seit PR #29 umgestellt.
+
+## Ausgangslage
+
+- **SDK:** Alle Functions laufen mit `node-appwrite` 26.1.0 (PR #28). Darin gibt es `TablesDB` schon, ein SDK-Wechsel ist also nicht nötig.
+- **Umfang:** 323 Datenbank-Aufrufe in 30 der 32 Functions, außerdem 26 Wartungsskripte in `appwrite/`. Ohne Datenbank kommen `daily-error-report` und `_shared` aus.
+
+  | Methode | Aufrufe |
+  |---|---|
+  | `updateDocument` | 118 |
+  | `getDocument` | 111 |
+  | `listDocuments` | 53 |
+  | `deleteDocument` | 23 |
+  | `createDocument` | 18 |
+
+  Bulk-Methoden (`createDocuments`, `upsertDocuments` …) und `increment…` werden nicht genutzt.
+- **Ereignisse:** Server 1.9.10 löst für Schreibzugriffe über TablesDB dieselben Ereignisse aus wie über Databases, also beide Namensformen (`…collections.<c>.documents…` und `…tables.<c>.rows…`). Geprüft hat das `appwrite/check-tablesdb-events.mjs`. Die Function-Trigger in `appwrite.config.json` und die Realtime-Kanäle der App bleiben deshalb unverändert. Schreibt z. B. `conversation-action` künftig über TablesDB, startet `sync-conversation-permissions` wie bisher.
+- **Nutzdaten der Ereignisse:** Bei einem Trigger bekommt eine Function das Dokument im bisherigen Format. Keine Function liest `$collectionId` oder `$databaseId`, die Namensänderung zu `$tableId` betrifft also nichts.
+- **Fehler:** Die Functions prüfen Fehler nur über `code` (404, 409, 429), nie über `type` (`document_not_found` würde zu `row_not_found`). Das bleibt unverändert gültig.
+
+## Umbau
+
+Der Umbau ist rein mechanisch. Die Positionsparameter der Row-Methoden haben in node-appwrite 26.1 genau dieselbe Reihenfolge wie die Document-Methoden (geprüft an der d.ts):
+
+| Vorher | Nachher |
+|---|---|
+| `new sdk.Databases(client)` | `new sdk.TablesDB(client)` |
+| `listDocuments(db, col, queries)` | `listRows(db, col, queries)` |
+| `getDocument(db, col, id)` | `getRow(db, col, id)` |
+| `createDocument(db, col, id, data, perms)` | `createRow(db, col, id, data, perms)` |
+| `updateDocument(db, col, id, data, perms)` | `updateRow(db, col, id, data, perms)` |
+| `deleteDocument(db, col, id)` | `deleteRow(db, col, id)` |
+| `result.documents` | `result.rows` |
+
+`total` und alle Felder einer Zeile (`$id`, `$permissions`, Attribute) bleiben gleich. `Query` ist für beide Schnittstellen dasselbe.
+
+**Positions- statt Objekt-Parameter:** Das SDK markiert Positionsaufrufe als veraltet, und zwar bei `Databases` genauso wie bei `TablesDB`. Trotzdem werden sie hier beibehalten: Bei 323 Aufrufen bleibt der Diff so eine Umbenennung, die sich Zeile für Zeile prüfen lässt. Entfernt eine künftige SDK-Version die Positionsform, wird das in einem eigenen Schritt umgestellt.
+
+**Nicht ändern:** Trigger-Ereignisse in `appwrite.config.json`, Ereignis-Abfragen im Code (`x-appwrite-event`, z. B. `event.endsWith('.delete')`, `event.includes('.collections.users.')`), Collection-/Tabellen-IDs.
+
+## Wellen
+
+Wie bei node-appwrite 26.1 (`docs/ops/node-appwrite-26.md`), aber mit einer Änderung: **Jede Welle bekommt einen eigenen PR, der direkt nach der Live-Prüfung gemergt wird.** Damit stimmt `main` immer mit dem Server überein, und ein Deploy aus `main` setzt keine Function auf den alten Stand zurück. Das war bei PR #28 am 2026-12-06 passiert.
+
+| Welle | Functions | Aufrufe | Warum in dieser Gruppe |
+|---|---|---|---|
+| 0 | Mock-Test und Prüfwerkzeug (kein Deploy) | – | Grundlage für alle Wellen |
+| 1 | `cleanup-expired-announcements`, `cleanup-expired-polls`, `cleanup-old-messages`, `send-scheduled-messages`, `get-child-summary` | 22 | Zeitpläne laufen von selbst und sind an den Ausführungen leicht zu prüfen. `get-child-summary` liest nur |
+| 2 | `on-child-org-invite`, `on-new-invitation`, `on-poll-vote`, `on-org-admin-transferred`, `on-claim-request`, `on-new-conversation-request`, `on-new-announcement`, `on-new-report`, `on-claim-confirmed`, `on-parent-consent` | 66 | Seltene Event-Functions, jede einzeln testbar |
+| 3 | `set-reaction`, `revoke-connection`, `moderate-message`, `mark-as-read`, `org-action`, `process-my-invitations`, `conversation-action`, `chess-action`, `self-service` | 112 | Callables aus der App, Ergebnis sofort in der App sichtbar |
+| 4 | `on-new-message`, `sync-conversation-permissions`, `sync-supervisor-team`, `sync-media-acl`, `on-member-guardians-changed` | 36 | Kern: Push und Rechte. Ein Fehler hier trifft alle Nutzer, deshalb erst, wenn Welle 1–3 stabil laufen |
+| 5 | `admin-member-action`, `delete-account` | 87 | Die zwei größten Functions, mit Lösch- und Rechtepfaden |
+| 6 | Wartungsskripte in `appwrite/` (kein Function-Deploy) | – | Laufen nur bei Bedarf. `setup.js` stellt dabei von Attributen auf Spalten um (`createStringAttribute` → `createStringColumn` usw.) |
+
+### Welle 0: Vorbereitung
+
+- **Mock-Test** `appwrite/test-functions-mock.cjs`: Das Fake-SDK bekommt eine Klasse `TablesDB` mit `listRows`/`getRow`/`createRow`/`updateRow`/`deleteRow` auf demselben Speicher wie `Databases`. Listen liefern dort `{ total, rows }`. So laufen umgestellte und nicht umgestellte Functions im selben Test.
+- **SDK-Vertrag:** Der Abschnitt mit dem echten SDK im Mock-Test prüft zusätzlich die TablesDB-Requests (Pfad `/tablesdb/{db}/tables/{t}/rows…`, Methode, Body) und die Antwortform (`rows`, `total`).
+- **Wächter:** Der Mock-Test schlägt fehl, wenn eine Function, die laut Liste schon umgestellt ist, wieder `Databases` oder `…Document(` enthält. So setzt ein späterer Merge sie nicht still zurück.
+- `deploy-functions.js` bleibt unverändert.
+
+### Ablauf je Welle
+
+1. Umbau auf einem Branch von `main`, danach `node appwrite/test-functions-mock.cjs`.
+2. Dry-Run: `node appwrite/deploy-functions.js --only=<ids>`. Danach Deploy mit `--confirm=<projectId>`. Die bisherigen `deploymentId`s werden als Rollback notiert.
+3. Kontrollieren, dass die neue Deployment-ID aktiv ist (bekanntes Problem auf 1.9.x: `activate` greift beim Upload nicht immer).
+4. Echte Prüfung: Die Aktion in der App bzw. den Auslöser ausführen. Dann die Ausführungen auf Status 200/204 und auf Logs ohne Fehler prüfen. Bei Zeitplänen den nächsten Lauf abwarten.
+5. Rollout-Protokoll unten ergänzen, PR mergen.
+6. Am nächsten Morgen den `daily-error-report` prüfen, erst danach die nächste Welle.
+
+**Rollback:** die notierte alte Deployment-ID der Function wieder aktivieren. Die Daten sind dabei kein Problem, denn beide Schnittstellen arbeiten auf denselben Tabellen.
+
+## Was dieser Schritt nicht erledigt
+
+- **Trigger und Realtime-Kanäle auf `tables…rows`:** Das ist erst nötig, wenn ein Server-Upgrade die alten Ereignisnamen nicht mehr auslöst. Nach jedem Upgrade zeigt `node appwrite/check-tablesdb-events.mjs`, ob das der Fall ist. Gehört zu Schritt 6.
+- **Objekt-Parameter:** siehe oben.
+
+## Rollout-Protokoll
+
+| Welle | Datum | PR | Deployments (neu / Rollback) | Prüfung |
+|---|---|---|---|---|
+| 0 | | | – | |
+| 1 | | | | |
+| 2 | | | | |
+| 3 | | | | |
+| 4 | | | | |
+| 5 | | | | |
+| 6 | | | – | |

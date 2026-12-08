@@ -1,6 +1,6 @@
 # Functions auf TablesDB (Fahrplan Schritt 4)
 
-**Stand 2026-12-07: Welle 0 gemergt (PR #35), Welle 1 live (PR #36).** Branch `feat/functions-tablesdb`.
+**Stand 2026-12-07: Welle 0 gemergt (PR #35), Welle 1 gemergt (PR #36), Welle 2 live (PR #38).** Branch `feat/functions-tablesdb`.
 
 Ziel: Alle Functions und Wartungsskripte lesen und schreiben über `TablesDB` (`listRows`, `getRow` …) statt über `Databases` (`listDocuments`, `getDocument` …). Die alte Schnittstelle ist seit Server 1.8 veraltet. Server 2.x ist der nächste Schritt (Fahrplan Schritt 6), und davor soll nichts mehr an ihr hängen. Die App ist seit PR #29 umgestellt.
 
@@ -35,12 +35,17 @@ Der Umbau ist rein mechanisch. Die Positionsparameter der Row-Methoden haben in 
 | `updateDocument(db, col, id, data, perms)` | `updateRow(db, col, id, data, perms)` |
 | `deleteDocument(db, col, id)` | `deleteRow(db, col, id)` |
 | `result.documents` | `result.rows` |
+| `const { documents: x } = …` | `const { rows: x } = …` |
+| `const { documents } = …` | `const { rows: documents } = …` |
+| `.catch(() => ({ documents: [] }))` | `.catch(() => ({ rows: [] }))` |
 
 `total` und alle Felder einer Zeile (`$id`, `$permissions`, Attribute) bleiben gleich. `Query` ist für beide Schnittstellen dasselbe.
 
 **Positions- statt Objekt-Parameter:** Das SDK markiert Positionsaufrufe als veraltet, und zwar bei `Databases` genauso wie bei `TablesDB`. Trotzdem werden sie hier beibehalten: Bei 323 Aufrufen bleibt der Diff so eine Umbenennung, die sich Zeile für Zeile prüfen lässt. Entfernt eine künftige SDK-Version die Positionsform, wird das in einem eigenen Schritt umgestellt.
 
 **`fcm.js`:** `functions/_shared/fcm.js` ist die Vorlage für die Push-Hilfe. Kopien davon liegen in 12 Functions (`chess-action`, `delete-account`, `on-child-org-invite`, `on-claim-confirmed`, `on-claim-request`, `on-new-announcement`, `on-new-conversation-request`, `on-new-invitation`, `on-new-message` (mit eigenem `tag`), `on-new-report`, `on-parent-consent`, `on-poll-vote`). Die Kopie bekommt das Datenbank-Objekt aus `main.js` und ruft darauf `getDocument`/`updateDocument` auf. **Sie wird deshalb in derselben Welle wie ihre Function umgestellt**, sonst ruft sie `getDocument` auf einem `TablesDB`-Objekt auf. Die Vorlage `_shared/fcm.js` wird erst in Welle 5 umgestellt, mit der letzten Kopie. Bis dahin weichen die umgestellten Kopien bewusst von ihr ab. Der Mock-Test ersetzt `./fcm` durch einen Stub und prüft die Kopien nicht. Bei Functions mit `fcm.js` gehört zur Live-Prüfung deshalb ein echter Push.
+
+**Destrukturierung:** `admin-member-action`, `delete-account`, `self-service` und `on-claim-confirmed` lesen Listen auch als `const { documents } = await db.listDocuments(…)`. Diese Form erfasst eine reine Suche nach `.documents` nicht. Die Umstellung behält dabei den Variablennamen bei (`{ rows: documents }`). Der Wächter erkennt `documents` als Schlüssel (`{ documents: … }`, `{ documents }`) zusätzlich zu `.documents`.
 
 **Nicht ändern:** Trigger-Ereignisse in `appwrite.config.json`, Ereignis-Abfragen im Code (`x-appwrite-event`, z. B. `event.endsWith('.delete')`, `event.includes('.collections.users.')`), Collection-/Tabellen-IDs.
 
@@ -87,7 +92,7 @@ Wie bei node-appwrite 26.1 (`docs/ops/node-appwrite-26.md`), aber mit einer Änd
 |---|---|---|---|---|
 | 0 | 2026-12-07 | #35 | – | Mock-Test grün: Fake-`TablesDB`, SDK-Vertrag `listRows`/`getRow`/`createRow`/`updateRow`/`deleteRow` (Pfade, Bodys, 404/409), Wächter meldet 0 umgestellt, 31 alt |
 | 1 | 2026-12-07 ~15:36 UTC | #36 | `cleanup-expired-announcements` 6b16d249c8c44d072adc / 6b1132c7ea2014083523, `cleanup-expired-polls` 6b16d25504478849dab6 / 6b1132bcbf2c9ed481c1, `cleanup-old-messages` 6b16d2600b2a8d8c6090 / 6b154353855f4eabafcd, `send-scheduled-messages` 6b16d26b165426711548 / 6b16a81dd12762ddb1b4, `get-child-summary` 6b16d270ee38cc61915b / 6b1132e9257a8ae6ac94 | Alle aktiv + Build `ready`. Die drei Aufräum-Functions einmal manuell gestartet: 204, ohne Fehler (nichts fällig). `send-scheduled-messages` läuft minütlich mit 204. App-Test durch den User: geplante Nachricht um 15:59 gesendet (1 sent; der TablesDB-Schreibzugriff löste `on-new-message` auf dem alten Ereignisnamen aus, 3 Pushes), Kind-Übersicht für zwei Kinder 200 |
-| 2 | | | | |
+| 2 | 2026-12-08 ~11:20 UTC | #38 | `on-child-org-invite` 6b17e82a593102576068 / 6b1401b0adf343daacb9, `on-new-invitation` 6b17e8359274ce62e8c4 / 6b1401bbc246bb2c9daf, `on-poll-vote` 6b17e840aa23fe922da1 / 6b1401f32e5ee6bc69d2, `on-org-admin-transferred` 6b17e84bbdf77fb6ff3a / 6b1132d30afedc49ca96, `on-claim-request` 6b17e856e7abe3191e04 / 6b14019a85334dde7d05, `on-new-conversation-request` 6b17e862079777720517 / 6b1401fe41752a246f5a, `on-new-announcement` 6b17e86d1a2dd8c871c6 / 6b1401e81b6f2e490894, `on-new-report` 6b17e878303e5d0ab5e4 / 6b1401dcf1f954c75123, `on-claim-confirmed` 6b17e88349b1560869cf / 6b1661f015d6c7074bbf, `on-parent-consent` 6b17e88e5bdaa5470ba6 / 6b1401c6c8ce5178c418 | Alle aktiv + Build `ready`, Trigger unverändert. Fehlerbericht 2026-12-08 vorher ohne Fehler. App-Test durch den User (alle 204 auf den neuen Deployments): Ankündigung, Umfrage-Abstimmung (4×), Chat-Anfrage, Einladung per E-Mail, Kind-Einladung mit Eltern-Zustimmung (`on-child-org-invite`, `on-parent-consent` 2×), Meldung (ACL auf `sup_`-Team, `pendingReportsCount`, Push an 2). Nicht live getestet: `on-claim-request`, `on-claim-confirmed` (Mock-Test deckt `on-claim-confirmed` ab) |
 | 3 | | | | |
 | 4 | | | | |
 | 5 | | | | |

@@ -77,7 +77,7 @@ async function fcmSend(token, title, notifBody, data) {
  * Sendet FCM-Notifications an eine Liste von User-UIDs.
  * Liest fcmToken direkt vom User-Doc. Entfernt abgelaufene Tokens automatisch.
  *
- * @param {Databases} db      Initialisiertes node-appwrite Databases-Objekt
+ * @param {TablesDB} db      Initialisiertes node-appwrite TablesDB-Objekt
  * @param {string[]}  uids    Liste von User-UIDs
  * @param {string}    title
  * @param {string}    body
@@ -94,7 +94,7 @@ async function sendToUsers(db, uids, title, body, data, log, error) {
   for (const uid of uids) {
     let userData;
     try {
-      userData = await db.getDocument(DB_ID, COL_USERS, uid);
+      userData = await db.getRow(DB_ID, COL_USERS, uid);
     } catch (_) {
       continue;
     }
@@ -110,7 +110,7 @@ async function sendToUsers(db, uids, title, body, data, log, error) {
       } else {
         const errCode = result.body?.error?.details?.[0]?.errorCode;
         if (errCode === 'UNREGISTERED' || result.statusCode === 404) {
-          await db.updateDocument(DB_ID, COL_USERS, uid, { fcmToken: null });
+          await db.updateRow(DB_ID, COL_USERS, uid, { fcmToken: null });
           log?.(`Stale FCM token removed for uid=${uid}`);
         } else {
           error?.(`FCM failed uid=${uid} code=${errCode}: ${JSON.stringify(result.body?.error)}`);

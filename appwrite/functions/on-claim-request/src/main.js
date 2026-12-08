@@ -1,4 +1,4 @@
-﻿const { Client, Databases, Permission, Role } = require('node-appwrite');
+﻿const { Client, TablesDB, Permission, Role } = require('node-appwrite');
 const { sendToUsers } = require('./fcm');
 
 const DB_ID = 'guardian';
@@ -9,7 +9,7 @@ module.exports = async ({ req, res, log, error }) => {
     .setProject(process.env.APPWRITE_FUNCTION_PROJECT_ID)
     .setKey(process.env.APPWRITE_API_KEY);
 
-  const db = new Databases(client);
+  const db = new TablesDB(client);
 
   const claimRequest = req.body;
   if (!claimRequest || !claimRequest.$id) {
@@ -31,7 +31,7 @@ module.exports = async ({ req, res, log, error }) => {
     .find(Boolean);
   if (creator && creator !== fromUid) {
     error(`Claim ${claimRequest.$id}: fromUid ${fromUid} != creator ${creator} → deleted`);
-    await db.deleteDocument(DB_ID, 'claim_requests', claimRequest.$id).catch(() => {});
+    await db.deleteRow(DB_ID, 'claim_requests', claimRequest.$id).catch(() => {});
     return res.empty();
   }
 
@@ -44,7 +44,7 @@ module.exports = async ({ req, res, log, error }) => {
   // (Release-Review 224, K-A). Status ändert nur `self-service/respondClaim`.
   // Status beim Anlegen immer `pending`.
   try {
-    await db.updateDocument(DB_ID, 'claim_requests', claimRequest.$id,
+    await db.updateRow(DB_ID, 'claim_requests', claimRequest.$id,
       claimRequest.status === 'pending' ? {} : { status: 'pending' },
       [
         Permission.read(Role.user(fromUid)),

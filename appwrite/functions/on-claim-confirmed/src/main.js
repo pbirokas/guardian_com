@@ -1,4 +1,4 @@
-﻿const { Client, Databases, Query } = require('node-appwrite');
+﻿const { Client, TablesDB, Query } = require('node-appwrite');
 const { sendToUsers } = require('./fcm');
 
 const DB_ID = 'guardian';
@@ -12,7 +12,7 @@ module.exports = async ({ req, res, log, error }) => {
     .setProject(process.env.APPWRITE_FUNCTION_PROJECT_ID)
     .setKey(process.env.APPWRITE_API_KEY);
 
-  const db = new Databases(client);
+  const db = new TablesDB(client);
 
   const claimRequest = req.body;
   if (!claimRequest || !claimRequest.$id) {
@@ -67,17 +67,17 @@ module.exports = async ({ req, res, log, error }) => {
   // Sperren aus self-service/respondClaim hier erneut prüfen (Verteidigung in
   // der Tiefe): Anfragender ist kein Kind; Ziel hat keine eigenen Kinder und
   // ist nirgends aktiv Admin/Moderator.
-  const parentUser = await db.getDocument(DB_ID, COL_USERS, parentUid).catch(() => null);
+  const parentUser = await db.getRow(DB_ID, COL_USERS, parentUid).catch(() => null);
   if (!parentUser || parentUser.isChild === true) {
     error(`Claim ${claimRequest.$id}: requester ${parentUid} missing or a child → ignored`);
     return res.empty();
   }
-  const targetUser = await db.getDocument(DB_ID, COL_USERS, childUid).catch(() => null);
+  const targetUser = await db.getRow(DB_ID, COL_USERS, childUid).catch(() => null);
   if (targetUser && (targetUser.verifiedChildUids ?? []).length > 0) {
     error(`Claim ${claimRequest.$id}: target ${childUid} is a parent → ignored`);
     return res.empty();
   }
-  const { documents: supRoles } = await db.listDocuments(DB_ID, COL_MEMBERS, [
+  const { rows: supRoles } = await db.listRows(DB_ID, COL_MEMBERS, [
     Query.equal('uid', childUid),
     Query.equal('role', ['admin', 'moderator']),
     Query.limit(5),
@@ -90,7 +90,7 @@ module.exports = async ({ req, res, log, error }) => {
   // Idempotenz-Check: falls Verknüpfung bereits besteht, überspringen
   let childUser;
   try {
-    childUser = await db.getDocument(DB_ID, COL_USERS, childUid);
+    childUser = await db.getRow(DB_ID, COL_USERS, childUid);
   } catch (e) {
     error(`Child user ${childUid} not found: ${e.message}`);
     return res.empty();
@@ -98,7 +98,7 @@ module.exports = async ({ req, res, log, error }) => {
 
   if ((childUser.verifiedParentUids ?? []).includes(parentUid)) {
     log(`Link already exists for ${parentUid} → ${childUid}, skipping`);
-    await db.updateDocument(DB_ID, 'claim_requests', claimRequest.$id, { linkedAt: new Date().toISOString() })
+    await db.updateRow(DB_ID, 'claim_requests', claimRequest.$id, { linkedAt: new Date().toISOString() })
       .catch((e) => error(`Claim ${claimRequest.$id}: linkedAt not set: ${e.message}`));
     return res.empty();
   }
@@ -106,15 +106,15 @@ module.exports = async ({ req, res, log, error }) => {
   log(`Processing claim: parent=${parentUid} child=${childUid}`);
 
   // 1. Gegenseitige Verknüpfung setzen + isChild=true
-  await db.updateDocument(DB_ID, COL_USERS, childUid, {
+  await db.updateRow(DB_ID, COL_USERS, childUid, {
     verifiedParentUids: [...(childUser.verifiedParentUids ?? []), parentUid],
     isChild: true,
   });
 
   try {
-    const parentUser = await db.getDocument(DB_ID, COL_USERS, parentUid);
+    const parentUser = await db.getRow(DB_ID, COL_USERS, parentUid);
     if (!(parentUser.verifiedChildUids ?? []).includes(childUid)) {
-      await db.updateDocument(DB_ID, COL_USERS, parentUid, {
+      await db.updateRow(DB_ID, COL_USERS, parentUid, {
         verifiedChildUids: [...(parentUser.verifiedChildUids ?? []), childUid],
       });
     }
@@ -134,27 +134,27 @@ module.exports = async ({ req, res, log, error }) => {
   // Docs sind org-weit lesbar, Kinder zeigen nie ihre E-Mail (Release-Review 254).
   let cursor = null;
   for (;;) {
-    const page = await db.listDocuments(DB_ID, COL_MEMBERS, [
+    const page = await db.listRows(DB_ID, COL_MEMBERS, [
       Query.equal('uid', childUid),
       Query.limit(100),
       ...(cursor ? [Query.cursorAfter(cursor)] : []),
     ]);
-    for (const m of page.documents) {
+    for (const m of page.rows) {
       if (m.role === 'child' && !m.email) continue;
       try {
-        await db.updateDocument(DB_ID, COL_MEMBERS, m.$id, { role: 'child', email: '' });
+        await db.updateRow(DB_ID, COL_MEMBERS, m.$id, { role: 'child', email: '' });
         log(`Downgraded role in org ${m.orgId}`);
       } catch (err) {
         error(`Failed to downgrade role in org ${m.orgId}: ${err.message}`);
       }
     }
-    if (page.documents.length < 100) break;
-    cursor = page.documents[page.documents.length - 1].$id;
+    if (page.rows.length < 100) break;
+    cursor = page.rows[page.rows.length - 1].$id;
   }
 
   // membershipsJson auf user doc aktualisieren
   if (updatedMemberships.length > 0) {
-    await db.updateDocument(DB_ID, COL_USERS, childUid, {
+    await db.updateRow(DB_ID, COL_USERS, childUid, {
       membershipsJson: JSON.stringify(updatedMemberships),
     });
   }
@@ -172,7 +172,7 @@ module.exports = async ({ req, res, log, error }) => {
   // Als verarbeitet markieren: spätere update-Events (z. B. ACL-Migration)
   // dürfen eine inzwischen aufgehobene Verknüpfung nicht wiederherstellen.
   try {
-    await db.updateDocument(DB_ID, 'claim_requests', claimRequest.$id, { linkedAt: new Date().toISOString() });
+    await db.updateRow(DB_ID, 'claim_requests', claimRequest.$id, { linkedAt: new Date().toISOString() });
   } catch (e) {
     error(`Claim ${claimRequest.$id}: linkedAt not set: ${e.message}`);
   }

@@ -1,4 +1,4 @@
-﻿const { Client, Databases } = require('node-appwrite');
+﻿const { Client, TablesDB } = require('node-appwrite');
 const { sendToUsers } = require('./fcm');
 
 const DB_ID = 'guardian';
@@ -11,7 +11,7 @@ module.exports = async ({ req, res, log, error }) => {
     .setProject(process.env.APPWRITE_FUNCTION_PROJECT_ID)
     .setKey(process.env.APPWRITE_API_KEY);
 
-  const db = new Databases(client);
+  const db = new TablesDB(client);
 
   const conv = req.body;
   if (!conv || !conv.$id) {
@@ -45,8 +45,8 @@ module.exports = async ({ req, res, log, error }) => {
 
   // Org-Name + Antragsteller-Name parallel laden
   const [orgSnap, requesterSnap] = await Promise.all([
-    db.getDocument(DB_ID, COL_ORGANIZATIONS, orgId).catch(() => null),
-    db.getDocument(DB_ID, COL_USERS, requestedBy).catch(() => null),
+    db.getRow(DB_ID, COL_ORGANIZATIONS, orgId).catch(() => null),
+    db.getRow(DB_ID, COL_USERS, requestedBy).catch(() => null),
   ]);
   const orgName = orgSnap?.name ?? orgId;
   const requesterName = requesterSnap?.displayName ?? 'Unbekannt';

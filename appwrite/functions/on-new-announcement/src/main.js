@@ -1,4 +1,4 @@
-﻿const { Client, Databases, Query, Permission, Role } = require('node-appwrite');
+﻿const { Client, TablesDB, Query, Permission, Role } = require('node-appwrite');
 const { sendToUsers } = require('./fcm');
 
 const DB_ID = 'guardian';
@@ -12,7 +12,7 @@ module.exports = async ({ req, res, log, error }) => {
     .setProject(process.env.APPWRITE_FUNCTION_PROJECT_ID)
     .setKey(process.env.APPWRITE_API_KEY);
 
-  const db = new Databases(client);
+  const db = new TablesDB(client);
 
   const announcement = req.body;
   if (!announcement || !announcement.$id) {
@@ -33,13 +33,13 @@ module.exports = async ({ req, res, log, error }) => {
   // echte Aufsicht der Org zeigen. Sonst: löschen, kein Push.
   let author = null;
   try {
-    author = await db.getDocument(DB_ID, COL_MEMBERS, `${orgId}_${authorUid}`);
+    author = await db.getRow(DB_ID, COL_MEMBERS, `${orgId}_${authorUid}`);
   } catch (_) { /* kein Mitglied */ }
   const authorOk = author && author.orgId === orgId && author.uid === authorUid &&
     (author.status ?? 'active') === 'active' && ['admin', 'moderator'].includes(author.role);
   if (!authorOk) {
     try {
-      await db.deleteDocument(DB_ID, COL_ANNOUNCEMENTS, announcement.$id);
+      await db.deleteRow(DB_ID, COL_ANNOUNCEMENTS, announcement.$id);
     } catch (e) {
       error(`Failed to delete invalid announcement ${announcement.$id}: ${e.message}`);
     }
@@ -52,7 +52,7 @@ module.exports = async ({ req, res, log, error }) => {
   const perms = announcement.$permissions ?? [];
   if (perms.length !== desiredPerms.length || perms[0] !== desiredPerms[0]) {
     try {
-      await db.updateDocument(DB_ID, COL_ANNOUNCEMENTS, announcement.$id, {
+      await db.updateRow(DB_ID, COL_ANNOUNCEMENTS, announcement.$id, {
         authorName: (author.displayName ?? '').slice(0, 100),
       }, desiredPerms);
     } catch (e) {
@@ -63,7 +63,7 @@ module.exports = async ({ req, res, log, error }) => {
   // Org-Name + memberUids laden
   let org;
   try {
-    org = await db.getDocument(DB_ID, COL_ORGANIZATIONS, orgId);
+    org = await db.getRow(DB_ID, COL_ORGANIZATIONS, orgId);
   } catch (_) {
     error(`Org ${orgId} not found`);
     return res.empty();
@@ -77,12 +77,12 @@ module.exports = async ({ req, res, log, error }) => {
   }
 
   // Nur Mitglieder mit aktivierten Benachrichtigungen
-  const membersResult = await db.listDocuments(DB_ID, COL_MEMBERS, [
+  const membersResult = await db.listRows(DB_ID, COL_MEMBERS, [
     Query.equal('orgId', orgId),
     Query.equal('notificationsEnabled', true),
     Query.limit(500),
   ]);
-  const enabledUids = new Set(membersResult.documents.map((d) => d.uid));
+  const enabledUids = new Set(membersResult.rows.map((d) => d.uid));
   const eligibleUids = memberUids.filter((uid) => enabledUids.has(uid));
 
   if (eligibleUids.length === 0) {

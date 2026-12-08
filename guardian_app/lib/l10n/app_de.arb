@@ -815,6 +815,7 @@
   "addressBookTab": "Aus Adressbuch",
   "addressBookEmpty": "Keine Kontakte aus anderen Organisationen verfügbar.",
   "emailHidden": "E-Mail versteckt",
+  "inviteErrorNotContact": "Diese Person gehört nicht zu deinen Kontakten. Lade sie bitte per E-Mail ein.",
   "hideEmail": "E-Mail-Adresse verstecken",
   "hideEmailSubtitle": "Deine E-Mail-Adresse wird anderen Mitgliedern nicht angezeigt",
   "privacySettings": "Datenschutz-Einstellungen",

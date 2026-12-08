@@ -231,6 +231,65 @@ const call = async (fn, caller, body, event) => {
   assert.equal(store.members.o1_K, undefined);
   console.log('admin-member-action OK');
 
+  // inviteByUid (Adressbuch, E-Mail verborgen): nur sichtbare Kontakte, E-Mail bleibt serverseitig
+  store.organizations.o5 = { $id: 'o5', memberUids: ['M', 'UH', 'UK', 'UP'] };
+  const mem5 = (uid, role, extra = {}) => ({ $id: `o5_${uid}`, orgId: 'o5', uid, role, status: 'active', guardianUids: [], ...extra });
+  Object.assign(store.members, {
+    o5_M: mem5('M', 'member'), o5_UH: mem5('UH', 'member', { email: '', hideEmail: true }),
+    o5_UK: mem5('UK', 'child', { email: '' }), o5_UP: mem5('UP', 'member', { status: 'pending' }),
+    o5_UX: mem5('UX', 'member'),
+  });
+  Object.assign(store.users, {
+    UH: { $id: 'UH', displayName: 'Hanna', email: 'hanna@x.de', hideEmail: true },
+    UK: { $id: 'UK', displayName: 'Kai', email: 'kai@x.de', isChild: true, verifiedParentUids: ['UV'] },
+    UV: { $id: 'UV', displayName: 'Vera', email: 'vera@x.de', verifiedChildUids: ['UK'] },
+    UP: { $id: 'UP', displayName: 'Pending', email: 'pend@x.de' },
+    US: { $id: 'US', displayName: 'Fremd', email: 'fremd@x.de' },
+    UX: { $id: 'UX', displayName: 'Xaver', email: 'x@x.de' },
+    UA: { $id: 'UA', displayName: 'Ada', email: 'ada@x.de', isChild: true, verifiedParentUids: ['A'] },
+    UB: { $id: 'UB', displayName: 'Ben', email: 'ben@x.de', isChild: true, verifiedParentUids: [] },
+  });
+  store.users.A = { $id: 'A', displayName: 'Anna', verifiedChildUids: ['UA', 'UB'] };
+  const byUid = (caller, targetUid, payload = {}) => call(ama, caller, { action: 'inviteByUid', orgId: 'o1', targetUid, payload });
+  // Rechte wie inviteByEmail: nur Admin/Mod, Mod vergibt keine Mod-Rolle
+  assert.equal((await byUid('F', 'UH')).s, 403);
+  assert.equal((await byUid('M', 'UH', { role: 'moderator' })).s, 403);
+  assert.equal((await byUid('M', '')).s, 400);
+  // Erwachsene mit hideEmail aus gemeinsamer Org → direkt Mitglied, E-Mail bleibt leer
+  r = await byUid('M', 'UH', { role: 'member' });
+  assert.equal(r.s, 200, JSON.stringify(r)); assert.equal(r.b.result, 'added'); assert.equal(r.b.email, undefined);
+  assert.equal(store.members.o1_UH.email, ''); assert.equal(store.members.o1_UH.status, 'active');
+  assert.ok(Object.values(store.audit_log ?? {}).some((a) => a.action === 'memberConfirmed' && JSON.parse(a.detailsJson).targetUid === 'UH'));
+  assert.equal((await byUid('M', 'UH')).b.error, 'already_member');
+  // Kind-Konto: Rolle bleibt gesperrt, Guardians geprüft, Zustimmung der Eltern
+  assert.equal((await byUid('M', 'UK', { role: 'member' })).b.error, 'child_account_role_locked');
+  assert.equal((await byUid('M', 'UK', { role: 'child', guardianUids: ['stranger'] })).s, 400);
+  r = await byUid('M', 'UK', { role: 'child', guardianUids: ['P'] });
+  assert.equal(r.b.result, 'consentRequested');
+  const consK = Object.values(store.org_invite_consents).find((c) => c.childUid === 'UK');
+  assert.deepEqual(consK.parentUids, ['UV']); assert.equal(consK.invitedByUid, 'M'); assert.ok(consK.sig);
+  assert.deepEqual(consK.$permissions, ['read("user:M")', 'delete("user:M")', 'read("user:UV")', 'update("user:UV")']);
+  assert.equal(store.members.o1_UK, undefined);
+  assert.equal((await byUid('M', 'UK', { role: 'child', guardianUids: ['P'] })).b.error, 'consent_pending');
+  // Kein Kontakt: fremdes Konto, unbekannte uid, Ziel nur ausstehend, Aufrufer dort nicht aktiv, sich selbst
+  for (const t of ['US', 'gibtsnicht', 'UP', 'M']) {
+    r = await byUid('M', t); assert.equal(r.s, 403, t); assert.equal(r.b.error, 'not_a_contact', t);
+  }
+  store.members.o5_M.status = 'inactive';
+  assert.equal((await byUid('M', 'UX')).b.error, 'not_a_contact');
+  store.members.o5_M.status = 'active';
+  r = await byUid('M', 'UX'); assert.equal(r.b.result, 'added');
+  // Verifizierte Verwandtschaft (gegenseitig) ohne gemeinsame Org; einseitig zählt nicht
+  r = await byUid('A', 'UA', { role: 'child', guardianUids: ['P'] });
+  assert.equal(r.b.result, 'consentRequested', JSON.stringify(r));
+  assert.equal((await byUid('A', 'UB', { role: 'child', guardianUids: ['P'] })).b.error, 'not_a_contact');
+  // Aufräumen, damit spätere Abschnitte den alten Stand sehen
+  for (const id of Object.keys(store.members)) if (id.startsWith('o5_') || /^o1_U/.test(id)) delete store.members[id];
+  for (const u of ['UH', 'UK', 'UV', 'UP', 'US', 'UX', 'UA', 'UB']) delete store.users[u];
+  delete store.users.A; delete store.organizations.o5;
+  store.organizations.o1.memberUids = store.organizations.o1.memberUids.filter((u) => !u.startsWith('U'));
+  console.log('admin-member-action inviteByUid OK');
+
   // self-service sendClaim / listRelatives (Phase 3)
   store.users.P = { $id: 'P', displayName: 'Paula', email: 'p@x.de', verifiedChildUids: ['C', 'S'], fcmToken: 'tok' };
   store.users.C = { $id: 'C', isChild: true, displayName: 'C', email: 'c@x.de', verifiedParentUids: ['P', 'P2'], fcmToken: 'secret', membershipsJson: '[]' };

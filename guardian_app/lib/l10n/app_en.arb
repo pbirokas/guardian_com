@@ -815,6 +815,7 @@
   "addressBookTab": "From address book",
   "addressBookEmpty": "No contacts from other organizations available.",
   "emailHidden": "Email hidden",
+  "inviteErrorNotContact": "This person isn't one of your contacts. Please invite them by email.",
   "hideEmail": "Hide email address",
   "hideEmailSubtitle": "Your email address won't be shown to other members",
   "privacySettings": "Privacy settings",

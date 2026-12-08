@@ -1698,6 +1698,13 @@ class _MembersTab extends ConsumerWidget {
     final Set<String> abSelected = {};
     final Map<String, OrgRole> abRoles = {};
     final Map<String, Set<String>> abGuardians = {};
+    // Wer in seiner Org Kind ist, wird auch hier als Kind vorgeschlagen — für
+    // Kind-Konten lehnt der Server jede andere Rolle ab.
+    OrgRole abRoleOf(String uid) {
+      final entry = addressBookEntries.where((m) => m.uid == uid).firstOrNull;
+      return abRoles[uid] ??
+          (entry?.role == OrgRole.child ? OrgRole.child : OrgRole.member);
+    }
 
     final possibleGuardians = members
         .where((m) => m.role != OrgRole.child && m.status == MemberStatus.active)
@@ -1891,7 +1898,7 @@ class _MembersTab extends ConsumerWidget {
                   itemBuilder: (ctx, i) {
                     final entry = entries[i];
                     final isSelected = abSelected.contains(entry.uid);
-                    final entryRole = abRoles[entry.uid] ?? OrgRole.member;
+                    final entryRole = abRoleOf(entry.uid);
                     final entryGuardians = abGuardians.putIfAbsent(entry.uid, () => {});
                     return Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1900,7 +1907,8 @@ class _MembersTab extends ConsumerWidget {
                           value: isSelected,
                           contentPadding: const EdgeInsets.symmetric(horizontal: 4),
                           title: Text(entry.displayName),
-                          subtitle: entry.hideEmail
+                          // Leer heißt verborgen (hideEmail, Kind-Konto, Rolle child)
+                          subtitle: entry.hideEmail || entry.email.isEmpty
                               ? Row(children: [
                                   Icon(Icons.no_accounts_outlined,
                                       size: 12, color: context.colors.onSurfaceVariant),
@@ -1988,7 +1996,7 @@ class _MembersTab extends ConsumerWidget {
             }
             if (abSelected.isEmpty) return false;
             for (final uid in abSelected) {
-              final role = abRoles[uid] ?? OrgRole.member;
+              final role = abRoleOf(uid);
               if (role == OrgRole.child &&
                   (abGuardians[uid]?.isEmpty ?? true)) { return false; }
             }
@@ -2050,29 +2058,27 @@ class _MembersTab extends ConsumerWidget {
         }
       } catch (e) {
         if (context.mounted) {
-          final msg = e.toString().contains('child_account_role_locked')
-              ? l.errorChildAccountRoleLocked
-              : l.errorMessage(e.toString());
           ScaffoldMessenger.of(context)
-              .showSnackBar(SnackBar(content: Text(msg)));
+              .showSnackBar(SnackBar(content: Text(_inviteErrorText(l, e))));
         }
       }
     } else {
-      // Address book multi-invite
+      // Address book multi-invite — per uid, denn bei verborgener E-Mail
+      // kennt die App sie nicht (der Server ermittelt das Konto selbst).
       final errors = <String>[];
       for (final uid in abSelected) {
         final entry = addressBookEntries.firstWhere((m) => m.uid == uid);
-        final role = abRoles[uid] ?? OrgRole.member;
+        final role = abRoleOf(uid);
         final guardianUids = abGuardians[uid]?.toList() ?? [];
         try {
-          await ref.read(organizationServiceProvider).inviteMember(
+          await ref.read(organizationServiceProvider).inviteMemberByUid(
                 org.id,
-                entry.email,
+                uid,
                 role,
                 guardianUids: role == OrgRole.child ? guardianUids : [],
               );
         } catch (e) {
-          errors.add('${entry.displayName}: $e');
+          errors.add('${entry.displayName}: ${_inviteErrorText(l, e)}');
         }
       }
       if (context.mounted) {
@@ -2084,6 +2090,15 @@ class _MembersTab extends ConsumerWidget {
         );
       }
     }
+  }
+
+  String _inviteErrorText(AppLocalizations l, Object e) {
+    final text = e.toString();
+    if (text.contains('child_account_role_locked')) {
+      return l.errorChildAccountRoleLocked;
+    }
+    if (text.contains('not_a_contact')) return l.inviteErrorNotContact;
+    return l.errorMessage(text.replaceFirst('Exception: ', ''));
   }
 
   Future<void> _showChatRequestDialog(

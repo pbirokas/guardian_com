@@ -55,7 +55,7 @@ Dazu wurde ClaudeCode verwendet um meine Vorstellungen in eine App zu gießen.
 - Organisationen erstellen mit Name und Kategorie (Familie, Freunde, Schule, Vereine, Sonstiges)
 - Namen sind auf 40 Zeichen begrenzt
 - Mitglieder per E-Mail einladen mit Rollenzuweisung
-- **Adressbuch:** Beim Einladen können Mitglieder aus anderen Organisationen des Admins/Moderators direkt ausgewählt werden (ohne erneute E-Mail-Eingabe) — dedupliziert, mit Rollen- und Guardian-Auswahl
+- **Adressbuch:** Beim Einladen können Mitglieder aus anderen Organisationen des Admins/Moderators direkt ausgewählt werden (ohne erneute E-Mail-Eingabe) — dedupliziert, mit Rollen- und Guardian-Auswahl; Kontakte mit verborgener E-Mail lädt der Server per uid ein (`inviteByUid`, nur gemeinsame aktive Org oder verifizierte Verwandtschaft)
 - **Bulk-Import:** Mehrere Mitglieder gleichzeitig per CSV-Datei importieren
 - **Automatische Einladungs-E-Mail** an noch nicht registrierte Nutzer (via Gmail SMTP + Cloud Function)
 - **Pre-Registrierung:** Einladung für noch nicht registrierte Nutzer — beim ersten Login erhalten sie automatisch die richtige Rolle
@@ -579,7 +579,7 @@ Alle Functions laufen in Appwrite (Node.js 16). Event-getriggerte Functions reag
 | `chess-action` | Callable | Schach: Herausfordern, Annehmen/Ablehnen/Zurückziehen, Züge (geprüft mit chess.js), Aufgeben, Remis; Systemhinweis im Chat und Push mit eigenem Intervall — Partien sind für Clients nur lesbar |
 | `set-reaction` | Callable | Eigene Reaktion auf Nachricht/Ankündigung bzw. Termin-Zusage setzen (keine Feld-Rechte in Appwrite) |
 | `moderate-message` | Callable | Admin/Mod archiviert oder löscht eine fremde Nachricht |
-| `admin-member-action` | Callable | Privilegierte Mitglieds-/Org-Aktionen inkl. Einladen per E-Mail (`inviteByEmail`, Lookup serverseitig), Chat löschen und Kind-Einladung ablehnen |
+| `admin-member-action` | Callable | Privilegierte Mitglieds-/Org-Aktionen inkl. Einladen per E-Mail (`inviteByEmail`, Lookup serverseitig) und aus dem Adressbuch per uid (`inviteByUid`), Chat löschen und Kind-Einladung ablehnen |
 | `delete-account` | Callable + Cron `*/15 * * * *` | Konto löschen: `check` (Sperren), `start` (stößt den Lauf asynchron an), `startForChild` (verifizierter Elternteil löscht das Kinderkonto, Push an Co-Eltern); löscht bzw. anonymisiert alle Daten des Kontos und zuletzt das Auth-Konto, setzt hängengebliebene Läufe per Schedule fort |
 | `process-my-invitations` | Callable | Verarbeitet ausstehende Einladungen beim Login |
 | `get-child-summary` | Callable | Gibt Aktivitätszusammenfassung eines Kindes zurück (24 h / 7 Tage) |

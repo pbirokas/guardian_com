@@ -4,6 +4,8 @@
  * Aktionen (body.action):
  *  - addMember      : Neues Mitglied direkt hinzufügen (Admin/Mod)
  *  - inviteByEmail  : Einladen per E-Mail inkl. Lookup (Admin/Mod) — Client liest keine fremden users-Docs
+ *  - inviteByUid    : Einladen aus dem Adressbuch per uid (Admin/Mod) — nur sichtbare Kontakte
+ *                     (gemeinsame aktive Org oder gegenseitig verifizierte Eltern/Kind-Verknüpfung)
  *  - updateRole     : Rolle eines Mitglieds ändern (Admin/Mod)
  *  - transferAdmin  : Admin-Rolle übertragen (nur Admin)
  *  - approveChild   : ausstehende Kind-Einladung bestätigen (Admin/Mod)
@@ -113,6 +115,26 @@ module.exports = async ({ req, res, log, error }) => {
           targetUid: result.targetUid, targetName: result.targetName ?? '', role: result.role ?? '',
         });
       }
+      // Abgelehnte Einladungen sonst ohne Spur im Execution-Log (keine E-Mail loggen).
+      if (status !== 200) log(`inviteByEmail: ${status} ${result.error} (org ${orgId}, caller ${callerId})`);
+      return res.json(result, status);
+    }
+
+    // ── inviteByUid ──────────────────────────────────────────────────────────
+    // Einladen aus dem Adressbuch. Dort fehlt die E-Mail, wenn sie verborgen
+    // ist (hideEmail, Kind-Konto, Rolle child) — die App schickt deshalb die
+    // uid, der Server kennt das Konto. Erlaubt nur für Kontakte, die der
+    // Einladende ohnehin sieht; sonst ließen sich beliebige uids einladen.
+    case 'inviteByUid': {
+      if (!isAdminOrMod) return res.json({ error: 'Forbidden' }, 403);
+      const [result, status] = await inviteByUid(
+        db, { teams, orgId, callerId, callerMember, targetUid, payload, isAdmin, log, error });
+      if (status === 200 && result.result === 'added') {
+        await audit('memberConfirmed', {
+          targetUid: result.targetUid, targetName: result.targetName ?? '', role: result.role ?? '',
+        });
+      }
+      if (status !== 200) log(`inviteByUid: ${status} ${result.error} (org ${orgId}, caller ${callerId})`);
       return res.json(result, status);
     }
 
@@ -605,18 +627,9 @@ async function inviteByEmail(db, { teams, orgId, callerId, callerMember, payload
   const email = String(payload.email ?? '').toLowerCase().trim();
   if (email.length > 254 || !EMAIL_RE.test(email)) return [{ error: 'invalid_email' }, 400];
 
-  let role = payload.role ?? 'member';
-  if (!['moderator', 'member', 'child'].includes(role)) return [{ error: 'Invalid role' }, 400];
-  if (!isAdmin && role === 'moderator') {
-    return [{ error: 'Only admin can grant admin/moderator role' }, 403];
-  }
-
-  let org;
-  try {
-    org = await db.getDocument(DB_ID, COL_ORGS, orgId);
-  } catch (_) {
-    return [{ error: 'Organization not found' }, 404];
-  }
+  const prep = await prepareInvite(db, orgId, payload, isAdmin);
+  if (prep.fail) return prep.fail;
+  const { role, org } = prep;
   const inviterName = callerMember?.displayName ?? '';
   const now = new Date();
 
@@ -666,7 +679,91 @@ async function inviteByEmail(db, { teams, orgId, callerId, callerMember, payload
     return [{ ok: true, result: 'invited' }, 200];
   }
 
-  // ── Registriert ───────────────────────────────────────────────────────────
+  return inviteRegistered(db, { teams, orgId, org, callerId, inviterName, target, role, payload, isAdmin, now, log, error });
+}
+
+/**
+ * Einladen aus dem Adressbuch per uid (Admin/Mod). Gleiche Ergebnisse wie
+ * inviteByEmail bei registrierten Konten ('consentRequested' | 'added'). Das
+ * Ziel muss ein Kontakt sein, den der Einladende sehen darf (isVisibleContact);
+ * eine unbekannte uid und ein fremdes Konto geben dieselbe Antwort, damit sich
+ * nicht prüfen lässt, ob eine uid existiert.
+ */
+async function inviteByUid(db, { teams, orgId, callerId, callerMember, targetUid, payload, isAdmin, log, error }) {
+  if (typeof targetUid !== 'string' || !targetUid) return [{ error: 'targetUid required' }, 400];
+
+  const prep = await prepareInvite(db, orgId, payload, isAdmin);
+  if (prep.fail) return prep.fail;
+  const { role, org } = prep;
+
+  let target = null;
+  try {
+    target = await db.getDocument(DB_ID, COL_USERS, targetUid);
+  } catch (e) {
+    if ((e?.code ?? 0) !== 404) throw e;
+  }
+  if (!target || targetUid === callerId || !(await isVisibleContact(db, callerId, target))) {
+    return [{ error: 'not_a_contact' }, 403];
+  }
+
+  return inviteRegistered(db, {
+    teams, orgId, org, callerId, inviterName: callerMember?.displayName ?? '',
+    target, role, payload, isAdmin, now: new Date(), log, error,
+  });
+}
+
+/** Rolle prüfen und Org laden — gemeinsam für inviteByEmail/inviteByUid. */
+async function prepareInvite(db, orgId, payload, isAdmin) {
+  const role = payload.role ?? 'member';
+  if (!['moderator', 'member', 'child'].includes(role)) return { fail: [{ error: 'Invalid role' }, 400] };
+  if (!isAdmin && role === 'moderator') {
+    return { fail: [{ error: 'Only admin can grant admin/moderator role' }, 403] };
+  }
+  try {
+    return { role, org: await db.getDocument(DB_ID, COL_ORGS, orgId) };
+  } catch (_) {
+    return { fail: [{ error: 'Organization not found' }, 404] };
+  }
+}
+
+/**
+ * Darf der Aufrufer dieses Konto sehen? Wie das Adressbuch der App: Mitglied
+ * einer Org, in der beide aktiv sind (Member-Docs sind für aktive Mitglieder
+ * lesbar), oder gegenseitig verifizierte Eltern/Kind-Verknüpfung (wie
+ * self-service/listRelatives — einseitige Einträge zählen nicht).
+ */
+async function isVisibleContact(db, callerId, target) {
+  const caller = await db.getDocument(DB_ID, COL_USERS, callerId).catch(() => null);
+  const parentOf = (p, c) =>
+    (p?.verifiedChildUids ?? []).includes(c.$id) && (c?.verifiedParentUids ?? []).includes(p.$id);
+  if (caller && (parentOf(caller, target) || parentOf(target, caller))) return true;
+
+  const activeOrgIds = async (uid) => {
+    const ids = [];
+    let cursor = null;
+    for (;;) {
+      const { documents } = await db.listDocuments(DB_ID, COL_MEMBERS, [
+        Query.equal('uid', uid),
+        Query.limit(100),
+        ...(cursor ? [Query.cursorAfter(cursor)] : []),
+      ]);
+      for (const m of documents) {
+        if (m.uid === uid && (m.status ?? 'active') === 'active') ids.push(m.orgId);
+      }
+      if (documents.length < 100) return ids;
+      cursor = documents[documents.length - 1].$id;
+    }
+  };
+  const mine = new Set(await activeOrgIds(callerId));
+  if (mine.size === 0) return false;
+  return (await activeOrgIds(target.$id)).some((o) => mine.has(o));
+}
+
+/**
+ * Registriertes Konto einladen: Eltern-Zustimmung (verifizierte Eltern) oder
+ * direkt als Mitglied anlegen. Gemeinsamer Teil von inviteByEmail/inviteByUid.
+ */
+async function inviteRegistered(db, { teams, orgId, org, callerId, inviterName, target, role, payload, isAdmin, now, log, error }) {
   const targetUid = target.$id;
   if (target.isChild && role !== 'child') return [{ error: 'child_account_role_locked' }, 400];
 
@@ -721,7 +818,7 @@ async function inviteByEmail(db, { teams, orgId, callerId, callerMember, payload
       // Eltern stimmen direkt am Doc zu bzw. legen ein Veto ein
       ...parentUids.flatMap((u) => [Permission.read(Role.user(u)), Permission.update(Role.user(u))]),
     ]);
-    log(`inviteByEmail: consent for ${targetUid} in org ${orgId}`);
+    log(`invite: consent for ${targetUid} in org ${orgId}`);
     return [{ ok: true, result: 'consentRequested' }, 200];
   }
 

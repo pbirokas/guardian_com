@@ -1,5 +1,11 @@
 flutter/ephemeral/
 
+# Von Flutter bei jedem `pub get`/Build neu erzeugt (Plugin-Liste) — nicht
+# versionieren, sonst zeigt jeder Checkout Zeilenende-Änderungen.
+flutter/generated_plugin_registrant.cc
+flutter/generated_plugin_registrant.h
+flutter/generated_plugins.cmake
+
 # Visual Studio user-specific files.
 *.suo
 *.user

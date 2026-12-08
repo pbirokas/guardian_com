@@ -4,6 +4,10 @@ Alle nennenswerten Änderungen an diesem Projekt werden hier dokumentiert.
 
 ---
 
+## 2026-12-08
+
+- **Absturz in der Organisation behoben.** Änderte sich die Zahl der Tabs einer Organisation, während sie offen war (man wird Moderator oder Admin, der Admin schaltet Schach ein oder aus), stürzte die App beim nächsten Tab-Wechsel ab. Betroffen war vor allem der Wechsel von 4 auf 5 Tabs (Crashlytics, Build 268). Jetzt baut sich die Tab-Leiste in diesem Fall neu auf; der gewählte Tab bleibt erhalten.
+
 ## 2026-12-07
 
 - **Geplante Nachrichten kommen zuverlässig an.** Bisher hat die App eine geplante Nachricht nur verschickt, wenn genau dieser Chat zur geplanten Zeit geöffnet war — sonst blieb sie liegen. Jetzt verschickt der Server sie (Function `send-scheduled-messages`, jede Minute), auch wenn die App geschlossen ist. Die Nachricht kommt spätestens etwa 3 Minuten nach der geplanten Zeit an, mit Push und Elternhinweisen wie jede andere Nachricht. Ist der Chat zur geplanten Zeit nicht mehr freigegeben (archiviert, abgelehnt, gelöscht) oder gehört man ihm nicht mehr an, wird die geplante Nachricht verworfen statt gesendet; ebenso, wenn sie schon über 7 Tage überfällig ist.

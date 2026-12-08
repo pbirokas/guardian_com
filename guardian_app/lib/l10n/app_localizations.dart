@@ -3488,6 +3488,12 @@ abstract class AppLocalizations {
   /// **'E-Mail versteckt'**
   String get emailHidden;
 
+  /// No description provided for @inviteErrorNotContact.
+  ///
+  /// In de, this message translates to:
+  /// **'Diese Person gehört nicht zu deinen Kontakten. Lade sie bitte per E-Mail ein.'**
+  String get inviteErrorNotContact;
+
   /// No description provided for @hideEmail.
   ///
   /// In de, this message translates to:

@@ -6,6 +6,7 @@ Alle nennenswerten Änderungen an diesem Projekt werden hier dokumentiert.
 
 ## 2026-12-08
 
+- **Einladen aus dem Adressbuch klappt auch bei verborgener E-Mail.** Wer beim Einladen unter „Aus Adressbuch“ jemanden auswählte, dessen E-Mail-Adresse verborgen ist (Einstellung „E-Mail verbergen“ oder Kind-Konto), bekam eine Fehlermeldung statt einer Einladung. Jetzt lädt die App solche Kontakte über ihr Konto ein, ohne die E-Mail-Adresse zu kennen (`admin-member-action/inviteByUid`). Der Server erlaubt das nur für Personen, mit denen man gemeinsam aktives Mitglied einer Organisation ist oder als Eltern/Kind gegenseitig verknüpft ist. Für Kind-Konten gilt wie bisher: Haben sie verknüpfte Eltern, müssen diese zustimmen. Kontakte, die in ihrer Organisation Kind sind, werden im Adressbuch gleich mit der Rolle „Kind“ vorgeschlagen, und Fehlermeldungen beim Einladen sind verständlich formuliert.
 - **Absturz in der Organisation behoben.** Änderte sich die Zahl der Tabs einer Organisation, während sie offen war (man wird Moderator oder Admin, der Admin schaltet Schach ein oder aus), stürzte die App beim nächsten Tab-Wechsel ab. Betroffen war vor allem der Wechsel von 4 auf 5 Tabs (Crashlytics, Build 268). Jetzt baut sich die Tab-Leiste in diesem Fall neu auf; der gewählte Tab bleibt erhalten.
 
 ## 2026-12-07

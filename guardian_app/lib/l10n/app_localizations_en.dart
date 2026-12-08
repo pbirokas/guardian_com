@@ -1923,6 +1923,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get emailHidden => 'Email hidden';
 
   @override
+  String get inviteErrorNotContact =>
+      'This person isn\'t one of your contacts. Please invite them by email.';
+
+  @override
   String get hideEmail => 'Hide email address';
 
   @override

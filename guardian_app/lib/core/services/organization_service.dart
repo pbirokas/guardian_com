@@ -306,6 +306,31 @@ class OrganizationService {
           'role': role.name,
           'guardianUids': guardianUids,
         });
+    _throwInviteError(result);
+  }
+
+  /// Einladen aus dem Adressbuch per uid: Ist die E-Mail des Kontakts
+  /// verborgen (hideEmail, Kind-Konto, Rolle child), kennt die App sie nicht —
+  /// `admin-member-action/inviteByUid` ermittelt das Konto serverseitig und
+  /// lässt nur Kontakte zu, die der Einladende sehen darf (gemeinsame aktive
+  /// Org oder verifizierte Verwandtschaft; sonst `not_a_contact`).
+  Future<void> inviteMemberByUid(String orgId, String uid, OrgRole role,
+      {List<String> guardianUids = const []}) async {
+    if (role == OrgRole.child && guardianUids.isEmpty) {
+      throw Exception(
+          'Für ein Kind muss mindestens ein Guardian ausgewählt werden.');
+    }
+
+    final result = await _callAdminMemberAction('inviteByUid', orgId,
+        targetUid: uid,
+        payload: {
+          'role': role.name,
+          'guardianUids': guardianUids,
+        });
+    _throwInviteError(result);
+  }
+
+  void _throwInviteError(Map<String, dynamic> result) {
     switch (result['error']) {
       case null:
         break;
@@ -319,6 +344,8 @@ class OrganizationService {
             'Die Eltern dieses Kindes wurden bereits um Zustimmung gebeten.');
       case 'child_account_role_locked':
         throw Exception('child_account_role_locked');
+      case 'not_a_contact':
+        throw Exception('not_a_contact');
       default:
         throw Exception(result['error'] as String);
     }

@@ -1932,6 +1932,10 @@ class AppLocalizationsDe extends AppLocalizations {
   String get emailHidden => 'E-Mail versteckt';
 
   @override
+  String get inviteErrorNotContact =>
+      'Diese Person gehört nicht zu deinen Kontakten. Lade sie bitte per E-Mail ein.';
+
+  @override
   String get hideEmail => 'E-Mail-Adresse verstecken';
 
   @override

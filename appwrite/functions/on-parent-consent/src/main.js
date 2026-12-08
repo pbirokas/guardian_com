@@ -1,5 +1,5 @@
 ﻿const crypto = require('node:crypto');
-const { Client, Databases, Teams, Permission, Role } = require('node-appwrite');
+const { Client, TablesDB, Teams, Permission, Role } = require('node-appwrite');
 const { sendToUsers } = require('./fcm');
 
 const DB_ID = 'guardian';
@@ -20,7 +20,7 @@ function aclSet(perms) {
 async function activeMember(db, orgId, uid) {
   if (!uid) return null;
   try {
-    const m = await db.getDocument(DB_ID, COL_MEMBERS, `${orgId}_${uid}`);
+    const m = await db.getRow(DB_ID, COL_MEMBERS, `${orgId}_${uid}`);
     if (m.uid !== uid || (m.status ?? 'active') !== 'active') return null;
     return m;
   } catch (_) {
@@ -120,7 +120,7 @@ module.exports = async ({ req, res, log, error }) => {
     .setProject(process.env.APPWRITE_FUNCTION_PROJECT_ID)
     .setKey(process.env.APPWRITE_API_KEY);
 
-  const db = new Databases(client);
+  const db = new TablesDB(client);
   const teams = new Teams(client);
 
   const consent = req.body;
@@ -148,8 +148,8 @@ module.exports = async ({ req, res, log, error }) => {
   // Namen für Pushes aus Live-Docs statt aus dem (eltern-beschreibbaren) Doc.
   const liveNames = async () => {
     const [child, org] = await Promise.all([
-      db.getDocument(DB_ID, COL_USERS, childUid).catch(() => null),
-      db.getDocument(DB_ID, COL_ORGS, orgId).catch(() => null),
+      db.getRow(DB_ID, COL_USERS, childUid).catch(() => null),
+      db.getRow(DB_ID, COL_ORGS, orgId).catch(() => null),
     ]);
     return { childName: child?.displayName || 'dem Kind', orgName: org?.name || '' };
   };
@@ -158,8 +158,8 @@ module.exports = async ({ req, res, log, error }) => {
     const memberId = `${orgId}_${childUid}`;
 
     const [childData, existingMember] = await Promise.all([
-      db.getDocument(DB_ID, COL_USERS, childUid).catch(() => null),
-      db.getDocument(DB_ID, COL_MEMBERS, memberId).catch(() => null),
+      db.getRow(DB_ID, COL_USERS, childUid).catch(() => null),
+      db.getRow(DB_ID, COL_MEMBERS, memberId).catch(() => null),
     ]);
 
     // Das Consent-Doc ist (noch) client-beschreibbar → nichts darin ist ein
@@ -172,7 +172,7 @@ module.exports = async ({ req, res, log, error }) => {
     const { guardianUids } = verdict;
 
     if (!existingMember) {
-      await db.createDocument(DB_ID, COL_MEMBERS, memberId, {
+      await db.createRow(DB_ID, COL_MEMBERS, memberId, {
         orgId,
         uid: childUid,
         displayName: childData?.displayName ?? '',
@@ -188,7 +188,7 @@ module.exports = async ({ req, res, log, error }) => {
       }, memberDocPerms(orgId, childUid, guardianUids));
       log(`Created member doc for child ${childUid} in org ${orgId}`);
     } else if (existingMember.status !== 'active') {
-      await db.updateDocument(DB_ID, COL_MEMBERS, memberId, { status: 'active' });
+      await db.updateRow(DB_ID, COL_MEMBERS, memberId, { status: 'active' });
       log(`Activated member ${childUid} in org ${orgId}`);
     }
 
@@ -196,11 +196,11 @@ module.exports = async ({ req, res, log, error }) => {
 
     // Kind in org.memberUids eintragen (für watchMyOrganizations)
     try {
-      const org = await db.getDocument(DB_ID, COL_ORGS, orgId);
+      const org = await db.getRow(DB_ID, COL_ORGS, orgId);
       const memberUids = [...(org.memberUids ?? [])];
       if (!memberUids.includes(childUid)) {
         memberUids.push(childUid);
-        await db.updateDocument(DB_ID, COL_ORGS, orgId, { memberUids });
+        await db.updateRow(DB_ID, COL_ORGS, orgId, { memberUids });
         log(`Added ${childUid} to org.memberUids`);
       }
     } catch (e) {
@@ -213,7 +213,7 @@ module.exports = async ({ req, res, log, error }) => {
       const memberships = Array.isArray(parsed) ? parsed : [];
       if (!memberships.some((m) => m.orgId === orgId)) {
         memberships.push({ orgId, role: 'child' });
-        await db.updateDocument(DB_ID, COL_USERS, childUid, {
+        await db.updateRow(DB_ID, COL_USERS, childUid, {
           membershipsJson: JSON.stringify(memberships),
         });
         log(`Updated membershipsJson for child ${childUid}`);
@@ -267,7 +267,7 @@ async function finalize(db, consent, log, error) {
     ...[...new Set(consent.parentUids ?? [])].map((u) => Permission.read(Role.user(u))),
   ];
   try {
-    await db.updateDocument(DB_ID, 'org_invite_consents', consent.$id, {}, perms);
+    await db.updateRow(DB_ID, 'org_invite_consents', consent.$id, {}, perms);
     log(`Consent ${consent.$id} finalized (no update rights)`);
   } catch (e) {
     error(`Consent ${consent.$id}: finalize failed: ${e.message}`);

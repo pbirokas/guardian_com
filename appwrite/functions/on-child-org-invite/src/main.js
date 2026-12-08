@@ -1,4 +1,4 @@
-﻿const { Client, Databases } = require('node-appwrite');
+﻿const { Client, TablesDB } = require('node-appwrite');
 const { sendToUsers } = require('./fcm');
 
 const DB_ID = 'guardian';
@@ -9,7 +9,7 @@ module.exports = async ({ req, res, log, error }) => {
     .setProject(process.env.APPWRITE_FUNCTION_PROJECT_ID)
     .setKey(process.env.APPWRITE_API_KEY);
 
-  const db = new Databases(client);
+  const db = new TablesDB(client);
 
   const consent = req.body;
   if (!consent || !consent.$id) {

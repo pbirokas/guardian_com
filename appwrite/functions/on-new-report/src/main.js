@@ -1,4 +1,4 @@
-const { Client, Databases, Query, Permission, Role } = require('node-appwrite');
+const { Client, TablesDB, Query, Permission, Role } = require('node-appwrite');
 const { sendToUsers } = require('./fcm');
 
 const DB_ID = 'guardian';
@@ -14,7 +14,7 @@ module.exports = async ({ req, res, log, error }) => {
     .setProject(process.env.APPWRITE_FUNCTION_PROJECT_ID)
     .setKey(process.env.APPWRITE_API_KEY);
 
-  const db = new Databases(client);
+  const db = new TablesDB(client);
 
   const report = req.body;
   if (!report || !report.$id) {
@@ -42,26 +42,26 @@ module.exports = async ({ req, res, log, error }) => {
   const verdict = await vetReport(db, report);
   if (verdict.reject) {
     error(`Report ${report.$id} rejected: ${verdict.reject} — deleted`);
-    try { await db.deleteDocument(DB_ID, COL_REPORTS, report.$id); } catch (_) { /* egal */ }
+    try { await db.deleteRow(DB_ID, COL_REPORTS, report.$id); } catch (_) { /* egal */ }
     return res.empty();
   }
   const { orgId, convId, senderName, messageText } = verdict;
 
   // Aufsicht = aktive Admins + Moderatoren laut Member-Docs (nie orgAdminUid
   // aus dem Report).
-  const membersResult = await db.listDocuments(DB_ID, COL_MEMBERS, [
+  const membersResult = await db.listRows(DB_ID, COL_MEMBERS, [
     Query.equal('orgId', orgId),
     Query.equal('role', ['admin', 'moderator']),
     Query.limit(200),
   ]);
-  const alertUids = [...new Set(membersResult.documents
+  const alertUids = [...new Set(membersResult.rows
     .filter((d) => (d.status ?? 'active') === 'active')
     .map((d) => d.uid)
     .filter(Boolean))];
 
   // Gespeicherte Felder durch die echten Werte ersetzen (Anzeige im Meldungs-Tab).
   try {
-    await db.updateDocument(DB_ID, COL_REPORTS, report.$id, {
+    await db.updateRow(DB_ID, COL_REPORTS, report.$id, {
       orgId, convId, messageText, messageSenderName: senderName,
     });
   } catch (e) {
@@ -77,7 +77,7 @@ module.exports = async ({ req, res, log, error }) => {
   // den Zugriff, neue bekommen ihn (Release-Review 224).
   const perms = reportPerms(orgId, report.reportedByUid);
   try {
-    await db.updateDocument(DB_ID, COL_REPORTS, report.$id, {}, perms);
+    await db.updateRow(DB_ID, COL_REPORTS, report.$id, {}, perms);
     log(`Report ${report.$id}: ACL auf team(sup_${orgId}) gesetzt`);
   } catch (e) {
     error(`Report ${report.$id}: ACL konnte nicht gesetzt werden: ${e.message}`);
@@ -104,15 +104,15 @@ module.exports = async ({ req, res, log, error }) => {
 
 async function recountPendingReports(db, orgId, log, error) {
   try {
-    const pending = await db.listDocuments(DB_ID, COL_REPORTS, [
+    const pending = await db.listRows(DB_ID, COL_REPORTS, [
       Query.equal('orgId', orgId),
       Query.equal('status', 'pending'),
       Query.limit(1),
     ]);
     const count = pending.total ?? 0;
-    const org = await db.getDocument(DB_ID, COL_ORGANIZATIONS, orgId);
+    const org = await db.getRow(DB_ID, COL_ORGANIZATIONS, orgId);
     if ((org.pendingReportsCount ?? 0) === count) return;
-    await db.updateDocument(DB_ID, COL_ORGANIZATIONS, orgId, { pendingReportsCount: count });
+    await db.updateRow(DB_ID, COL_ORGANIZATIONS, orgId, { pendingReportsCount: count });
     log(`Org ${orgId}: pendingReportsCount = ${count}`);
   } catch (e) {
     error(`Failed to recount pendingReportsCount: ${e.message}`);
@@ -144,9 +144,9 @@ async function vetReport(db, report) {
   }
   const reporter = reporters[0];
   if (!report.msgId) return { reject: 'no msgId' };
-  const msg = await db.getDocument(DB_ID, COL_MESSAGES, report.msgId).catch(() => null);
+  const msg = await db.getRow(DB_ID, COL_MESSAGES, report.msgId).catch(() => null);
   if (!msg) return { reject: `message ${report.msgId} not found` };
-  const conv = await db.getDocument(DB_ID, COL_CONVERSATIONS, msg.convId).catch(() => null);
+  const conv = await db.getRow(DB_ID, COL_CONVERSATIONS, msg.convId).catch(() => null);
   if (!conv) return { reject: `conversation ${msg.convId} not found` };
   if (report.convId && report.convId !== conv.$id) return { reject: 'convId mismatch' };
   if (report.orgId && report.orgId !== conv.orgId) return { reject: 'orgId mismatch' };
@@ -154,13 +154,13 @@ async function vetReport(db, report) {
   // Darf der Melder den Chat lesen? Teilnehmer, Guardian oder aktive Aufsicht.
   const inConv = (conv.participantUids ?? []).includes(reporter) || (conv.guardianUids ?? []).includes(reporter);
   if (!inConv) {
-    const m = await db.getDocument(DB_ID, COL_MEMBERS, `${conv.orgId}_${reporter}`).catch(() => null);
+    const m = await db.getRow(DB_ID, COL_MEMBERS, `${conv.orgId}_${reporter}`).catch(() => null);
     const sup = m && m.uid === reporter && (m.status ?? 'active') === 'active'
       && (m.role === 'admin' || m.role === 'moderator');
     if (!sup) return { reject: `reporter ${reporter} cannot read conversation ${conv.$id}` };
   }
 
-  const sender = await db.getDocument(DB_ID, COL_MEMBERS, `${conv.orgId}_${msg.senderUid}`).catch(() => null);
+  const sender = await db.getRow(DB_ID, COL_MEMBERS, `${conv.orgId}_${msg.senderUid}`).catch(() => null);
   return {
     orgId: conv.orgId,
     convId: conv.$id,

@@ -35,12 +35,17 @@ Der Umbau ist rein mechanisch. Die Positionsparameter der Row-Methoden haben in 
 | `updateDocument(db, col, id, data, perms)` | `updateRow(db, col, id, data, perms)` |
 | `deleteDocument(db, col, id)` | `deleteRow(db, col, id)` |
 | `result.documents` | `result.rows` |
+| `const { documents: x } = …` | `const { rows: x } = …` |
+| `const { documents } = …` | `const { rows: documents } = …` |
+| `.catch(() => ({ documents: [] }))` | `.catch(() => ({ rows: [] }))` |
 
 `total` und alle Felder einer Zeile (`$id`, `$permissions`, Attribute) bleiben gleich. `Query` ist für beide Schnittstellen dasselbe.
 
 **Positions- statt Objekt-Parameter:** Das SDK markiert Positionsaufrufe als veraltet, und zwar bei `Databases` genauso wie bei `TablesDB`. Trotzdem werden sie hier beibehalten: Bei 323 Aufrufen bleibt der Diff so eine Umbenennung, die sich Zeile für Zeile prüfen lässt. Entfernt eine künftige SDK-Version die Positionsform, wird das in einem eigenen Schritt umgestellt.
 
 **`fcm.js`:** `functions/_shared/fcm.js` ist die Vorlage für die Push-Hilfe. Kopien davon liegen in 12 Functions (`chess-action`, `delete-account`, `on-child-org-invite`, `on-claim-confirmed`, `on-claim-request`, `on-new-announcement`, `on-new-conversation-request`, `on-new-invitation`, `on-new-message` (mit eigenem `tag`), `on-new-report`, `on-parent-consent`, `on-poll-vote`). Die Kopie bekommt das Datenbank-Objekt aus `main.js` und ruft darauf `getDocument`/`updateDocument` auf. **Sie wird deshalb in derselben Welle wie ihre Function umgestellt**, sonst ruft sie `getDocument` auf einem `TablesDB`-Objekt auf. Die Vorlage `_shared/fcm.js` wird erst in Welle 5 umgestellt, mit der letzten Kopie. Bis dahin weichen die umgestellten Kopien bewusst von ihr ab. Der Mock-Test ersetzt `./fcm` durch einen Stub und prüft die Kopien nicht. Bei Functions mit `fcm.js` gehört zur Live-Prüfung deshalb ein echter Push.
+
+**Destrukturierung:** `admin-member-action`, `delete-account`, `self-service` und `on-claim-confirmed` lesen Listen auch als `const { documents } = await db.listDocuments(…)`. Diese Form erfasst eine reine Suche nach `.documents` nicht. Die Umstellung behält dabei den Variablennamen bei (`{ rows: documents }`). Der Wächter erkennt `documents` als Schlüssel (`{ documents: … }`, `{ documents }`) zusätzlich zu `.documents`.
 
 **Nicht ändern:** Trigger-Ereignisse in `appwrite.config.json`, Ereignis-Abfragen im Code (`x-appwrite-event`, z. B. `event.endsWith('.delete')`, `event.includes('.collections.users.')`), Collection-/Tabellen-IDs.
 

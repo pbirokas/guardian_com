@@ -1311,6 +1311,9 @@ const call = async (fn, caller, body, event) => {
 const TABLESDB_FUNCTIONS = [
   // Welle 1
   'cleanup-expired-announcements', 'cleanup-expired-polls', 'cleanup-old-messages', 'send-scheduled-messages', 'get-child-summary',
+  // Welle 2
+  'on-child-org-invite', 'on-new-invitation', 'on-poll-vote', 'on-org-admin-transferred', 'on-claim-request',
+  'on-new-conversation-request', 'on-new-announcement', 'on-new-report', 'on-claim-confirmed', 'on-parent-consent',
 ];
 
 function tablesDbGuard() {
@@ -1324,6 +1327,9 @@ function tablesDbGuard() {
     /\.(?:list|get|create|update|delete|upsert)Documents?\s*\(/,
     /\.(?:increment|decrement)DocumentAttribute\s*\(/,
     /(?<!collections\.[\w*${}-]+)\.documents\b/, // Listenergebnis; Ereignisnamen …collections.<c>.documents… sind erlaubt
+    // `documents` als Schlüssel: const { documents: x } = …, const { documents } = …,
+    // Ersatzwert ({ documents: [] }). Erlaubt bleibt `documents` als Variablenname ({ rows: documents }).
+    /[{,]\s*documents\s*[:,}]/,
   ];
   const all = fs.readdirSync(FN).filter((fn) => fs.existsSync(path.join(FN, fn, 'src', 'main.js')));
   for (const fn of TABLESDB_FUNCTIONS) {

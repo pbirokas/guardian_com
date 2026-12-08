@@ -1,4 +1,4 @@
-﻿const { Client, Databases, Query } = require('node-appwrite');
+﻿const { Client, TablesDB, Query } = require('node-appwrite');
 
 const DB_ID = 'guardian';
 const COL_CONVERSATIONS = 'conversations';
@@ -9,7 +9,7 @@ module.exports = async ({ req, res, log, error }) => {
     .setProject(process.env.APPWRITE_FUNCTION_PROJECT_ID)
     .setKey(process.env.APPWRITE_API_KEY);
 
-  const db = new Databases(client);
+  const db = new TablesDB(client);
 
   const org = req.body;
   if (!org || !org.$id) {
@@ -28,7 +28,7 @@ module.exports = async ({ req, res, log, error }) => {
   // adminUid ist bis Stufe 3 (Phase 2) client-beschreibbar → nur übernehmen,
   // wenn das Member-Doc den neuen Admin wirklich als aktiven Admin ausweist.
   try {
-    const m = await db.getDocument(DB_ID, 'members', `${orgId}_${newAdminUid}`);
+    const m = await db.getRow(DB_ID, 'members', `${orgId}_${newAdminUid}`);
     if (m.orgId !== orgId || m.uid !== newAdminUid || m.role !== 'admin' ||
         (m.status ?? 'active') !== 'active') {
       error(`Org ${orgId}: adminUid ${newAdminUid} is no active admin — ignored`);
@@ -51,10 +51,10 @@ module.exports = async ({ req, res, log, error }) => {
     ];
     if (lastId) queries.push(Query.cursorAfter(lastId));
 
-    const convsResult = await db.listDocuments(DB_ID, COL_CONVERSATIONS, queries);
-    if (convsResult.documents.length === 0) break;
+    const convsResult = await db.listRows(DB_ID, COL_CONVERSATIONS, queries);
+    if (convsResult.rows.length === 0) break;
 
-    for (const conv of convsResult.documents) {
+    for (const conv of convsResult.rows) {
       const oldAdminUid = conv.orgAdminUid;
       if (!oldAdminUid || oldAdminUid === newAdminUid) continue;
 
@@ -62,7 +62,7 @@ module.exports = async ({ req, res, log, error }) => {
       if (!canApproveUids.includes(newAdminUid)) canApproveUids.push(newAdminUid);
 
       try {
-        await db.updateDocument(DB_ID, COL_CONVERSATIONS, conv.$id, {
+        await db.updateRow(DB_ID, COL_CONVERSATIONS, conv.$id, {
           orgAdminUid: newAdminUid,
           canApproveUids,
         });
@@ -72,8 +72,8 @@ module.exports = async ({ req, res, log, error }) => {
       }
     }
 
-    if (convsResult.documents.length < 200) break;
-    lastId = convsResult.documents[convsResult.documents.length - 1].$id;
+    if (convsResult.rows.length < 200) break;
+    lastId = convsResult.rows[convsResult.rows.length - 1].$id;
   }
 
   log(`on-org-admin-transferred: org=${orgId} newAdmin=${newAdminUid} conversations updated=${total}`);

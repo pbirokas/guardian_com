@@ -1,4 +1,4 @@
-﻿const { Client, Databases } = require('node-appwrite');
+﻿const { Client, TablesDB } = require('node-appwrite');
 const { sendToUsers } = require('./fcm');
 
 const DB_ID = 'guardian';
@@ -10,7 +10,7 @@ module.exports = async ({ req, res, log, error }) => {
     .setProject(process.env.APPWRITE_FUNCTION_PROJECT_ID)
     .setKey(process.env.APPWRITE_API_KEY);
 
-  const db = new Databases(client);
+  const db = new TablesDB(client);
 
   const poll = req.body;
   if (!poll || !poll.$id) {
@@ -55,7 +55,7 @@ module.exports = async ({ req, res, log, error }) => {
 
   // lastNotifiedVoterCount aktualisieren (Best-Effort)
   try {
-    await db.updateDocument(DB_ID, COL_POLLS, poll.$id, {
+    await db.updateRow(DB_ID, COL_POLLS, poll.$id, {
       lastNotifiedVoterCount: currentVoterCount,
     });
   } catch (err) {

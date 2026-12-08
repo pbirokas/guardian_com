@@ -160,7 +160,16 @@ class _OrganizationDetailScreenState
             final tabKey = 'orgTab_$orgId';
             final savedTab =
                 storage?.readState(context, identifier: tabKey) as int?;
+            // Key = Tab-Anzahl: ändert sie sich (Rolle, Schach an/aus), wird
+            // der Controller samt Tab-Leiste neu gebaut. Ohne Key übergibt
+            // DefaultTabController seine Animation an einen neuen Controller,
+            // und eine dabei abgebaute TabBar (AppTabBar wechselt ab 5 Tabs
+            // auf scrollbar) lässt ihren Listener daran hängen → beim nächsten
+            // Tab-Wechsel Null-Check-Absturz in
+            // `_TabBarState._handleTabControllerAnimationTick` (Crashlytics,
+            // Build 268). Den Tab stellt `savedTab` wieder her.
             return DefaultTabController(
+              key: ValueKey(tabCount),
               length: tabCount,
               initialIndex: (savedTab ?? 1).clamp(0, tabCount - 1),
               child: _TabIndexKeeper(

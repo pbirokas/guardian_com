@@ -35,7 +35,7 @@
  * Partie und Empfänger in `alertStateJson`).
  */
 
-const { Client, Databases, Query, ID, Permission, Role } = require('node-appwrite');
+const { Client, TablesDB, Query, ID, Permission, Role } = require('node-appwrite');
 const { Chess } = require('chess.js');
 const { sendToUsers } = require('./fcm');
 
@@ -76,7 +76,7 @@ module.exports = async ({ req, res, log, error }) => {
     .setEndpoint(process.env.APPWRITE_ENDPOINT)
     .setProject(process.env.APPWRITE_FUNCTION_PROJECT_ID)
     .setKey(process.env.APPWRITE_API_KEY);
-  const db = new Databases(client);
+  const db = new TablesDB(client);
 
   const handler = ACTIONS[body.action];
   if (!handler) return res.json({ error: `Unknown action: ${body.action}` }, 400);
@@ -106,22 +106,22 @@ const ACTIONS = {
     const caller = await activeMember(db, conv.orgId, callerId);
     const opponent = await activeMember(db, conv.orgId, opponentId, 'opponent_not_active');
 
-    const open = await db.listDocuments(DB_ID, COL_GAMES, [
+    const open = await db.listRows(DB_ID, COL_GAMES, [
       Query.equal('convId', conv.$id),
       Query.equal('status', ['challenged', 'active']),
       Query.limit(100),
     ]);
     // Abgelaufene Herausforderungen zählen nicht (die App blendet sie aus,
     // zurückziehen kann man sie dort nicht mehr).
-    const openCount = open.documents.filter((g) => g.status === 'active' || !isExpired(g)).length;
+    const openCount = open.rows.filter((g) => g.status === 'active' || !isExpired(g)).length;
     if (openCount >= MAX_OPEN_GAMES_PER_PAIR) throw new HttpError(429, 'too_many_games');
-    const recent = await db.listDocuments(DB_ID, COL_GAMES, [
+    const recent = await db.listRows(DB_ID, COL_GAMES, [
       Query.equal('convId', conv.$id),
       Query.orderDesc('$createdAt'),
       Query.limit(MAX_CHALLENGES_PER_DAY * 4),
     ]);
     const dayAgo = Date.now() - 24 * 60 * 60 * 1000;
-    const mine = recent.documents.filter((g) =>
+    const mine = recent.rows.filter((g) =>
       g.challengerUid === callerId && new Date(g.$createdAt).getTime() > dayAgo);
     if (mine.length >= MAX_CHALLENGES_PER_DAY) throw new HttpError(429, 'too_many_challenges');
 
@@ -132,7 +132,7 @@ const ACTIONS = {
     const now = new Date().toISOString();
 
     const gameId = ID.unique();
-    const game = await db.createDocument(DB_ID, COL_GAMES, gameId, {
+    const game = await db.createRow(DB_ID, COL_GAMES, gameId, {
       orgId: conv.orgId,
       convId: conv.$id,
       whiteUid: white.uid,
@@ -171,7 +171,7 @@ const ACTIONS = {
     if (isExpired(game)) throw new HttpError(410, 'challenge_expired');
     await requirePlayable(db, game);
     const now = new Date().toISOString();
-    const updated = await db.updateDocument(DB_ID, COL_GAMES, game.$id, {
+    const updated = await db.updateRow(DB_ID, COL_GAMES, game.$id, {
       status: 'active',
       lastMoveAt: now,
     });
@@ -185,7 +185,7 @@ const ACTIONS = {
     await activeMember(db, game.orgId, callerId);
     if (game.status !== 'challenged') throw new HttpError(409, 'not_challenged');
     if (game.challengerUid === callerId) throw new HttpError(403, 'Forbidden');
-    const updated = await db.updateDocument(DB_ID, COL_GAMES, game.$id, {
+    const updated = await db.updateRow(DB_ID, COL_GAMES, game.$id, {
       status: 'declined',
       endedAt: new Date().toISOString(),
     });
@@ -197,7 +197,7 @@ const ACTIONS = {
     await activeMember(db, game.orgId, callerId);
     if (game.status !== 'challenged') throw new HttpError(409, 'not_challenged');
     if (game.challengerUid !== callerId) throw new HttpError(403, 'Forbidden');
-    const updated = await db.updateDocument(DB_ID, COL_GAMES, game.$id, {
+    const updated = await db.updateRow(DB_ID, COL_GAMES, game.$id, {
       status: 'cancelled',
       endedAt: new Date().toISOString(),
     });
@@ -243,7 +243,7 @@ const ACTIONS = {
     const end = gameOverInfo(chess, callerId);
     if (end) Object.assign(updates, finishFields(end, now));
 
-    const updated = await db.updateDocument(DB_ID, COL_GAMES, game.$id, updates);
+    const updated = await db.updateRow(DB_ID, COL_GAMES, game.$id, updates);
     if (end) {
       await postResult(db, updated, error);
       await notify(db, updated, [opponentId], playerName(game, callerId), resultPushText(end, callerId, opponentId),
@@ -264,7 +264,7 @@ const ACTIONS = {
     await activeMember(db, game.orgId, callerId);
     const opponentId = otherPlayer(game, callerId);
     const now = new Date().toISOString();
-    const updated = await db.updateDocument(DB_ID, COL_GAMES, game.$id, {
+    const updated = await db.updateRow(DB_ID, COL_GAMES, game.$id, {
       ...finishFields({ reason: 'resign', winnerUid: opponentId }, now),
       drawOfferedBy: null,
     });
@@ -279,7 +279,7 @@ const ACTIONS = {
     if (game.status !== 'active') throw new HttpError(409, 'not_active');
     if (game.drawOfferedBy) throw new HttpError(409, 'draw_already_offered');
     await requirePlayable(db, game);
-    const updated = await db.updateDocument(DB_ID, COL_GAMES, game.$id, { drawOfferedBy: callerId });
+    const updated = await db.updateRow(DB_ID, COL_GAMES, game.$id, { drawOfferedBy: callerId });
     await notify(db, updated, [otherPlayer(game, callerId)], playerName(game, callerId), 'Bietet dir Remis an ♟',
       { force: true, log, error });
     return { game: updated };
@@ -291,11 +291,11 @@ const ACTIONS = {
     if (!game.drawOfferedBy || game.drawOfferedBy === callerId) throw new HttpError(409, 'no_draw_offer');
     await activeMember(db, game.orgId, callerId);
     if (body.accept !== true) {
-      const updated = await db.updateDocument(DB_ID, COL_GAMES, game.$id, { drawOfferedBy: null });
+      const updated = await db.updateRow(DB_ID, COL_GAMES, game.$id, { drawOfferedBy: null });
       return { game: updated };
     }
     const now = new Date().toISOString();
-    const updated = await db.updateDocument(DB_ID, COL_GAMES, game.$id, {
+    const updated = await db.updateRow(DB_ID, COL_GAMES, game.$id, {
       ...finishFields({ reason: 'agreement', winnerUid: null }, now),
       drawOfferedBy: null,
     });
@@ -383,7 +383,7 @@ function requireStr(v, name) {
 async function loadConv(db, convId) {
   requireStr(convId, 'convId');
   try {
-    return await db.getDocument(DB_ID, COL_CONVS, convId);
+    return await db.getRow(DB_ID, COL_CONVS, convId);
   } catch (_) {
     throw new HttpError(404, 'Conversation not found');
   }
@@ -394,7 +394,7 @@ async function loadGame(db, gameId, callerId) {
   requireStr(gameId, 'gameId');
   let game;
   try {
-    game = await db.getDocument(DB_ID, COL_GAMES, gameId);
+    game = await db.getRow(DB_ID, COL_GAMES, gameId);
   } catch (_) {
     throw new HttpError(404, 'Game not found');
   }
@@ -405,7 +405,7 @@ async function loadGame(db, gameId, callerId) {
 async function activeMember(db, orgId, uid, msg = 'Not an active member of this organization') {
   let m;
   try {
-    m = await db.getDocument(DB_ID, COL_MEMBERS, `${orgId}_${uid}`);
+    m = await db.getRow(DB_ID, COL_MEMBERS, `${orgId}_${uid}`);
   } catch (_) {
     throw new HttpError(403, msg);
   }
@@ -418,7 +418,7 @@ async function activeMember(db, orgId, uid, msg = 'Not an active member of this 
 async function requireChessEnabled(db, orgId) {
   let org;
   try {
-    org = await db.getDocument(DB_ID, COL_ORGS, orgId);
+    org = await db.getRow(DB_ID, COL_ORGS, orgId);
   } catch (_) {
     throw new HttpError(404, 'Organization not found');
   }
@@ -429,7 +429,7 @@ async function requireChessEnabled(db, orgId) {
 async function requirePlayable(db, game) {
   let conv;
   try {
-    conv = await db.getDocument(DB_ID, COL_CONVS, game.convId);
+    conv = await db.getRow(DB_ID, COL_CONVS, game.convId);
   } catch (_) {
     throw new HttpError(409, 'not_playable');
   }
@@ -452,7 +452,7 @@ async function requirePlayable(db, game) {
 
 async function postSystemMessage(db, conv, gameId, event, { actorName, detail, fallback }, error) {
   try {
-    await db.createDocument(DB_ID, COL_MESSAGES, ID.unique(), {
+    await db.createRow(DB_ID, COL_MESSAGES, ID.unique(), {
       convId: conv.$id,
       orgId: conv.orgId,
       senderUid: 'system',
@@ -475,7 +475,7 @@ async function postSystemMessage(db, conv, gameId, event, { actorName, detail, f
 async function postResult(db, game, error) {
   let conv;
   try {
-    conv = await db.getDocument(DB_ID, COL_CONVS, game.convId);
+    conv = await db.getRow(DB_ID, COL_CONVS, game.convId);
   } catch (_) {
     return;
   }
@@ -516,7 +516,7 @@ async function notify(db, game, uids, title, text, { force = false, log, error }
   for (const uid of uids) {
     let user;
     try {
-      user = await db.getDocument(DB_ID, COL_USERS, uid);
+      user = await db.getRow(DB_ID, COL_USERS, uid);
     } catch (_) {
       continue;
     }
@@ -535,7 +535,7 @@ async function notify(db, game, uids, title, text, { force = false, log, error }
   try {
     await sendToUsers(db, recipients, title || 'Schach', text,
       { type: 'chess', gameId: game.$id, orgId: game.orgId, convId: game.convId }, log, error);
-    await db.updateDocument(DB_ID, COL_GAMES, game.$id, { alertStateJson: JSON.stringify(alertState) });
+    await db.updateRow(DB_ID, COL_GAMES, game.$id, { alertStateJson: JSON.stringify(alertState) });
   } catch (e) {
     error?.(`chess push for ${game.$id} failed: ${e?.message}`);
   }

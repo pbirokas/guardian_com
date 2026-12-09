@@ -33,7 +33,7 @@
  * des Aufrufers (bzw. Claims, an denen er beteiligt ist).
  */
 
-const { Client, Databases, Users, Teams, Storage, Query, ID, Permission, Role } = require('node-appwrite');
+const { Client, TablesDB, Users, Teams, Storage, Query, ID, Permission, Role } = require('node-appwrite');
 
 const DB_ID = 'guardian';
 const COL_USERS = 'users';
@@ -68,7 +68,7 @@ module.exports = async ({ req, res, log, error }) => {
     .setEndpoint(process.env.APPWRITE_ENDPOINT)
     .setProject(process.env.APPWRITE_FUNCTION_PROJECT_ID)
     .setKey(process.env.APPWRITE_API_KEY);
-  const ctx = { db: new Databases(client), users: new Users(client), teams: new Teams(client), storage: new Storage(client), callerId, body, log, error };
+  const ctx = { db: new TablesDB(client), users: new Users(client), teams: new Teams(client), storage: new Storage(client), callerId, body, log, error };
 
   const handler = ACTIONS[body.action];
   if (!handler) return res.json({ error: `Unknown action: ${body.action}` }, 400);
@@ -88,7 +88,7 @@ module.exports = async ({ req, res, log, error }) => {
 const ACTIONS = {
   async ensureUserDoc({ db, users, callerId, log }) {
     try {
-      return { user: await db.getDocument(DB_ID, COL_USERS, callerId) };
+      return { user: await db.getRow(DB_ID, COL_USERS, callerId) };
     } catch (e) {
       if (e?.code !== 404) throw e;
     }
@@ -98,7 +98,7 @@ const ACTIONS = {
     // Namen stehen in Schach-Hinweisen und Pushes) — Release-Review 254.
     const displayName = (account.name || nameFromEmail(email) || 'Mitglied').substring(0, 100);
     try {
-      const doc = await db.createDocument(DB_ID, COL_USERS, callerId, {
+      const doc = await db.createRow(DB_ID, COL_USERS, callerId, {
         email,
         displayName,
         membershipsJson: '[]',
@@ -112,7 +112,7 @@ const ACTIONS = {
       return { user: doc };
     } catch (e) {
       // Paralleler Aufruf hat das Doc gerade angelegt.
-      if (e?.code === 409) return { user: await db.getDocument(DB_ID, COL_USERS, callerId) };
+      if (e?.code === 409) return { user: await db.getRow(DB_ID, COL_USERS, callerId) };
       throw e;
     }
   },
@@ -130,20 +130,20 @@ const ACTIONS = {
       // Deshalb nur eine selbst hochgeladene Datei zulassen — sonst ließe sich
       // ein fremdes Bild (z. B. aus einem Chat) für ganze Orgs öffnen.
       // Unverändert gespeicherte URL (Name ändern) wird nicht erneut geprüft.
-      const current = await db.getDocument(DB_ID, COL_USERS, callerId).catch(() => null);
+      const current = await db.getRow(DB_ID, COL_USERS, callerId).catch(() => null);
       if (current?.photoUrl !== body.photoUrl) {
         await requireOwnMediaFile(storage, body.photoUrl, callerId);
       }
       updates.photoUrl = body.photoUrl;
     }
-    await db.updateDocument(DB_ID, COL_USERS, callerId, updates);
+    await db.updateRow(DB_ID, COL_USERS, callerId, updates);
     await updateOwnMemberDocs(db, callerId, updates);
     return {};
   },
 
   async setHideEmail({ db, callerId, body }) {
     if (typeof body.hideEmail !== 'boolean') throw new HttpError(400, 'hideEmail must be boolean');
-    const user = await db.updateDocument(DB_ID, COL_USERS, callerId, { hideEmail: body.hideEmail });
+    const user = await db.updateRow(DB_ID, COL_USERS, callerId, { hideEmail: body.hideEmail });
     // Versteckt heißt: die E-Mail steht gar nicht im Member-Doc — das ist für
     // die ganze Org per API lesbar, ein reines Anzeige-Flag schützt nichts
     // (Release-Review 224). Kind-Konten/-Rollen speichern nie eine E-Mail.
@@ -151,8 +151,8 @@ const ACTIONS = {
     while (true) {
       const q = [Query.equal('uid', callerId), Query.limit(100)];
       if (cursor) q.push(Query.cursorAfter(cursor));
-      const { documents } = await db.listDocuments(DB_ID, COL_MEMBERS, q);
-      await Promise.allSettled(documents.map((m) => db.updateDocument(DB_ID, COL_MEMBERS, m.$id, {
+      const { rows: documents } = await db.listRows(DB_ID, COL_MEMBERS, q);
+      await Promise.allSettled(documents.map((m) => db.updateRow(DB_ID, COL_MEMBERS, m.$id, {
         hideEmail: body.hideEmail,
         email: memberEmail(user, m.role),
       })));
@@ -172,7 +172,7 @@ const ACTIONS = {
     // Mit dem Bestand zusammenführen: ältere Apps kennen neue Schlüssel (z. B.
     // `chessMovesInterval`) nicht und würden sie sonst beim Speichern löschen
     // (Release-Review 254).
-    const user = await db.getDocument(DB_ID, COL_USERS, callerId);
+    const user = await db.getRow(DB_ID, COL_USERS, callerId);
     let current = {};
     try {
       const parsed = JSON.parse(user.notificationSettingsJson || '{}');
@@ -180,7 +180,7 @@ const ACTIONS = {
     } catch (_) { /* kaputter Bestand → neu */ }
     const json = JSON.stringify({ ...current, ...s });
     if (json.length > 1024) throw new HttpError(400, 'settings too large');
-    await db.updateDocument(DB_ID, COL_USERS, callerId, { notificationSettingsJson: json });
+    await db.updateRow(DB_ID, COL_USERS, callerId, { notificationSettingsJson: json });
     return {};
   },
 
@@ -200,7 +200,7 @@ const ACTIONS = {
       if (typeof p[key] !== 'boolean') throw new HttpError(400, `Invalid ${key}`);
       clean[key] = p[key];
     }
-    await db.updateDocument(DB_ID, COL_USERS, callerId, { chessPrefsJson: JSON.stringify(clean) });
+    await db.updateRow(DB_ID, COL_USERS, callerId, { chessPrefsJson: JSON.stringify(clean) });
     return {};
   },
 
@@ -209,18 +209,18 @@ const ACTIONS = {
     if (token !== null && (typeof token !== 'string' || token.length === 0 || token.length > 512)) {
       throw new HttpError(400, 'Invalid token');
     }
-    await db.updateDocument(DB_ID, COL_USERS, callerId, { fcmToken: token });
+    await db.updateRow(DB_ID, COL_USERS, callerId, { fcmToken: token });
     // Ein Gerät = ein Token = ein Konto: denselben Token bei anderen Konten
     // entfernen (Gerät ohne Abmelden weitergegeben, Altlasten von vor dem
     // Logout-Fix) — sonst bekommt das Gerät weiter fremde Pushes.
     if (token) {
-      const { documents } = await db.listDocuments(DB_ID, COL_USERS, [
+      const { rows: documents } = await db.listRows(DB_ID, COL_USERS, [
         Query.equal('fcmToken', token),
         Query.limit(25),
       ]);
       await Promise.all(documents
         .filter((u) => u.$id !== callerId)
-        .map((u) => db.updateDocument(DB_ID, COL_USERS, u.$id, { fcmToken: null })));
+        .map((u) => db.updateRow(DB_ID, COL_USERS, u.$id, { fcmToken: null })));
     }
     return {};
   },
@@ -228,14 +228,14 @@ const ACTIONS = {
   async setChildAlertInterval({ db, callerId, body }) {
     const interval = requireInterval(body.interval);
     const memberId = await ownMemberId(db, body.orgId, callerId);
-    await db.updateDocument(DB_ID, COL_MEMBERS, memberId, { childAlertInterval: interval });
+    await db.updateRow(DB_ID, COL_MEMBERS, memberId, { childAlertInterval: interval });
     return {};
   },
 
   async setMessageInterval({ db, callerId, body }) {
     const interval = requireInterval(body.interval);
     const memberId = await ownMemberId(db, body.orgId, callerId);
-    await db.updateDocument(DB_ID, COL_MEMBERS, memberId, {
+    await db.updateRow(DB_ID, COL_MEMBERS, memberId, {
       messageAlertInterval: interval,
       notificationsEnabled: interval !== 'never',
     });
@@ -246,13 +246,13 @@ const ACTIONS = {
     const name = cleanName(body.name);
     if (!ORG_TAGS.has(body.tag)) throw new HttpError(400, 'Invalid tag');
 
-    const user = await db.getDocument(DB_ID, COL_USERS, callerId);
+    const user = await db.getRow(DB_ID, COL_USERS, callerId);
     // Kind-Konten dürfen nie eine andere Rolle als `child` haben.
     if (user.isChild) throw new HttpError(403, 'child_account_role_locked');
 
     const orgId = ID.unique();
     const now = new Date().toISOString();
-    const org = await db.createDocument(DB_ID, COL_ORGS, orgId, {
+    const org = await db.createRow(DB_ID, COL_ORGS, orgId, {
       name,
       adminUid: callerId,
       tag: body.tag,
@@ -270,7 +270,7 @@ const ACTIONS = {
     // sync-supervisor-team gelaufen ist.
     await addToOrgTeam(teams, orgId, callerId, error);
 
-    await db.createDocument(DB_ID, COL_MEMBERS, `${orgId}_${callerId}`, {
+    await db.createRow(DB_ID, COL_MEMBERS, `${orgId}_${callerId}`, {
       orgId,
       uid: callerId,
       displayName: user.displayName,
@@ -289,7 +289,7 @@ const ACTIONS = {
 
     const memberships = parseJsonArray(user.membershipsJson);
     if (!memberships.some((m) => m.orgId === orgId)) memberships.push({ orgId, role: 'admin' });
-    await db.updateDocument(DB_ID, COL_USERS, callerId, { membershipsJson: JSON.stringify(memberships) });
+    await db.updateRow(DB_ID, COL_USERS, callerId, { membershipsJson: JSON.stringify(memberships) });
 
     log(`createOrganization: ${orgId} by ${callerId}`);
     return { organization: org };
@@ -303,7 +303,7 @@ const ACTIONS = {
     }
     let claim;
     try {
-      claim = await db.getDocument(DB_ID, COL_CLAIMS, requestId);
+      claim = await db.getRow(DB_ID, COL_CLAIMS, requestId);
     } catch (_) {
       throw new HttpError(404, 'Claim not found');
     }
@@ -322,11 +322,11 @@ const ACTIONS = {
       // per Klick auslösen; ein Kind darf nicht Elternteil werden
       // (Release-Review 182).
       await assertCanBecomeChild(db, callerId);
-      const from = await db.getDocument(DB_ID, COL_USERS, claim.fromUid).catch(() => null);
+      const from = await db.getRow(DB_ID, COL_USERS, claim.fromUid).catch(() => null);
       if (!from || from.isChild === true) throw new HttpError(409, 'requester_is_child');
     }
     // on-claim-confirmed reagiert auf das Update-Event.
-    await db.updateDocument(DB_ID, COL_CLAIMS, requestId, { status: response });
+    await db.updateRow(DB_ID, COL_CLAIMS, requestId, { status: response });
     log(`respondClaim: ${requestId} → ${response} by ${callerId}`);
     return {};
   },
@@ -334,10 +334,10 @@ const ACTIONS = {
     const email = String(body.email ?? '').toLowerCase().trim();
     if (!email || email.length > 254 || !EMAIL_RE.test(email)) throw new HttpError(400, 'invalid_email');
 
-    const me = await db.getDocument(DB_ID, COL_USERS, callerId);
+    const me = await db.getRow(DB_ID, COL_USERS, callerId);
     // Kinder können keine Eltern-Anfragen stellen (Release-Review 182).
     if (me.isChild === true) throw new HttpError(403, 'child_cannot_claim');
-    const { documents } = await db.listDocuments(DB_ID, COL_USERS, [
+    const { rows: documents } = await db.listRows(DB_ID, COL_USERS, [
       Query.equal('email', email),
       Query.limit(1),
     ]);
@@ -346,7 +346,7 @@ const ACTIONS = {
     if (target.$id === callerId) throw new HttpError(400, 'cannot_claim_self');
     if ((me.verifiedParentUids ?? []).includes(target.$id)) throw new HttpError(400, 'cannot_claim_self');
 
-    const { documents: open } = await db.listDocuments(DB_ID, COL_CLAIMS, [
+    const { rows: open } = await db.listRows(DB_ID, COL_CLAIMS, [
       Query.equal('fromUid', callerId),
       Query.equal('status', 'pending'),
       Query.limit(100),
@@ -354,7 +354,7 @@ const ACTIONS = {
     if (open.some((c) => c.toUid === target.$id)) throw new HttpError(409, 'already_exists');
 
     const now = new Date();
-    const claim = await db.createDocument(DB_ID, COL_CLAIMS, ID.unique(), {
+    const claim = await db.createRow(DB_ID, COL_CLAIMS, ID.unique(), {
       fromUid: callerId,
       fromName: me.displayName ?? '',
       fromEmail: me.email ?? '',
@@ -370,7 +370,7 @@ const ACTIONS = {
   },
 
   async listRelatives({ db, callerId }) {
-    const me = await db.getDocument(DB_ID, COL_USERS, callerId);
+    const me = await db.getRow(DB_ID, COL_USERS, callerId);
     // Nur gegenseitig bestätigte Verknüpfungen: solange users-Docs noch
     // client-schreibbar sind (bis Stufe 4), könnte jemand fremde UIDs in die
     // eigenen verified*Uids schreiben und so Profile auslesen.
@@ -439,9 +439,9 @@ async function addToOrgTeam(teams, orgId, uid, logError) {
 // Nicht, wenn es selbst verifizierte Kinder hat oder in einer Org aktiv
 // Admin/Moderator ist (die Rollen würden still zu `child`).
 async function assertCanBecomeChild(db, uid) {
-  const me = await db.getDocument(DB_ID, COL_USERS, uid);
+  const me = await db.getRow(DB_ID, COL_USERS, uid);
   if ((me.verifiedChildUids ?? []).length > 0) throw new HttpError(409, 'is_parent');
-  const { documents } = await db.listDocuments(DB_ID, COL_MEMBERS, [
+  const { rows: documents } = await db.listRows(DB_ID, COL_MEMBERS, [
     Query.equal('uid', uid),
     Query.equal('role', ['admin', 'moderator']),
     Query.limit(5),
@@ -467,7 +467,7 @@ function claimPerms(fromUid, toUid) {
 async function loadUsers(db, uids) {
   const ids = [...new Set((Array.isArray(uids) ? uids : [])
     .filter((u) => typeof u === 'string' && u.length > 0))].slice(0, 20);
-  const docs = await Promise.all(ids.map((u) => db.getDocument(DB_ID, COL_USERS, u).catch(() => null)));
+  const docs = await Promise.all(ids.map((u) => db.getRow(DB_ID, COL_USERS, u).catch(() => null)));
   return docs.filter(Boolean);
 }
 
@@ -503,7 +503,7 @@ async function ownMemberId(db, orgId, uid) {
   if (typeof orgId !== 'string' || !orgId) throw new HttpError(400, 'orgId required');
   const memberId = `${orgId}_${uid}`;
   try {
-    const m = await db.getDocument(DB_ID, COL_MEMBERS, memberId);
+    const m = await db.getRow(DB_ID, COL_MEMBERS, memberId);
     if (m.uid !== uid) throw new Error('uid mismatch');
   } catch (_) {
     throw new HttpError(404, 'Not a member of this organization');
@@ -526,9 +526,9 @@ async function updateOwnMemberDocs(db, uid, updates) {
   while (true) {
     const q = [Query.equal('uid', uid), Query.limit(100)];
     if (cursor) q.push(Query.cursorAfter(cursor));
-    const { documents } = await db.listDocuments(DB_ID, COL_MEMBERS, q);
+    const { rows: documents } = await db.listRows(DB_ID, COL_MEMBERS, q);
     await Promise.allSettled(
-      documents.map((m) => db.updateDocument(DB_ID, COL_MEMBERS, m.$id, updates)),
+      documents.map((m) => db.updateRow(DB_ID, COL_MEMBERS, m.$id, updates)),
     );
     if (documents.length < 100) break;
     cursor = documents[documents.length - 1].$id;

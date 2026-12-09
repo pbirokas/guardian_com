@@ -1,4 +1,4 @@
-﻿const { Client, Databases } = require('node-appwrite');
+﻿const { Client, TablesDB } = require('node-appwrite');
 
 const DB_ID = 'guardian';
 const COL_USERS = 'users';
@@ -12,12 +12,12 @@ module.exports = async ({ req, res, log, error }) => {
     .setProject(process.env.APPWRITE_FUNCTION_PROJECT_ID)
     .setKey(process.env.APPWRITE_API_KEY);
 
-  const db = new Databases(client);
+  const db = new TablesDB(client);
 
   // Child accounts cannot revoke parental connections
   let callerDoc;
   try {
-    callerDoc = await db.getDocument(DB_ID, COL_USERS, callerUid);
+    callerDoc = await db.getRow(DB_ID, COL_USERS, callerUid);
   } catch (e) {
     return res.json({ error: 'User not found' }, 404);
   }
@@ -39,10 +39,10 @@ module.exports = async ({ req, res, log, error }) => {
   }
 
   async function removeFromBothFields(docId, removeUid) {
-    const doc = await db.getDocument(DB_ID, COL_USERS, docId);
+    const doc = await db.getRow(DB_ID, COL_USERS, docId);
     const parentUids = (doc.verifiedParentUids ?? []).filter((u) => u !== removeUid);
     const childUids = (doc.verifiedChildUids ?? []).filter((u) => u !== removeUid);
-    await db.updateDocument(DB_ID, COL_USERS, docId, {
+    await db.updateRow(DB_ID, COL_USERS, docId, {
       verifiedParentUids: parentUids,
       verifiedChildUids: childUids,
     });

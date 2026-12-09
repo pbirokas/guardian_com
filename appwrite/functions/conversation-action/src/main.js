@@ -34,7 +34,7 @@
  *    Member-/Org-Docs berechnet, nie vom Client übernommen
  */
 
-const { Client, Databases, Storage, Query, ID, Permission, Role } = require('node-appwrite');
+const { Client, TablesDB, Storage, Query, ID, Permission, Role } = require('node-appwrite');
 
 const DB_ID = 'guardian';
 const COL_CONVS = 'conversations';
@@ -67,7 +67,7 @@ module.exports = async ({ req, res, log, error }) => {
     .setEndpoint(process.env.APPWRITE_ENDPOINT)
     .setProject(process.env.APPWRITE_FUNCTION_PROJECT_ID)
     .setKey(process.env.APPWRITE_API_KEY);
-  const db = new Databases(client);
+  const db = new TablesDB(client);
   const storage = new Storage(client);
 
   const handler = ACTIONS[body.action];
@@ -171,7 +171,7 @@ const ACTIONS = {
     } else {
       throw new HttpError(400, `Cannot approve conversation in status ${conv.status}`);
     }
-    await db.updateDocument(DB_ID, COL_CONVS, conv.$id, {
+    await db.updateRow(DB_ID, COL_CONVS, conv.$id, {
       status: 'approved',
       approvedBy: callerId,
       approvedAt: new Date().toISOString(),
@@ -187,7 +187,7 @@ const ACTIONS = {
     const caller = await activeMember(db, conv.orgId, callerId);
     await assertCanDecide(db, conv, caller, callerId);
     // Team entsorgt sync-conversation-permissions beim delete-Event.
-    await db.deleteDocument(DB_ID, COL_CONVS, conv.$id);
+    await db.deleteRow(DB_ID, COL_CONVS, conv.$id);
     log(`reject: ${conv.$id} by ${callerId}`);
     return {};
   },
@@ -196,7 +196,7 @@ const ACTIONS = {
     const conv = await loadConv(db, body.convId);
     await requireSupervisor(db, conv.orgId, callerId);
     if (conv.status !== 'archived') {
-      await db.updateDocument(DB_ID, COL_CONVS, conv.$id, { status: 'archived' });
+      await db.updateRow(DB_ID, COL_CONVS, conv.$id, { status: 'archived' });
     }
     log(`archive: ${conv.$id} by ${callerId}`);
     return {};
@@ -221,7 +221,7 @@ const ACTIONS = {
       updates.imageUrl = body.imageUrl;
     }
     if (Object.keys(updates).length > 0) {
-      await db.updateDocument(DB_ID, COL_CONVS, conv.$id, updates);
+      await db.updateRow(DB_ID, COL_CONVS, conv.$id, updates);
     }
     return {};
   },
@@ -235,7 +235,7 @@ const ACTIONS = {
     try { names = JSON.parse(conv.personalNamesJson || '{}') ?? {}; } catch (_) { names = {}; }
     if (typeof names !== 'object' || Array.isArray(names)) names = {};
     if (name) names[callerId] = name; else delete names[callerId];
-    await db.updateDocument(DB_ID, COL_CONVS, conv.$id, { personalNamesJson: JSON.stringify(names) });
+    await db.updateRow(DB_ID, COL_CONVS, conv.$id, { personalNamesJson: JSON.stringify(names) });
     return {};
   },
 
@@ -245,14 +245,14 @@ const ACTIONS = {
     requireStr(body.msgId, 'msgId');
     let msg;
     try {
-      msg = await db.getDocument(DB_ID, COL_MESSAGES, body.msgId);
+      msg = await db.getRow(DB_ID, COL_MESSAGES, body.msgId);
     } catch (_) {
       throw new HttpError(404, 'Message not found');
     }
     if (msg.convId !== conv.$id) throw new HttpError(400, 'Message belongs to another conversation');
     if (msg.isDeleted) throw new HttpError(400, 'Message is deleted');
     const text = String(msg.text ?? '');
-    await db.updateDocument(DB_ID, COL_CONVS, conv.$id, {
+    await db.updateRow(DB_ID, COL_CONVS, conv.$id, {
       pinnedMessageId: msg.$id,
       pinnedMessageText: text.length > 120 ? `${text.substring(0, 120)}…` : text,
     });
@@ -262,7 +262,7 @@ const ACTIONS = {
   async unpin({ db, callerId, body }) {
     const conv = await loadConv(db, body.convId);
     await requireSupervisor(db, conv.orgId, callerId);
-    await db.updateDocument(DB_ID, COL_CONVS, conv.$id, {
+    await db.updateRow(DB_ID, COL_CONVS, conv.$id, {
       pinnedMessageId: null,
       pinnedMessageText: null,
     });
@@ -284,7 +284,7 @@ const ACTIONS = {
 
     const participantUids = [...current, ...uids];
     const guardianUids = await computeGuardians(db, conv.orgId, participantUids);
-    await db.updateDocument(DB_ID, COL_CONVS, conv.$id, { participantUids, guardianUids });
+    await db.updateRow(DB_ID, COL_CONVS, conv.$id, { participantUids, guardianUids });
     log(`addMembers: ${uids.join(',')} → ${conv.$id} by ${callerId}`);
     return { addedNames: uids.map((u) => members[u]?.displayName).filter(Boolean) };
   },
@@ -298,7 +298,7 @@ const ACTIONS = {
     if (!current.includes(body.uid)) return {};
     const participantUids = current.filter((u) => u !== body.uid);
     const guardianUids = await computeGuardians(db, conv.orgId, participantUids);
-    await db.updateDocument(DB_ID, COL_CONVS, conv.$id, { participantUids, guardianUids });
+    await db.updateRow(DB_ID, COL_CONVS, conv.$id, { participantUids, guardianUids });
     log(`removeMember: ${body.uid} ← ${conv.$id} by ${callerId}`);
     return {};
   },
@@ -332,7 +332,7 @@ function isSupervisor(member) {
 async function activeMember(db, orgId, uid, msg = 'Not an active member of this organization') {
   let m;
   try {
-    m = await db.getDocument(DB_ID, COL_MEMBERS, `${orgId}_${uid}`);
+    m = await db.getRow(DB_ID, COL_MEMBERS, `${orgId}_${uid}`);
   } catch (_) {
     throw new HttpError(403, msg);
   }
@@ -351,7 +351,7 @@ async function requireSupervisor(db, orgId, uid) {
 async function loadConv(db, convId, allowMissing = false) {
   requireStr(convId, 'convId');
   try {
-    return await db.getDocument(DB_ID, COL_CONVS, convId);
+    return await db.getRow(DB_ID, COL_CONVS, convId);
   } catch (e) {
     if (allowMissing && e?.code === 404) return null;
     throw new HttpError(404, 'Conversation not found');
@@ -360,7 +360,7 @@ async function loadConv(db, convId, allowMissing = false) {
 
 async function loadMembers(db, orgId, uids) {
   const docs = await Promise.all(
-    uids.map((u) => db.getDocument(DB_ID, COL_MEMBERS, `${orgId}_${u}`).catch(() => null)),
+    uids.map((u) => db.getRow(DB_ID, COL_MEMBERS, `${orgId}_${u}`).catch(() => null)),
   );
   const map = {};
   for (const d of docs) if (d && d.orgId === orgId) map[d.uid] = d;
@@ -385,27 +385,27 @@ async function assertCanDecide(db, conv, caller, callerId) {
 }
 
 async function findDirect(db, orgId, uidA, uidB) {
-  const result = await db.listDocuments(DB_ID, COL_CONVS, [
+  const result = await db.listRows(DB_ID, COL_CONVS, [
     Query.equal('orgId', orgId),
     Query.contains('participantUids', [uidA]),
     Query.limit(500),
   ]);
-  return result.documents.filter(
+  return result.rows.filter(
     (c) => !c.isGroup && (c.participantUids ?? []).includes(uidB),
   );
 }
 
 async function createConv(db, { orgId, callerId, participantUids, status, name, isGroup = false,
   requestorGuardianUid = null }) {
-  const org = await db.getDocument(DB_ID, COL_ORGS, orgId);
-  const mods = await db.listDocuments(DB_ID, COL_MEMBERS, [
+  const org = await db.getRow(DB_ID, COL_ORGS, orgId);
+  const mods = await db.listRows(DB_ID, COL_MEMBERS, [
     Query.equal('orgId', orgId),
     Query.equal('role', ['admin', 'moderator']),
     Query.limit(200),
   ]);
   // Nur aktive Admins/Moderatoren laut Member-Docs — org.adminUid ist bis
   // Phase 2 client-beschreibbar (Release-Review 182, K3).
-  const canApproveUids = [...new Set(mods.documents
+  const canApproveUids = [...new Set(mods.rows
     .filter((d) => (d.status ?? 'active') === 'active')
     .map((d) => d.uid))].filter(Boolean);
   const guardianUids = await computeGuardians(db, orgId, participantUids);
@@ -433,7 +433,7 @@ async function createConv(db, { orgId, callerId, participantUids, status, name, 
   const convId = ID.unique();
   // Der Aufrufer liest sofort mit; sync-conversation-permissions legt danach
   // das Conv-Team an und setzt die ACL auf `read team(convId)`.
-  const doc = await db.createDocument(DB_ID, COL_CONVS, convId, data, [
+  const doc = await db.createRow(DB_ID, COL_CONVS, convId, data, [
     Permission.read(Role.team(convId)),
     Permission.read(Role.user(callerId)),
   ]);

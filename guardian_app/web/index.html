@@ -32,6 +32,25 @@
   </style>
 </head>
 <body>
+  <script>
+    // Chrome/Edge (Android, Windows): den Installations-Dialog des Browsers
+    // abfangen, bevor Flutter läuft; die App zeigt dafür einen eigenen Button
+    // (WebInstallHint, lib/core/utils/pwa_env_web.dart).
+    window.addEventListener('beforeinstallprompt', function (e) {
+      e.preventDefault();
+      window.__gcInstallPrompt = e;
+      window.dispatchEvent(new Event('gc-installable'));
+    });
+    window.addEventListener('appinstalled', function () {
+      window.__gcInstallPrompt = null;
+    });
+    // Service Worker nur für die Offline-Seite (sw.js cacht keinen App-Code).
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', function () {
+        navigator.serviceWorker.register('sw.js').catch(function () {});
+      });
+    }
+  </script>
   <script src="flutter_bootstrap.js" async></script>
 </body>
 </html>

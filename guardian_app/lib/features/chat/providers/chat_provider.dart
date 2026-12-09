@@ -82,6 +82,17 @@ final unreadOrgCountProvider = Provider.family<int, String>((ref, orgId) {
       .length;
 });
 
+/// Ungelesene eigene Chats über alle Orgs (Zahl am App-Symbol der Web-App).
+/// Gleiche Regel wie [unreadOrgCountProvider]: nur genehmigte Chats, in denen
+/// man selbst Teilnehmer ist.
+final totalUnreadCountProvider = Provider<int>((ref) {
+  final uid = ref.watch(authStateProvider).value?.uid;
+  if (uid == null || uid.isEmpty) return 0;
+  final receipts = ref.watch(myReadReceiptsProvider).value ?? {};
+  final convs = ref.watch(allMyConversationsProvider).value ?? [];
+  return convs.where((c) => c.hasUnreadWith(uid, receipts)).length;
+});
+
 final allMyConversationsProvider = StreamProvider<List<Conversation>>((ref) {
   return ref.watch(chatServiceProvider).watchAllMyApprovedConversations();
 });

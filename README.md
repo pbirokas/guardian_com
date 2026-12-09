@@ -328,7 +328,7 @@ Die Schritt-für-Schritt-Tour auf der Organisations-Übersicht hebt die wichtigs
 |---|---|---|
 | **Android** | ✅ | Google Play, FCM, E-Mail-Code |
 | **Windows** | ✅ | System Tray, Taskleisten-Badge, E-Mail-Code (OTP) |
-| **Web / PWA** | 🧪 Stufe 1 | `app.guardian-com.de` über Appwrite Sites; für iPhone/iPad installierbar („Zum Home-Bildschirm“); ab 840 px Breite Chat-Liste und Chat nebeneinander. Noch ohne Push und Sprachnachrichten |
+| **Web / PWA** | 🧪 Stufe 1 | `app.guardian-com.de` über Appwrite Sites; als App installierbar (iPhone/iPad über „Zum Home-Bildschirm“, Chrome/Edge per Button), mit Ungelesen-Zahl am App-Symbol und Offline-Seite; ab 840 px Breite Chat-Liste und Chat nebeneinander. Noch ohne Push und Sprachnachrichten |
 | **iOS / macOS (nativ)** | ⏳ nicht konfiguriert | Apple-Nutzer verwenden die Web-App |
 
 ### Windows-Build erstellen

@@ -11,6 +11,7 @@ import 'core/appwrite_client.dart';
 import 'core/media/media_access.dart';
 import 'core/media/media_http_client.dart' show MediaAuth;
 import 'core/utils/launch_url.dart';
+import 'core/utils/pwa_env.dart' as pwa;
 import 'core/providers/app_update_provider.dart';
 import 'core/services/app_update_service.dart';
 import 'core/models/app_user.dart';
@@ -108,6 +109,13 @@ class _GuardianAppState extends ConsumerState<GuardianApp>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    // Installierte Web-App (Windows/macOS, iOS mit Benachrichtigungs-Erlaubnis):
+    // Zahl ungelesener Chats am App-Symbol. Abgemeldet → 0 → Badge weg.
+    if (kIsWeb && pwa.isRunningAsInstalledPwa && pwa.supportsAppBadge) {
+      ref.listenManual<int>(totalUnreadCountProvider,
+          (_, count) => pwa.setAppBadge(count),
+          fireImmediately: true);
+    }
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _checkForSharedData();
       _connectivitySub = ref.listenManual<AsyncValue<bool>>(

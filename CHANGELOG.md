@@ -4,6 +4,14 @@ Alle nennenswerten Änderungen an diesem Projekt werden hier dokumentiert.
 
 ---
 
+## 2026-12-09
+
+- **Schach: Herausfordern auch ohne bestehenden Chat.** Bisher erschien „♟ Schach herausfordern“ im Mitglieder-Tab nur, wenn man mit der Person schon einen freigegebenen Einzel-Chat hatte – ohne Hinweis, warum die Option sonst fehlt. Jetzt steht sie bei jedem aktiven Mitglied, sobald Schach in der Organisation eingeschaltet ist:
+  - **Chat vorhanden:** wie bisher Farbe wählen und herausfordern.
+  - **Kein Chat:** Die App erklärt, dass Schach einen freigegebenen Einzel-Chat braucht, und schickt auf Wunsch eine Chat-Anfrage. Nach der Freigabe durch die Organisation kann man herausfordern.
+  - **Admins, Moderatoren und Guardians des Gegenübers** bekommen den Chat wie bei „Chat starten“ sofort freigegeben; nach der Farbwahl geht die Herausforderung direkt raus.
+  - **Anfrage wartet noch:** Die App sagt, dass der Chat noch auf Freigabe wartet.
+
 ## 2026-12-08
 
 - **Einladen aus dem Adressbuch klappt auch bei verborgener E-Mail.** Wer beim Einladen unter „Aus Adressbuch“ jemanden auswählte, dessen E-Mail-Adresse verborgen ist (Einstellung „E-Mail verbergen“ oder Kind-Konto), bekam eine Fehlermeldung statt einer Einladung. Jetzt lädt die App solche Kontakte über ihr Konto ein, ohne die E-Mail-Adresse zu kennen (`admin-member-action/inviteByUid`). Der Server erlaubt das nur für Personen, mit denen man gemeinsam aktives Mitglied einer Organisation ist oder als Eltern/Kind gegenseitig verknüpft ist. Für Kind-Konten gilt wie bisher: Haben sie verknüpfte Eltern, müssen diese zustimmen. Kontakte, die in ihrer Organisation Kind sind, werden im Adressbuch gleich mit der Rolle „Kind“ vorgeschlagen, und Fehlermeldungen beim Einladen sind verständlich formuliert.

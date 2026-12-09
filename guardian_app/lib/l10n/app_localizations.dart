@@ -3602,6 +3602,48 @@ abstract class AppLocalizations {
   /// **'♟ Schach herausfordern'**
   String get chessChallengeAction;
 
+  /// No description provided for @chessNeedsChatTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Erst einen Chat anfragen?'**
+  String get chessNeedsChatTitle;
+
+  /// No description provided for @chessNeedsChatBody.
+  ///
+  /// In de, this message translates to:
+  /// **'Schach spielen kannst du mit allen, mit denen du einen freigegebenen Einzel-Chat hast. Mit {name} gibt es noch keinen. Soll eine Chat-Anfrage gesendet werden? Sobald die Organisation sie freigibt, kannst du {name} herausfordern.'**
+  String chessNeedsChatBody(String name);
+
+  /// No description provided for @chessNeedsChatButton.
+  ///
+  /// In de, this message translates to:
+  /// **'Chat anfragen'**
+  String get chessNeedsChatButton;
+
+  /// No description provided for @chessChatRequested.
+  ///
+  /// In de, this message translates to:
+  /// **'Chat-Anfrage gesendet. Sobald sie freigegeben ist, kannst du {name} herausfordern.'**
+  String chessChatRequested(String name);
+
+  /// No description provided for @chessChatPendingTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Chat wartet auf Freigabe'**
+  String get chessChatPendingTitle;
+
+  /// No description provided for @chessChatPendingBody.
+  ///
+  /// In de, this message translates to:
+  /// **'Euer Einzel-Chat ist noch nicht freigegeben. Sobald die Organisation ihn freigibt, kannst du {name} herausfordern.'**
+  String chessChatPendingBody(String name);
+
+  /// No description provided for @chessChatNotApproved.
+  ///
+  /// In de, this message translates to:
+  /// **'Der Chat mit {name} ist archiviert oder abgelehnt. Schach geht erst wieder, wenn er freigegeben ist.'**
+  String chessChatNotApproved(String name);
+
   /// No description provided for @chessChallengeTitle.
   ///
   /// In de, this message translates to:

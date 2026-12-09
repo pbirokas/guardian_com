@@ -1998,6 +1998,35 @@ class AppLocalizationsDe extends AppLocalizations {
   String get chessChallengeAction => '♟ Schach herausfordern';
 
   @override
+  String get chessNeedsChatTitle => 'Erst einen Chat anfragen?';
+
+  @override
+  String chessNeedsChatBody(String name) {
+    return 'Schach spielen kannst du mit allen, mit denen du einen freigegebenen Einzel-Chat hast. Mit $name gibt es noch keinen. Soll eine Chat-Anfrage gesendet werden? Sobald die Organisation sie freigibt, kannst du $name herausfordern.';
+  }
+
+  @override
+  String get chessNeedsChatButton => 'Chat anfragen';
+
+  @override
+  String chessChatRequested(String name) {
+    return 'Chat-Anfrage gesendet. Sobald sie freigegeben ist, kannst du $name herausfordern.';
+  }
+
+  @override
+  String get chessChatPendingTitle => 'Chat wartet auf Freigabe';
+
+  @override
+  String chessChatPendingBody(String name) {
+    return 'Euer Einzel-Chat ist noch nicht freigegeben. Sobald die Organisation ihn freigibt, kannst du $name herausfordern.';
+  }
+
+  @override
+  String chessChatNotApproved(String name) {
+    return 'Der Chat mit $name ist archiviert oder abgelehnt. Schach geht erst wieder, wenn er freigegeben ist.';
+  }
+
+  @override
   String chessChallengeTitle(String name) {
     return 'Partie gegen $name';
   }

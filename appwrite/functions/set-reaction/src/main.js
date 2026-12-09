@@ -1,4 +1,4 @@
-const { Client, Databases, Teams, Query } = require('node-appwrite');
+const { Client, TablesDB, Teams, Query } = require('node-appwrite');
 
 const DB_ID = 'guardian';
 const COL_MESSAGES = 'chat_messages';
@@ -66,7 +66,7 @@ module.exports = async ({ req, res, log, error }) => {
     .setProject(process.env.APPWRITE_FUNCTION_PROJECT_ID)
     .setKey(process.env.APPWRITE_API_KEY);
 
-  const db = new Databases(client);
+  const db = new TablesDB(client);
   const teams = new Teams(client);
 
   const collection = kind === 'message' ? COL_MESSAGES : COL_ANNOUNCEMENTS;
@@ -74,7 +74,7 @@ module.exports = async ({ req, res, log, error }) => {
 
   let doc;
   try {
-    doc = await db.getDocument(DB_ID, collection, docId);
+    doc = await db.getRow(DB_ID, collection, docId);
   } catch (_) {
     return res.json({ error: 'Not found' }, 404);
   }
@@ -91,7 +91,7 @@ module.exports = async ({ req, res, log, error }) => {
     const orgId = doc.orgId;
     if (!orgId) return res.json({ error: 'Announcement has no orgId' }, 400);
     try {
-      await db.getDocument(DB_ID, COL_MEMBERS, `${orgId}_${callerId}`);
+      await db.getRow(DB_ID, COL_MEMBERS, `${orgId}_${callerId}`);
     } catch (_) {
       return res.json({ error: 'Forbidden' }, 403);
     }
@@ -108,7 +108,7 @@ module.exports = async ({ req, res, log, error }) => {
   }
 
   try {
-    await db.updateDocument(DB_ID, collection, docId, { [field]: JSON.stringify(map) });
+    await db.updateRow(DB_ID, collection, docId, { [field]: JSON.stringify(map) });
   } catch (e) {
     error(`set-reaction ${kind} ${docId}: update failed: ${e.message}`);
     return res.json({ error: 'Update failed' }, 500);

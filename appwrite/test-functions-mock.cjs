@@ -1373,6 +1373,9 @@ const TABLESDB_FUNCTIONS = [
   // Welle 2
   'on-child-org-invite', 'on-new-invitation', 'on-poll-vote', 'on-org-admin-transferred', 'on-claim-request',
   'on-new-conversation-request', 'on-new-announcement', 'on-new-report', 'on-claim-confirmed', 'on-parent-consent',
+  // Welle 3
+  'set-reaction', 'revoke-connection', 'moderate-message', 'mark-as-read', 'org-action', 'process-my-invitations',
+  'conversation-action', 'chess-action', 'self-service',
 ];
 
 function tablesDbGuard() {

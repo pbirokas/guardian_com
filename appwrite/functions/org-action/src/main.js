@@ -27,7 +27,7 @@
  * Mitglieder-Aktionen protokolliert admin-member-action (`audit: true`).
  */
 
-const { Client, Databases, ID, Permission, Role } = require('node-appwrite');
+const { Client, TablesDB, ID, Permission, Role } = require('node-appwrite');
 
 const DB_ID = 'guardian';
 const COL_ORGS = 'organizations';
@@ -63,7 +63,7 @@ module.exports = async ({ req, res, log, error }) => {
     .setEndpoint(process.env.APPWRITE_ENDPOINT)
     .setProject(process.env.APPWRITE_FUNCTION_PROJECT_ID)
     .setKey(process.env.APPWRITE_API_KEY);
-  const db = new Databases(client);
+  const db = new TablesDB(client);
 
   const handler = ACTIONS[body.action];
   if (!handler) return res.json({ error: `Unknown action: ${body.action}` }, 400);
@@ -100,7 +100,7 @@ const ACTIONS = {
       updates.chessEnabled = body.chessEnabled;
     }
     if (Object.keys(updates).length === 0) return {};
-    await db.updateDocument(DB_ID, COL_ORGS, orgId, updates);
+    await db.updateRow(DB_ID, COL_ORGS, orgId, updates);
     await writeAudit(db, orgId, caller, 'settingsChanged', updates, error);
     return {};
   },
@@ -114,21 +114,21 @@ const ACTIONS = {
       .map((k) => k.trim().toLowerCase())
       .filter((k) => k.length > 0 && k.length <= MAX_KEYWORD_LEN))];
     if (keywords.length > MAX_KEYWORDS) throw new HttpError(400, 'Too many keywords');
-    await db.updateDocument(DB_ID, COL_ORGS, orgId, { keywords });
+    await db.updateRow(DB_ID, COL_ORGS, orgId, { keywords });
     return {};
   },
 
   async archive({ db, callerId, body }) {
     const orgId = requireStr(body.orgId, 'orgId');
     await requireAdmin(db, orgId, callerId);
-    await db.updateDocument(DB_ID, COL_ORGS, orgId, { isArchived: true });
+    await db.updateRow(DB_ID, COL_ORGS, orgId, { isArchived: true });
     return {};
   },
 
   async unarchive({ db, callerId, body }) {
     const orgId = requireStr(body.orgId, 'orgId');
     await requireAdmin(db, orgId, callerId);
-    await db.updateDocument(DB_ID, COL_ORGS, orgId, { isArchived: false });
+    await db.updateRow(DB_ID, COL_ORGS, orgId, { isArchived: false });
     return {};
   },
 
@@ -143,7 +143,7 @@ const ACTIONS = {
     };
     const expiresAt = optDate(body.expiresAt, 'expiresAt');
     if (expiresAt) data.expiresAt = expiresAt;
-    const doc = await db.createDocument(DB_ID, COL_ANN, ID.unique(), data, announcementPerms(orgId));
+    const doc = await db.createRow(DB_ID, COL_ANN, ID.unique(), data, announcementPerms(orgId));
     return { announcementId: doc.$id };
   },
 
@@ -155,7 +155,7 @@ const ACTIONS = {
       ...eventFields(body),
       type: 'event',
     };
-    const doc = await db.createDocument(DB_ID, COL_ANN, ID.unique(), data, announcementPerms(orgId));
+    const doc = await db.createRow(DB_ID, COL_ANN, ID.unique(), data, announcementPerms(orgId));
     return { announcementId: doc.$id };
   },
 
@@ -170,14 +170,14 @@ const ACTIONS = {
     const expiresAt = optDate(body.expiresAt, 'expiresAt');
     if (expiresAt) updates.expiresAt = expiresAt;
     else if (body.clearExpiry === true) updates.expiresAt = null;
-    await db.updateDocument(DB_ID, COL_ANN, ann.$id, updates);
+    await db.updateRow(DB_ID, COL_ANN, ann.$id, updates);
     return {};
   },
 
   async editEvent({ db, callerId, body }) {
     const ann = await loadAnnouncement(db, body.annId);
     await requireSupervisor(db, ann.orgId, callerId);
-    await db.updateDocument(DB_ID, COL_ANN, ann.$id, {
+    await db.updateRow(DB_ID, COL_ANN, ann.$id, {
       ...eventFields(body),
       updatedAt: new Date().toISOString(),
     });
@@ -188,7 +188,7 @@ const ACTIONS = {
     const ann = await loadAnnouncement(db, body.annId, true);
     if (!ann) return { alreadyGone: true };
     await requireSupervisor(db, ann.orgId, callerId);
-    await db.deleteDocument(DB_ID, COL_ANN, ann.$id);
+    await db.deleteRow(DB_ID, COL_ANN, ann.$id);
     return {};
   },
 
@@ -268,7 +268,7 @@ async function writeAudit(db, orgId, caller, action, details, error) {
   try { detailsJson = JSON.stringify(details ?? {}); } catch (_) { /* leer */ }
   if (detailsJson.length > 4096) detailsJson = '{}';
   try {
-    await db.createDocument(DB_ID, COL_AUDIT, ID.unique(), {
+    await db.createRow(DB_ID, COL_AUDIT, ID.unique(), {
       orgId,
       actorUid: caller.uid,
       actorName: (caller.displayName ?? '').slice(0, 100) || caller.uid,
@@ -285,7 +285,7 @@ async function writeAudit(db, orgId, caller, action, details, error) {
 async function loadAnnouncement(db, annId, allowMissing = false) {
   requireStr(annId, 'annId');
   try {
-    return await db.getDocument(DB_ID, COL_ANN, annId);
+    return await db.getRow(DB_ID, COL_ANN, annId);
   } catch (e) {
     if (allowMissing && e?.code === 404) return null;
     throw new HttpError(404, 'Announcement not found');
@@ -295,7 +295,7 @@ async function loadAnnouncement(db, annId, allowMissing = false) {
 async function activeMember(db, orgId, uid) {
   let m;
   try {
-    m = await db.getDocument(DB_ID, COL_MEMBERS, `${orgId}_${uid}`);
+    m = await db.getRow(DB_ID, COL_MEMBERS, `${orgId}_${uid}`);
   } catch (_) {
     throw new HttpError(403, 'Not an active member of this organization');
   }

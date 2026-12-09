@@ -1,4 +1,4 @@
-﻿const { Client, Databases, Users, Teams, Query, Permission, Role } = require('node-appwrite');
+﻿const { Client, TablesDB, Users, Teams, Query, Permission, Role } = require('node-appwrite');
 
 const DB_ID = 'guardian';
 const COL_USERS = 'users';
@@ -24,7 +24,7 @@ function aclUsers(perms, kinds = ['update', 'delete', 'write']) {
 async function activeMember(db, orgId, uid) {
   if (!uid) return null;
   try {
-    const m = await db.getDocument(DB_ID, COL_MEMBERS, `${orgId}_${uid}`);
+    const m = await db.getRow(DB_ID, COL_MEMBERS, `${orgId}_${uid}`);
     if (m.uid !== uid || (m.status ?? 'active') !== 'active') return null;
     return m;
   } catch (_) {
@@ -109,7 +109,7 @@ module.exports = async ({ req, res, log, error }) => {
     .setProject(process.env.APPWRITE_FUNCTION_PROJECT_ID)
     .setKey(process.env.APPWRITE_API_KEY);
 
-  const db = new Databases(client);
+  const db = new TablesDB(client);
   const teams = new Teams(client);
   const users = new Users(client);
 
@@ -132,24 +132,24 @@ module.exports = async ({ req, res, log, error }) => {
   const email = authUser.email.toLowerCase().trim();
   log(`processMyInvitations: uid=${uid} email=${email}`);
 
-  const invitesResult = await db.listDocuments(DB_ID, COL_INVITATIONS, [
+  const invitesResult = await db.listRows(DB_ID, COL_INVITATIONS, [
     Query.equal('email', email),
     Query.equal('status', 'pending'),
     Query.limit(50),
   ]);
 
-  log(`Found ${invitesResult.documents.length} pending invitation(s)`);
+  log(`Found ${invitesResult.rows.length} pending invitation(s)`);
 
   let processed = 0;
 
   // User-Doc einmal laden (Anzeigename, Foto, isChild, Eltern-Links)
   let userData = null;
   try {
-    userData = await db.getDocument(DB_ID, COL_USERS, uid);
+    userData = await db.getRow(DB_ID, COL_USERS, uid);
   } catch (_) { /* User-Doc noch nicht angelegt */ }
 
   // Jede Einladung einzeln absichern: ein Fehler blockiert die übrigen nicht.
-  for (const invite of invitesResult.documents) {
+  for (const invite of invitesResult.rows) {
     try {
       if (await processInvite(db, teams, invite, authUser, userData, uid, email, log, error)) processed++;
     } catch (e) {
@@ -166,16 +166,16 @@ async function processInvite(db, teams, invite, authUser, userData, uid, email, 
   // Org existiert?
   let org;
   try {
-    org = await db.getDocument(DB_ID, COL_ORGANIZATIONS, orgId);
+    org = await db.getRow(DB_ID, COL_ORGANIZATIONS, orgId);
   } catch (_) {
-    await db.updateDocument(DB_ID, COL_INVITATIONS, invite.$id, { status: 'invalid' });
+    await db.updateRow(DB_ID, COL_INVITATIONS, invite.$id, { status: 'invalid' });
     log(`Org ${orgId} not found, invite ${invite.$id} marked invalid`);
     return false;
   }
 
   const verdict = await vetInvite(db, invite, authUser, userData);
   if (verdict.reject) {
-    await db.updateDocument(DB_ID, COL_INVITATIONS, invite.$id, { status: 'invalid' });
+    await db.updateRow(DB_ID, COL_INVITATIONS, invite.$id, { status: 'invalid' });
     log(`Invite ${invite.$id} rejected: ${verdict.reject}`);
     return false;
   }
@@ -186,12 +186,12 @@ async function processInvite(db, teams, invite, authUser, userData, uid, email, 
   const memberId = `${orgId}_${uid}`;
   let alreadyMember = false;
   try {
-    await db.getDocument(DB_ID, COL_MEMBERS, memberId);
+    await db.getRow(DB_ID, COL_MEMBERS, memberId);
     alreadyMember = true;
   } catch (_) { /* nicht vorhanden — OK */ }
 
   if (alreadyMember) {
-    await db.updateDocument(DB_ID, COL_INVITATIONS, invite.$id, { status: 'accepted' });
+    await db.updateRow(DB_ID, COL_INVITATIONS, invite.$id, { status: 'accepted' });
     log(`Already member, invite ${invite.$id} marked accepted`);
     return false;
   }
@@ -219,7 +219,7 @@ async function processInvite(db, teams, invite, authUser, userData, uid, email, 
 
   // Nur lesbar — Member-Docs schreiben ausschließlich Server-Functions
   // (sonst Selbst-Eskalation über `role`, siehe self-service).
-  await db.createDocument(DB_ID, COL_MEMBERS, memberId, memberData,
+  await db.createRow(DB_ID, COL_MEMBERS, memberId, memberData,
     memberDocPerms(orgId, uid, memberData.guardianUids));
 
   if (!isChild) {
@@ -228,7 +228,7 @@ async function processInvite(db, teams, invite, authUser, userData, uid, email, 
     const memberUids = [...(org.memberUids ?? [])];
     if (!memberUids.includes(uid)) {
       memberUids.push(uid);
-      await db.updateDocument(DB_ID, COL_ORGANIZATIONS, orgId, { memberUids });
+      await db.updateRow(DB_ID, COL_ORGANIZATIONS, orgId, { memberUids });
     }
 
     // membershipsJson auf User-Doc aktualisieren
@@ -239,7 +239,7 @@ async function processInvite(db, teams, invite, authUser, userData, uid, email, 
       if (!memberships.some((m) => m.orgId === orgId)) {
         memberships.push({ orgId, role });
         userData.membershipsJson = JSON.stringify(memberships);
-        await db.updateDocument(DB_ID, COL_USERS, uid, {
+        await db.updateRow(DB_ID, COL_USERS, uid, {
           membershipsJson: userData.membershipsJson,
         });
       }
@@ -247,10 +247,10 @@ async function processInvite(db, teams, invite, authUser, userData, uid, email, 
   } else if (userData && userData.isChild !== true) {
     // Kind (frisch registriert, siehe vetInvite): isChild=true setzen
     userData.isChild = true;
-    await db.updateDocument(DB_ID, COL_USERS, uid, { isChild: true });
+    await db.updateRow(DB_ID, COL_USERS, uid, { isChild: true });
   }
 
-  await db.updateDocument(DB_ID, COL_INVITATIONS, invite.$id, { status: 'accepted' });
+  await db.updateRow(DB_ID, COL_INVITATIONS, invite.$id, { status: 'accepted' });
   log(`Invite ${invite.$id} processed (role=${role})`);
   return true;
 }

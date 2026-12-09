@@ -1,4 +1,4 @@
-const { Client, Databases, Permission, Role } = require('node-appwrite');
+const { Client, TablesDB, Permission, Role } = require('node-appwrite');
 const crypto = require('crypto');
 
 const DB_ID       = 'guardian';
@@ -76,8 +76,8 @@ async function upsertReceipt(db, receiptId, convId, uid, readAt, perms) {
   // wenn jemand nachträglich Teilnehmer wird (oder Altbestand noch privat ist).
   try {
     return await withTimeout(
-      db.updateDocument(DB_ID, COL_RECEIPTS, receiptId, { readAt }, perms),
-      'updateDocument(receipt)',
+      db.updateRow(DB_ID, COL_RECEIPTS, receiptId, { readAt }, perms),
+      'updateRow(receipt)',
       UPDATE_TIMEOUT_MS,
     );
   } catch (e) {
@@ -86,8 +86,8 @@ async function upsertReceipt(db, receiptId, convId, uid, readAt, perms) {
   }
   try {
     return await withTimeout(
-      db.createDocument(DB_ID, COL_RECEIPTS, receiptId, { convId, uid, readAt }, perms),
-      'createDocument(receipt)',
+      db.createRow(DB_ID, COL_RECEIPTS, receiptId, { convId, uid, readAt }, perms),
+      'createRow(receipt)',
       UPDATE_TIMEOUT_MS,
     );
   } catch (e) {
@@ -95,8 +95,8 @@ async function upsertReceipt(db, receiptId, convId, uid, readAt, perms) {
     if (e.isTimeout || code !== 409) throw e;
     // Race: parallel angelegt → jetzt nur noch den Timestamp aktualisieren.
     return await withTimeout(
-      db.updateDocument(DB_ID, COL_RECEIPTS, receiptId, { readAt }, perms),
-      'updateDocument(receipt-after-409)',
+      db.updateRow(DB_ID, COL_RECEIPTS, receiptId, { readAt }, perms),
+      'updateRow(receipt-after-409)',
       UPDATE_TIMEOUT_MS,
     );
   }
@@ -137,27 +137,27 @@ module.exports = async ({ req, res, log, error }) => {
     .setProject(process.env.APPWRITE_FUNCTION_PROJECT_ID)
     .setKey(process.env.APPWRITE_API_KEY);
 
-  const db = new Databases(client);
+  const db = new TablesDB(client);
 
   // Nur die Conversation lesen (direkter ID-Lookup, O(1)).
   // Die frühere listDocuments(receipts)-Suche entfällt — wir kennen die Dokument-ID
   // des Receipts deterministisch (siehe receiptIdFor) und schreiben direkt per ID.
-  log(`[fetch-start] getDocument(conv) t=+${Date.now() - startMs}ms`);
+  log(`[fetch-start] getRow(conv) t=+${Date.now() - startMs}ms`);
   const fetchStart = Date.now();
   let conv;
   try {
     conv = await withTimeout(
-      db.getDocument(DB_ID, COL_CONVS, convId),
-      'getDocument(conv)',
+      db.getRow(DB_ID, COL_CONVS, convId),
+      'getRow(conv)',
       GET_TIMEOUT_MS,
     );
   } catch (e) {
     if (e.isTimeout) {
-      error(`getDocument(conv) timed out for convId=${convId} elapsed=${Date.now() - startMs}ms`);
+      error(`getRow(conv) timed out for convId=${convId} elapsed=${Date.now() - startMs}ms`);
       return res.json({ error: 'Service temporarily unavailable' }, 503);
     }
     const code = e?.code ?? e?.status ?? 0;
-    error(`getDocument(conv) failed: code=${code} msg=${e?.message} elapsed=${Date.now() - startMs}ms`);
+    error(`getRow(conv) failed: code=${code} msg=${e?.message} elapsed=${Date.now() - startMs}ms`);
     if (code === 404) return res.json({ error: 'Conversation not found' }, 404);
     return res.json({ error: 'Internal server error' }, 500);
   }
@@ -177,7 +177,7 @@ module.exports = async ({ req, res, log, error }) => {
     let isSupervisor = false;
     if (conv.orgId) {
       try {
-        const m = await db.getDocument(DB_ID, COL_MEMBERS, `${conv.orgId}_${uid}`);
+        const m = await db.getRow(DB_ID, COL_MEMBERS, `${conv.orgId}_${uid}`);
         isSupervisor = m.uid === uid && (m.status ?? 'active') === 'active'
           && (m.role === 'admin' || m.role === 'moderator');
       } catch (_) { /* kein Mitglied */ }

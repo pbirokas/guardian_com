@@ -1,4 +1,4 @@
-const { Client, Databases } = require('node-appwrite');
+const { Client, TablesDB } = require('node-appwrite');
 
 const DB_ID = 'guardian';
 const COL_MEMBERS = 'members';
@@ -47,12 +47,12 @@ module.exports = async ({ req, res, log, error }) => {
     .setProject(process.env.APPWRITE_FUNCTION_PROJECT_ID)
     .setKey(process.env.APPWRITE_API_KEY);
 
-  const db = new Databases(client);
+  const db = new TablesDB(client);
 
   // Nachricht laden und Zugehörigkeit prüfen.
   let msg;
   try {
-    msg = await db.getDocument(DB_ID, COL_MESSAGES, msgId);
+    msg = await db.getRow(DB_ID, COL_MESSAGES, msgId);
   } catch (_) {
     return res.json({ error: 'Message not found' }, 404);
   }
@@ -67,7 +67,7 @@ module.exports = async ({ req, res, log, error }) => {
   // Aufrufer muss Admin/Moderator DIESER Org sein.
   let role;
   try {
-    const caller = await db.getDocument(DB_ID, COL_MEMBERS, `${orgId}_${callerId}`);
+    const caller = await db.getRow(DB_ID, COL_MEMBERS, `${orgId}_${callerId}`);
     role = caller.role;
   } catch (_) {
     return res.json({ error: 'Not a member of this org' }, 403);
@@ -88,7 +88,7 @@ module.exports = async ({ req, res, log, error }) => {
         archivedByName: archivedByName || '',
       };
   try {
-    await db.updateDocument(DB_ID, COL_MESSAGES, msgId, update);
+    await db.updateRow(DB_ID, COL_MESSAGES, msgId, update);
   } catch (e) {
     error(`Failed to moderate message ${msgId}: ${e.message}`);
     return res.json({ error: 'Update failed' }, 500);

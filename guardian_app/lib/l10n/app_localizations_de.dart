@@ -1956,6 +1956,16 @@ class AppLocalizationsDe extends AppLocalizations {
   String get webInstallHintDismiss => 'Verstanden';
 
   @override
+  String get webInstallPromptBody =>
+      'Installiere Guardian Com auf diesem Gerät: mit eigenem Symbol, im eigenen Fenster und ohne Browserleiste.';
+
+  @override
+  String get webInstallPromptInstall => 'Installieren';
+
+  @override
+  String get webInstallPromptLater => 'Später';
+
+  @override
   String get relationsLoadError => 'Konnte nicht geladen werden.';
 
   @override

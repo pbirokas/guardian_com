@@ -3530,6 +3530,24 @@ abstract class AppLocalizations {
   /// **'Verstanden'**
   String get webInstallHintDismiss;
 
+  /// No description provided for @webInstallPromptBody.
+  ///
+  /// In de, this message translates to:
+  /// **'Installiere Guardian Com auf diesem Gerät: mit eigenem Symbol, im eigenen Fenster und ohne Browserleiste.'**
+  String get webInstallPromptBody;
+
+  /// No description provided for @webInstallPromptInstall.
+  ///
+  /// In de, this message translates to:
+  /// **'Installieren'**
+  String get webInstallPromptInstall;
+
+  /// No description provided for @webInstallPromptLater.
+  ///
+  /// In de, this message translates to:
+  /// **'Später'**
+  String get webInstallPromptLater;
+
   /// No description provided for @relationsLoadError.
   ///
   /// In de, this message translates to:

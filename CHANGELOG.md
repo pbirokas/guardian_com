@@ -6,6 +6,10 @@ Alle nennenswerten Änderungen an diesem Projekt werden hier dokumentiert.
 
 ## 2026-12-09
 
+- **Web-App: „Installieren“-Button für Android und Windows.** In Chrome und Edge erscheint auf der Anmeldeseite und in der Organisationsliste ein Hinweis mit Button, der Guardian Com als App installiert (eigenes Symbol, eigenes Fenster, ohne Browserleiste). Bisher ging das nur versteckt über das Browsermenü. Auf iPhone/iPad bleibt die Anleitung „Teilen → Zum Home-Bildschirm“. Der Hinweis erscheint nur, wenn der Browser die App für installierbar hält, und lässt sich mit „Später“ dauerhaft ausblenden.
+- **Web-App: Zahl ungelesener Chats am App-Symbol.** Ist die Web-App installiert, zeigt das App-Symbol (Taskleiste unter Windows, Dock unter macOS) die Zahl der Chats mit ungelesenen Nachrichten. Auf dem iPhone braucht das die Benachrichtigungs-Erlaubnis und kommt deshalb erst mit Web-Push; Android-Chrome unterstützt es nicht.
+- **Web-App: Offline-Seite und Schnellzugriff.** Startet man die Web-App ohne Internet, erscheint eine Seite „Keine Internetverbindung“ statt der Fehlerseite des Browsers; sobald die Verbindung zurück ist, lädt die App von selbst. Dafür gibt es jetzt einen schlanken Service Worker (`web/sw.js`), der bewusst keinen App-Code zwischenspeichert, damit neue Versionen sofort ankommen. Ein langer Druck bzw. Rechtsklick aufs App-Symbol bietet „Profil & Einstellungen“ als Schnellzugriff.
+
 - **Schach: Herausfordern auch ohne bestehenden Chat.** Bisher erschien „♟ Schach herausfordern“ im Mitglieder-Tab nur, wenn man mit der Person schon einen freigegebenen Einzel-Chat hatte – ohne Hinweis, warum die Option sonst fehlt. Jetzt steht sie bei jedem aktiven Mitglied, sobald Schach in der Organisation eingeschaltet ist:
   - **Chat vorhanden:** wie bisher Farbe wählen und herausfordern.
   - **Kein Chat:** Die App erklärt, dass Schach einen freigegebenen Einzel-Chat braucht, und schickt auf Wunsch eine Chat-Anfrage. Nach der Freigabe durch die Organisation kann man herausfordern.

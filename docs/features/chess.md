@@ -11,7 +11,7 @@ Abgestimmt (Planung 2026-11-24):
 | Thema | Entscheidung |
 |---|---|
 | Integration | Bereich in Guardian Com, gleiches Appwrite-Projekt |
-| Wer gegen wen | nur Partner eines genehmigten 1:1-Chats (Guardian- und Sheltered-Modus gleich), keine Gruppen |
+| Wer gegen wen | nur Partner eines genehmigten 1:1-Chats (Guardian- und Sheltered-Modus gleich), keine Gruppen. Die Option „Schach herausfordern“ steht trotzdem bei jedem aktiven Mitglied: fehlt der Chat, legt `challengeMember` ihn an (`createDirect` für Aufsicht/Guardian des Gegenübers, sonst Chat-Anfrage `request`); wartet er auf Freigabe, erklärt die App das. Bewusst **keine** Herausforderung vor der Freigabe — sonst erreicht ein Push das Gegenüber (z. B. ein Kind) vor der Zustimmung von Guardian/Aufsicht |
 | Freischaltung | pro Org durch den Admin (`organizations.chessEnabled`, Standard aus) |
 | Sichtbarkeit | **nur die beiden Spieler** sehen die Partie; Eltern/Aufsicht verfolgen den Chat (Hinweise zu Herausforderung und Ergebnis stehen dort) |
 | Spielweise | Fernschach ohne Uhr; Aufgeben, Remis anbieten/annehmen; **kein** Zug zurücknehmen |

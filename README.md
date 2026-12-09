@@ -278,7 +278,7 @@ Die Schritt-für-Schritt-Tour auf der Organisations-Übersicht hebt die wichtigs
 
 ### Schach (Fernschach mit Chat-Partnern)
 - Admins schalten Schach pro Organisation ein (Organisation bearbeiten → **Schach**); dann erscheint der Tab **Schach** neben der Pinnwand
-- Herausfordern im **Mitglieder-Tab** → Mitglied antippen → „♟ Schach herausfordern“ — nur bei einem **genehmigten 1:1-Chat**; Farbe Weiß/Schwarz/Zufall
+- Herausfordern im **Mitglieder-Tab** → Mitglied antippen → „♟ Schach herausfordern“; Farbe Weiß/Schwarz/Zufall. Gespielt wird nur mit **genehmigtem 1:1-Chat** — fehlt er, bietet die App eine Chat-Anfrage an (Admins, Moderatoren und Guardians des Gegenübers bekommen ihn sofort)
 - Fernschach **ohne Uhr**: ziehen, wann man will; mehrere Partien gleichzeitig, auch gegen dieselbe Person
 - Züge per Antippen (Figur, dann Zielfeld), mögliche Züge als Punkte, Umwandlung per Auswahl; der Server prüft jeden Zug
 - Aufgeben, Remis anbieten/annehmen; **kein** Zurücknehmen; Herausforderungen verfallen nach 7 Tagen, höchstens 5 pro Tag

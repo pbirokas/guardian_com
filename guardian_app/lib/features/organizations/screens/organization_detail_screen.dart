@@ -3066,6 +3066,7 @@ class _MemberTile extends StatelessWidget {
 
   bool get _hasActions {
     if (member.uid == currentUid) return true; // eigene Kachel: Benachrichtigungen + Austreten
+    if (org.chessEnabled && member.status == MemberStatus.active) return true;
     final isGuardian = member.guardianUids.contains(currentUid);
     final isMod = !isAdmin &&
         allMembers.where((m) => m.uid == currentUid).firstOrNull?.role ==
@@ -3100,13 +3101,12 @@ class _MemberTile extends StatelessWidget {
             .where((m) => m.uid == currentUid)
             .firstOrNull
             ?.role == OrgRole.moderator;
-    // Schach: nur mit genehmigtem 1:1-Chat (der Server prüft das ebenso).
-    final chessConv = org.chessEnabled && !isOwnTile
-        ? approvedDirectChat(
-            ref.read(orgConversationsProvider(org.id)).value ?? const [],
-            currentUid,
-            member.uid)
-        : null;
+    // Schach: bei jedem aktiven Mitglied anbieten. Fehlt der freigegebene
+    // 1:1-Chat, legt challengeMember ihn an bzw. fragt ihn an — statt die
+    // Option still auszublenden (war für Nutzer nicht nachvollziehbar).
+    final canChess = org.chessEnabled &&
+        !isOwnTile &&
+        member.status == MemberStatus.active;
 
     showModalBottomSheet(
       context: context,
@@ -3114,14 +3114,23 @@ class _MemberTile extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            if (chessConv != null)
+            if (canChess)
               ListTile(
                 leading: const Icon(Icons.extension_outlined),
                 title: Text(l.chessChallengeAction),
                 onTap: () {
                   Navigator.pop(context);
-                  showChessChallengeSheet(context, ref,
-                      convId: chessConv.id, opponentName: member.displayName);
+                  challengeMember(
+                    context,
+                    ref,
+                    orgId: org.id,
+                    myUid: currentUid,
+                    opponentUid: member.uid,
+                    opponentName: member.displayName,
+                    // Wie „Chat starten“: Aufsicht und Guardians bekommen den
+                    // Chat sofort freigegeben (der Server prüft die Rolle).
+                    canStartChatDirectly: isAdmin || isMod || isGuardian,
+                  );
                 },
               ),
             // Eigene Benachrichtigungseinstellungen

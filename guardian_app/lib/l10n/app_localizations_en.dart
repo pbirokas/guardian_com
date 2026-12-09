@@ -1989,6 +1989,35 @@ class AppLocalizationsEn extends AppLocalizations {
   String get chessChallengeAction => '♟ Challenge to chess';
 
   @override
+  String get chessNeedsChatTitle => 'Request a chat first?';
+
+  @override
+  String chessNeedsChatBody(String name) {
+    return 'You can play chess with anyone you have an approved one-to-one chat with. There\'s none with $name yet. Send a chat request? Once the organization approves it, you can challenge $name.';
+  }
+
+  @override
+  String get chessNeedsChatButton => 'Request chat';
+
+  @override
+  String chessChatRequested(String name) {
+    return 'Chat request sent. Once it\'s approved, you can challenge $name.';
+  }
+
+  @override
+  String get chessChatPendingTitle => 'Chat awaiting approval';
+
+  @override
+  String chessChatPendingBody(String name) {
+    return 'Your one-to-one chat hasn\'t been approved yet. Once the organization approves it, you can challenge $name.';
+  }
+
+  @override
+  String chessChatNotApproved(String name) {
+    return 'The chat with $name is archived or rejected. Chess is possible again once it\'s approved.';
+  }
+
+  @override
   String chessChallengeTitle(String name) {
     return 'Game against $name';
   }

@@ -1376,6 +1376,8 @@ const TABLESDB_FUNCTIONS = [
   // Welle 3
   'set-reaction', 'revoke-connection', 'moderate-message', 'mark-as-read', 'org-action', 'process-my-invitations',
   'conversation-action', 'chess-action', 'self-service',
+  // Welle 4
+  'on-new-message', 'sync-conversation-permissions', 'sync-supervisor-team', 'sync-media-acl', 'on-member-guardians-changed',
 ];
 
 function tablesDbGuard() {

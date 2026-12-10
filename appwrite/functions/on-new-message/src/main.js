@@ -1,4 +1,4 @@
-﻿const { Client, Databases, Storage, Query } = require('node-appwrite');
+﻿const { Client, TablesDB, Storage, Query } = require('node-appwrite');
 const { sendToUsers } = require('./fcm');
 
 const DB_ID = 'guardian';
@@ -51,27 +51,27 @@ async function invalidClientSystemMessage(db, message, author) {
   }
   let conv;
   try {
-    conv = await db.getDocument(DB_ID, COL_CONVERSATIONS, message.convId);
+    conv = await db.getRow(DB_ID, COL_CONVERSATIONS, message.convId);
   } catch (_) {
     return 'conversation not found';
   }
   const names = new Map(); // uid → displayName
   let cursor = null;
   for (let i = 0; i < 20; i++) {
-    const page = await db.listDocuments(DB_ID, COL_MEMBERS, [
+    const page = await db.listRows(DB_ID, COL_MEMBERS, [
       Query.equal('orgId', conv.orgId),
       Query.limit(100),
       ...(cursor ? [Query.cursorAfter(cursor)] : []),
     ]);
-    for (const m of page.documents) names.set(m.uid, m.displayName ?? '');
-    if (page.documents.length < 100) break;
-    cursor = page.documents[page.documents.length - 1].$id;
+    for (const m of page.rows) names.set(m.uid, m.displayName ?? '');
+    if (page.rows.length < 100) break;
+    cursor = page.rows[page.rows.length - 1].$id;
   }
   if (!names.has(author)) return 'author not a member';
   // Die App setzt den Namen aus dem eigenen users-Doc; meist = Member-Name.
   const actor = message.systemActorName ?? '';
   if (actor !== names.get(author)) {
-    const user = await db.getDocument(DB_ID, COL_USERS, author).catch(() => null);
+    const user = await db.getRow(DB_ID, COL_USERS, author).catch(() => null);
     if (actor !== (user?.displayName ?? '')) return 'actor name';
   }
   if (![...names.values()].includes(message.systemTargetName ?? '')) return 'target name';
@@ -96,7 +96,7 @@ module.exports = async ({ req, res, log, error }) => {
     .setProject(process.env.APPWRITE_FUNCTION_PROJECT_ID)
     .setKey(process.env.APPWRITE_API_KEY);
 
-  const db = new Databases(client);
+  const db = new TablesDB(client);
 
   const message = req.body;
   if (!message || !message.$id) {
@@ -115,7 +115,7 @@ module.exports = async ({ req, res, log, error }) => {
       const reason = await invalidClientSystemMessage(db, message, author);
       if (reason) {
         log(`Deleting client system message ${message.$id} by ${author}: ${reason}`);
-        await db.deleteDocument(DB_ID, 'chat_messages', message.$id)
+        await db.deleteRow(DB_ID, 'chat_messages', message.$id)
           .catch((e) => error(`Delete ${message.$id} failed: ${e.message}`));
       }
     }
@@ -127,7 +127,7 @@ module.exports = async ({ req, res, log, error }) => {
   // Conversation laden
   let conv;
   try {
-    conv = await db.getDocument(DB_ID, COL_CONVERSATIONS, convId);
+    conv = await db.getRow(DB_ID, COL_CONVERSATIONS, convId);
   } catch (e) {
     error(`Conversation ${convId} error: code=${e.code} msg=${e.message}`);
     return res.empty();
@@ -172,7 +172,7 @@ module.exports = async ({ req, res, log, error }) => {
     : created;
   if (!conv.lastMessageAt || new Date(conv.lastMessageAt) <= new Date(sentAt)) {
     try {
-      await db.updateDocument(DB_ID, COL_CONVERSATIONS, convId, {
+      await db.updateRow(DB_ID, COL_CONVERSATIONS, convId, {
         lastMessage: buildPreview(message),
         lastMessageAt: sentAt,
       });
@@ -197,17 +197,17 @@ module.exports = async ({ req, res, log, error }) => {
       while (true) {
         const queries = [Query.equal('orgId', orgId), Query.limit(500)];
         if (lastId) queries.push(Query.cursorAfter(lastId));
-        const result = await db.listDocuments(DB_ID, COL_MEMBERS, queries);
-        result.documents.forEach((doc) => { map[doc.uid] = doc; });
-        if (result.documents.length < 500) break;
-        lastId = result.documents[result.documents.length - 1].$id;
+        const result = await db.listRows(DB_ID, COL_MEMBERS, queries);
+        result.rows.forEach((doc) => { map[doc.uid] = doc; });
+        if (result.rows.length < 500) break;
+        lastId = result.rows[result.rows.length - 1].$id;
       }
       return map;
     })(),
     // User-Docs parallel laden
     (async () => {
       const snaps = await Promise.all(
-        allUidsToFetch.map((uid) => db.getDocument(DB_ID, COL_USERS, uid).catch(() => null))
+        allUidsToFetch.map((uid) => db.getRow(DB_ID, COL_USERS, uid).catch(() => null))
       );
       const map = {};
       snaps.forEach((snap) => { if (snap) map[snap.$id] = snap; });
@@ -267,7 +267,7 @@ module.exports = async ({ req, res, log, error }) => {
           : {};
         lastAlertMap[convId] = new Date().toISOString();
         try {
-          await db.updateDocument(DB_ID, COL_MEMBERS, memberId, {
+          await db.updateRow(DB_ID, COL_MEMBERS, memberId, {
             lastMessageAlertAtJson: JSON.stringify(lastAlertMap),
           });
         } catch (err) {
@@ -335,7 +335,7 @@ module.exports = async ({ req, res, log, error }) => {
           const guardianMemberId = `${orgId}_${guardianUid}`;
           lastAlertMap[childUid] = new Date().toISOString();
           try {
-            await db.updateDocument(DB_ID, COL_MEMBERS, guardianMemberId, {
+            await db.updateRow(DB_ID, COL_MEMBERS, guardianMemberId, {
               lastChildAlertAtJson: JSON.stringify(lastAlertMap),
             });
           } catch (err) {
@@ -353,7 +353,7 @@ module.exports = async ({ req, res, log, error }) => {
 
   let org;
   try {
-    org = await db.getDocument(DB_ID, COL_ORGANIZATIONS, orgId);
+    org = await db.getRow(DB_ID, COL_ORGANIZATIONS, orgId);
   } catch (_) {
     return res.empty();
   }

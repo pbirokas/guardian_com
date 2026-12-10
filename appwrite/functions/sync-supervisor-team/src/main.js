@@ -1,4 +1,4 @@
-const { Client, Databases, Teams, Query, Permission, Role } = require('node-appwrite');
+const { Client, TablesDB, Teams, Query, Permission, Role } = require('node-appwrite');
 
 const DB_ID = 'guardian';
 const COL_MEMBERS = 'members';
@@ -39,7 +39,7 @@ module.exports = async ({ req, res, log, error }) => {
     .setProject(process.env.APPWRITE_FUNCTION_PROJECT_ID)
     .setKey(process.env.APPWRITE_API_KEY);
 
-  const db = new Databases(client);
+  const db = new TablesDB(client);
   const teams = new Teams(client);
 
   const member = req.body;
@@ -65,7 +65,7 @@ module.exports = async ({ req, res, log, error }) => {
   // deletionStatus und entfernt danach Member-Docs und die Teams org_/sup_)
   // oder ist schon weg → nichts abzugleichen; sonst Rennen mit dem
   // Team-Löschen („Team … could not be found“).
-  const org = await db.getDocument(DB_ID, COL_ORGS, orgId).catch(() => null);
+  const org = await db.getRow(DB_ID, COL_ORGS, orgId).catch(() => null);
   if (!org || org.deletionStatus === 'deleting') {
     log(`Org ${orgId} deleted or being deleted — skipping`);
     return res.empty();
@@ -112,8 +112,8 @@ module.exports = async ({ req, res, log, error }) => {
   do {
     const q = [Query.equal('orgId', orgId), Query.limit(100)];
     if (cursor) q.push(Query.cursorAfter(cursor));
-    const convs = await db.listDocuments(DB_ID, COL_CONVERSATIONS, q);
-    for (const conv of convs.documents) {
+    const convs = await db.listRows(DB_ID, COL_CONVERSATIONS, q);
+    for (const conv of convs.rows) {
       convCount++;
       // Nicht genehmigte Chats: Teilnehmer nicht ins Team (H4, siehe
       // sync-conversation-permissions/isRestricted).
@@ -128,7 +128,7 @@ module.exports = async ({ req, res, log, error }) => {
       await ensureTeam(teams, conv.$id, `Conversation ${conv.$id}`, log);
       await reconcileTeamMembers(teams, conv.$id, desired, log, error);
     }
-    cursor = convs.documents.length === 100 ? convs.documents.at(-1).$id : null;
+    cursor = convs.rows.length === 100 ? convs.rows.at(-1).$id : null;
   } while (cursor);
 
   log(`Propagated supervisor change to ${convCount} conversation(s) in org ${orgId}`);
@@ -149,8 +149,8 @@ async function guardClientCreatedMember(db, member, log, error) {
   if (creator === member.uid && member.$id === `${member.orgId}_${member.uid}` &&
       member.role === 'admin') {
     try {
-      const org = await db.getDocument(DB_ID, COL_ORGS, member.orgId);
-      const others = await db.listDocuments(DB_ID, COL_MEMBERS, [
+      const org = await db.getRow(DB_ID, COL_ORGS, member.orgId);
+      const others = await db.listRows(DB_ID, COL_MEMBERS, [
         Query.equal('orgId', member.orgId),
         Query.notEqual('uid', member.uid),
         Query.limit(1),
@@ -163,7 +163,7 @@ async function guardClientCreatedMember(db, member, log, error) {
 
   if (!legit) {
     try {
-      await db.deleteDocument(DB_ID, COL_MEMBERS, member.$id);
+      await db.deleteRow(DB_ID, COL_MEMBERS, member.$id);
       error(`Guard: deleted client-created member doc ${member.$id} (creator ${creator}, role ${member.role})`);
     } catch (e) {
       error(`Guard: failed to delete ${member.$id}: ${e.message}`);
@@ -173,7 +173,7 @@ async function guardClientCreatedMember(db, member, log, error) {
 
   // Org-Gründer: Felder normalisieren, Schreibrechte entziehen.
   try {
-    await db.updateDocument(DB_ID, COL_MEMBERS, member.$id,
+    await db.updateRow(DB_ID, COL_MEMBERS, member.$id,
       { guardianUids: [], status: 'active' },
       memberDocPerms(member.orgId, member.uid, []));
     member.guardianUids = [];
@@ -187,13 +187,13 @@ async function guardClientCreatedMember(db, member, log, error) {
 }
 
 async function orgSupervisors(db, orgId) {
-  const result = await db.listDocuments(DB_ID, COL_MEMBERS, [
+  const result = await db.listRows(DB_ID, COL_MEMBERS, [
     Query.equal('orgId', orgId),
     Query.equal('role', ['admin', 'moderator']),
     Query.limit(200),
   ]);
   // Nur aktive — sup_ ist jetzt auch ACL-Team (Audit-Log).
-  return result.documents
+  return result.rows
     .filter((d) => (d.status ?? 'active') === 'active')
     .map((d) => d.uid)
     .filter(Boolean);
@@ -269,7 +269,7 @@ async function syncOrgAccess(db, teams, member, event, log, error) {
     if (!deleted) {
       const desired = memberDocPerms(orgId, uid, member.guardianUids ?? []);
       if (!samePerms(member.$permissions ?? [], desired)) {
-        await db.updateDocument(DB_ID, COL_MEMBERS, member.$id, {}, desired);
+        await db.updateRow(DB_ID, COL_MEMBERS, member.$id, {}, desired);
         log(`Member ${member.$id}: ACL updated`);
       }
     }
@@ -277,9 +277,9 @@ async function syncOrgAccess(db, teams, member, event, log, error) {
     // Org-Doc nur bei create/delete prüfen (häufige Member-Updates wie
     // Benachrichtigungs-Zeitstempel sollen keinen Extra-Lesezugriff kosten).
     if (event.endsWith('.create') || deleted) {
-      const org = await db.getDocument(DB_ID, COL_ORGS, orgId).catch(() => null);
+      const org = await db.getRow(DB_ID, COL_ORGS, orgId).catch(() => null);
       if (org && !samePerms(org.$permissions ?? [], orgDocPerms(orgId))) {
-        await db.updateDocument(DB_ID, COL_ORGS, orgId, {}, orgDocPerms(orgId));
+        await db.updateRow(DB_ID, COL_ORGS, orgId, {}, orgDocPerms(orgId));
         log(`Org ${orgId}: ACL updated`);
       }
     }
@@ -320,8 +320,8 @@ async function rejoinConversationTeams(db, teams, member, log, error) {
       do {
         const q = [Query.equal('orgId', orgId), Query.contains(field, [uid]), Query.limit(100)];
         if (cursor) q.push(Query.cursorAfter(cursor));
-        const convs = await db.listDocuments(DB_ID, COL_CONVERSATIONS, q);
-        for (const conv of convs.documents) {
+        const convs = await db.listRows(DB_ID, COL_CONVERSATIONS, q);
+        for (const conv of convs.rows) {
           const restricted = conv.status === 'pending' || conv.status === 'rejected';
           if (field === 'participantUids' && restricted) continue;
           try {
@@ -332,7 +332,7 @@ async function rejoinConversationTeams(db, teams, member, log, error) {
             if (e.code !== 409 && e.code !== 404) error(`Team ${conv.$id}: re-add ${uid} failed: ${e.message}`);
           }
         }
-        cursor = convs.documents.length === 100 ? convs.documents.at(-1).$id : null;
+        cursor = convs.rows.length === 100 ? convs.rows.at(-1).$id : null;
       } while (cursor);
     } catch (e) {
       error(`rejoinConversationTeams ${member.$id} (${field}): ${e.message}`);
@@ -347,11 +347,11 @@ async function activeMemberUids(db, orgId) {
   do {
     const q = [Query.equal('orgId', orgId), Query.limit(100)];
     if (cursor) q.push(Query.cursorAfter(cursor));
-    const page = await db.listDocuments(DB_ID, COL_MEMBERS, q);
-    for (const m of page.documents) {
+    const page = await db.listRows(DB_ID, COL_MEMBERS, q);
+    for (const m of page.rows) {
       if (m.uid && (m.status ?? 'active') === 'active') out.add(m.uid);
     }
-    cursor = page.documents.length === 100 ? page.documents.at(-1).$id : null;
+    cursor = page.rows.length === 100 ? page.rows.at(-1).$id : null;
   } while (cursor);
   return out;
 }

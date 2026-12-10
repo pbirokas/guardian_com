@@ -1,4 +1,4 @@
-﻿const { Client, Databases, Query } = require('node-appwrite');
+﻿const { Client, TablesDB, Query } = require('node-appwrite');
 
 const DB_ID = 'guardian';
 const COL_MEMBERS = 'members';
@@ -10,7 +10,7 @@ module.exports = async ({ req, res, log, error }) => {
     .setProject(process.env.APPWRITE_FUNCTION_PROJECT_ID)
     .setKey(process.env.APPWRITE_API_KEY);
 
-  const db = new Databases(client);
+  const db = new TablesDB(client);
 
   // Appwrite liefert nur den After-State — kein Before-After-Vergleich möglich.
   // Stattdessen: guardianUids für alle betroffenen Conversations neu berechnen.
@@ -29,7 +29,7 @@ module.exports = async ({ req, res, log, error }) => {
   }
 
   // Alle Conversations finden wo dieses Mitglied Teilnehmer ist
-  const convsResult = await db.listDocuments(DB_ID, COL_CONVERSATIONS, [
+  const convsResult = await db.listRows(DB_ID, COL_CONVERSATIONS, [
     Query.equal('orgId', orgId),
     Query.contains('participantUids', memberUid),
     Query.limit(100),
@@ -42,17 +42,17 @@ module.exports = async ({ req, res, log, error }) => {
 
   log(`Found ${convsResult.total} conversation(s) for member ${memberUid}`);
 
-  for (const conv of convsResult.documents) {
+  for (const conv of convsResult.rows) {
     const participantUids = conv.participantUids ?? [];
 
     // Alle Member-Docs der Teilnehmer laden
     const memberDocs = await Promise.all(
       participantUids.map((uid) =>
-        db.listDocuments(DB_ID, COL_MEMBERS, [
+        db.listRows(DB_ID, COL_MEMBERS, [
           Query.equal('orgId', orgId),
           Query.equal('uid', uid),
           Query.limit(1),
-        ]).then((r) => r.documents[0] ?? null)
+        ]).then((r) => r.rows[0] ?? null)
       )
     );
 
@@ -76,7 +76,7 @@ module.exports = async ({ req, res, log, error }) => {
     }
 
     try {
-      await db.updateDocument(DB_ID, COL_CONVERSATIONS, conv.$id, {
+      await db.updateRow(DB_ID, COL_CONVERSATIONS, conv.$id, {
         guardianUids: recomputedGuardianUids,
       });
       log(`Conv ${conv.$id}: guardianUids updated to [${recomputedGuardianUids.join(', ')}]`);

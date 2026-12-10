@@ -1,4 +1,4 @@
-const { Client, Databases, Storage, Query } = require('node-appwrite');
+const { Client, TablesDB, Storage, Query } = require('node-appwrite');
 const { syncProfilePhoto } = require('./media-acl');
 
 /**
@@ -37,7 +37,7 @@ module.exports = async ({ req, res, log, error }) => {
 
   try {
     const result = await syncProfilePhoto({
-      db: new Databases(client),
+      db: new TablesDB(client),
       storage: new Storage(client),
       Query,
       uid,

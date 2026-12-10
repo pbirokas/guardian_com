@@ -1,6 +1,6 @@
 const {
   Client,
-  Databases,
+  TablesDB,
   Teams,
   Permission,
   Role,
@@ -36,7 +36,7 @@ module.exports = async ({ req, res, log, error }) => {
     .setProject(process.env.APPWRITE_FUNCTION_PROJECT_ID)
     .setKey(process.env.APPWRITE_API_KEY);
 
-  const db = new Databases(client);
+  const db = new TablesDB(client);
   const teams = new Teams(client);
 
   const conv = req.body;
@@ -85,7 +85,7 @@ module.exports = async ({ req, res, log, error }) => {
     const verdict = await validateClientCreate(db, conv, creator, members, supervisorUids, log);
     if (verdict === 'delete') {
       try {
-        await db.deleteDocument(DB_ID, COL_CONVERSATIONS, convId);
+        await db.deleteRow(DB_ID, COL_CONVERSATIONS, convId);
         log(`Conv ${convId}: client-created by ${creator} without permission → deleted`);
       } catch (e) {
         error(`Conv ${convId}: failed to delete invalid conv: ${e.message}`);
@@ -121,7 +121,7 @@ module.exports = async ({ req, res, log, error }) => {
   const permsOk = samePerms(conv.$permissions ?? [], desiredPerms);
   if (!permsOk || Object.keys(fix).length > 0) {
     try {
-      await db.updateDocument(DB_ID, COL_CONVERSATIONS, convId, fix, desiredPerms);
+      await db.updateRow(DB_ID, COL_CONVERSATIONS, convId, fix, desiredPerms);
       log(`Conv ${convId}: updated (perms=${!permsOk}, fields=${Object.keys(fix).join(',') || '-'})`);
     } catch (e) {
       error(`Conv ${convId}: failed to update: ${e.message}`);
@@ -168,7 +168,7 @@ async function validateClientCreate(db, conv, creator, members, supervisorUids, 
   if (conv.requestedBy !== creator) fix.requestedBy = creator;
 
   let org = null;
-  try { org = await db.getDocument(DB_ID, COL_ORGS, conv.orgId); } catch (_) { /* egal */ }
+  try { org = await db.getRow(DB_ID, COL_ORGS, conv.orgId); } catch (_) { /* egal */ }
   if (org && conv.orgAdminUid !== org.adminUid) fix.orgAdminUid = org.adminUid;
   // Nur Supervisoren laut Member-Docs, nie org.adminUid (client-beschreibbar).
   const canApprove = [...new Set(supervisorUids)].filter(Boolean);
@@ -192,7 +192,7 @@ async function validateClientCreate(db, conv, creator, members, supervisorUids, 
 
 async function getMember(db, orgId, uid) {
   try {
-    const m = await db.getDocument(DB_ID, COL_MEMBERS, `${orgId}_${uid}`);
+    const m = await db.getRow(DB_ID, COL_MEMBERS, `${orgId}_${uid}`);
     return m.orgId === orgId && m.uid === uid ? m : null;
   } catch (_) {
     return null;
@@ -204,12 +204,12 @@ async function loadMembers(db, orgId, uids) {
   const map = {};
   const list = [...new Set(uids)].filter(Boolean);
   for (let i = 0; i < list.length; i += 100) {
-    const r = await db.listDocuments(DB_ID, COL_MEMBERS, [
+    const r = await db.listRows(DB_ID, COL_MEMBERS, [
       Query.equal('orgId', orgId),
       Query.equal('uid', list.slice(i, i + 100)),
       Query.limit(100),
     ]);
-    for (const d of r.documents) map[d.uid] = d;
+    for (const d of r.rows) map[d.uid] = d;
   }
   return map;
 }
@@ -221,12 +221,12 @@ function sameSet(a, b) {
 }
 
 async function orgSupervisors(db, orgId) {
-  const result = await db.listDocuments(DB_ID, COL_MEMBERS, [
+  const result = await db.listRows(DB_ID, COL_MEMBERS, [
     Query.equal('orgId', orgId),
     Query.equal('role', ['admin', 'moderator']),
     Query.limit(200),
   ]);
-  return result.documents.map((d) => d.uid).filter(Boolean);
+  return result.rows.map((d) => d.uid).filter(Boolean);
 }
 
 // Nur Lesen: alle Schreibzugriffe laufen über `conversation-action` bzw.

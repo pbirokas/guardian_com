@@ -84,10 +84,10 @@ async function loadMemberDocs(db, Query, dbId, uid) {
   for (;;) {
     const qs = [Query.equal('uid', uid), Query.limit(100)];
     if (cursor) qs.push(Query.cursorAfter(cursor));
-    const page = await db.listDocuments(dbId, 'members', qs);
-    out.push(...page.documents);
-    if (page.documents.length < 100) return out;
-    cursor = page.documents[page.documents.length - 1].$id;
+    const page = await db.listRows(dbId, 'members', qs);
+    out.push(...page.rows);
+    if (page.rows.length < 100) return out;
+    cursor = page.rows[page.rows.length - 1].$id;
   }
 }
 
@@ -98,7 +98,7 @@ async function loadMemberDocs(db, Query, dbId, uid) {
 async function syncProfilePhoto({ db, storage, Query, dbId = 'guardian', uid, log = () => {} }) {
   let user;
   try {
-    user = await db.getDocument(dbId, 'users', uid);
+    user = await db.getRow(dbId, 'users', uid);
   } catch (e) {
     if (e?.code === 404) return 'missing';
     throw e;

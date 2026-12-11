@@ -36,7 +36,7 @@ import { config } from 'dotenv';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { Client, Databases, Storage, Query } from 'node-appwrite';
+import { Client, TablesDB, Storage, Query } from 'node-appwrite';
 
 export const BUCKET_MEDIA = '6a02e524000954c9f1de';
 const DB_ID = 'guardian';
@@ -117,7 +117,7 @@ async function main() {
     .setEndpoint(process.env.APPWRITE_ENDPOINT)
     .setProject(projectId)
     .setKey(process.env.APPWRITE_API_KEY);
-  const db = new Databases(client);
+  const db = new TablesDB(client);
   const storage = new Storage(client);
 
   async function eachPage(list, fn) {
@@ -126,7 +126,7 @@ async function main() {
       const q = [Query.limit(100)];
       if (cursor) q.push(Query.cursorAfter(cursor));
       const page = await list(q);
-      const items = page.documents ?? page.files;
+      const items = page.rows ?? page.files;
       for (const item of items) fn(item);
       cursor = items.length === 100 ? items.at(-1).$id : null;
     } while (cursor);
@@ -141,7 +141,7 @@ async function main() {
   const referenced = new Set();
   for (const col of REFERENCE_COLLECTIONS) {
     let docs = 0; let refs = 0;
-    await eachPage((q) => db.listDocuments(DB_ID, col, q), (doc) => {
+    await eachPage((q) => db.listRows(DB_ID, col, q), (doc) => {
       docs++;
       for (const id of extractFileIds(doc)) { referenced.add(id); refs++; }
     });

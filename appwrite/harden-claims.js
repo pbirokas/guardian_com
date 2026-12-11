@@ -26,7 +26,7 @@ import { config } from 'dotenv';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { Client, Databases, Permission, Role, Query } from 'node-appwrite';
+import { Client, TablesDB, Permission, Role, Query } from 'node-appwrite';
 
 config();
 
@@ -46,7 +46,7 @@ if (confirmArg !== undefined && !CONFIRMED) {
   process.exit(1);
 }
 
-const db = new Databases(new Client()
+const db = new TablesDB(new Client()
   .setEndpoint(process.env.APPWRITE_ENDPOINT)
   .setProject(projectId)
   .setKey(process.env.APPWRITE_API_KEY));
@@ -72,7 +72,7 @@ async function main() {
     if (backup.projectId !== projectId) throw new Error(`Backup gehört zu ${backup.projectId}`);
     for (const e of backup.entries) {
       console.log(`  ↩ ${e.id}`);
-      if (!DRY) await db.updateDocument(DB_ID, COL, e.id, {}, e.permissions);
+      if (!DRY) await db.updateRow(DB_ID, COL, e.id, {}, e.permissions);
     }
     return;
   }
@@ -84,8 +84,8 @@ async function main() {
   for (;;) {
     const q = [Query.limit(100)];
     if (cursor) q.push(Query.cursorAfter(cursor));
-    const page = await db.listDocuments(DB_ID, COL, q);
-    for (const c of page.documents) {
+    const page = await db.listRows(DB_ID, COL, q);
+    for (const c of page.rows) {
       total++;
       if (!c.fromUid || !c.toUid) { broken.push(c); continue; }
       const want = desiredPerms(c);
@@ -97,8 +97,8 @@ async function main() {
         plan.push({ id: c.$id, status: c.status, from: c.$permissions ?? [], to: want, data });
       }
     }
-    if (page.documents.length < 100) break;
-    cursor = page.documents.at(-1).$id;
+    if (page.rows.length < 100) break;
+    cursor = page.rows.at(-1).$id;
   }
 
   console.log(`${total} Claims geprüft, ${plan.length} abweichend, ${broken.length} ohne fromUid/toUid`);
@@ -123,7 +123,7 @@ async function main() {
   let ok = 0;
   for (const p of plan) {
     try {
-      await db.updateDocument(DB_ID, COL, p.id, p.data, p.to);
+      await db.updateRow(DB_ID, COL, p.id, p.data, p.to);
       ok++;
     } catch (e) {
       console.error(`✗ ${p.id}: ${e.message}`);

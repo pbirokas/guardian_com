@@ -1,7 +1,8 @@
 /**
  * Nur lesender Abgleich der Antwortformen, die die Functions vom SDK bekommen.
  *
- * Ruft je einen kleinen List-/Get-Aufruf für Documents, Attribute, Teams/Memberships,
+ * Ruft je einen kleinen List-/Get-Aufruf für Documents, Attribute, TablesDB-Rows/Columns
+ * (falls das SDK TablesDB kennt), Teams/Memberships,
  * Functions/Executions, Users und Storage-Files auf und gibt pro Antwort nur die
  * Feldnamen mit JS-Typ aus (keine Werte — Member-/User-Docs enthalten Personendaten).
  * Schreibt nichts.
@@ -75,6 +76,23 @@ const attrs = await check('databases.listAttributes(members)', () => db.listAttr
 if (attrs) {
   out.results['attributes: bigint-Felder'] = attrs.attributes.flatMap((a) =>
     Object.entries(a).filter(([, v]) => typeof v === 'bigint').map(([k]) => `${a.key}.${k}`));
+}
+
+// Seit 2026-12 nutzen alle Functions TablesDB (docs/ops/functions-tablesdb.md): dieselben Abfragen
+// über die Zeilen-API. Nur bei SDKs mit TablesDB, damit --sdk=<ältere Version> weiter läuft.
+if (sdk.TablesDB) {
+  const tdb = new sdk.TablesDB(client);
+  const rows = await check('tablesdb.listRows(members)',
+    () => tdb.listRows(DB_ID, 'members', [Query.limit(1)]), 'rows');
+  const rowId = rows?.rows?.[0]?.$id;
+  if (rowId) await check('tablesdb.getRow(members)', () => tdb.getRow(DB_ID, 'members', rowId));
+  await check('tablesdb.listRows(conversations, orderDesc)',
+    () => tdb.listRows(DB_ID, 'conversations', [Query.orderDesc('$createdAt'), Query.limit(1)]), 'rows');
+  const cols = await check('tablesdb.listColumns(members)', () => tdb.listColumns(DB_ID, 'members'), 'columns');
+  if (cols) {
+    out.results['columns: bigint-Felder'] = cols.columns.flatMap((a) =>
+      Object.entries(a).filter(([, v]) => typeof v === 'bigint').map(([k]) => `${a.key}.${k}`));
+  }
 }
 
 const teamList = await check('teams.list', () => teams.list([Query.limit(1)]), 'teams');

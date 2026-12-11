@@ -37,7 +37,7 @@ import { config } from 'dotenv';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { Client, Databases, Permission, Role, Query } from 'node-appwrite';
+import { Client, TablesDB, Permission, Role, Query } from 'node-appwrite';
 
 config();
 
@@ -64,7 +64,7 @@ const client = new Client()
   .setEndpoint(process.env.APPWRITE_ENDPOINT)
   .setProject(projectId)
   .setKey(process.env.APPWRITE_API_KEY);
-const db = new Databases(client);
+const db = new TablesDB(client);
 
 function samePerms(a, b) {
   if ((a?.length ?? 0) !== b.length) return false;
@@ -124,10 +124,10 @@ async function eachDocument(col, fn) {
   for (;;) {
     const q = [Query.limit(100)];
     if (cursor) q.push(Query.cursorAfter(cursor));
-    const page = await db.listDocuments(DB_ID, col, q);
-    for (const d of page.documents) await fn(d);
-    if (page.documents.length < 100) break;
-    cursor = page.documents[page.documents.length - 1].$id;
+    const page = await db.listRows(DB_ID, col, q);
+    for (const d of page.rows) await fn(d);
+    if (page.rows.length < 100) break;
+    cursor = page.rows[page.rows.length - 1].$id;
   }
 }
 
@@ -140,7 +140,7 @@ async function rollback(file) {
   console.log(`Rollback aus ${file}: ${backup.entries.length} Docs (${DRY ? 'DRY RUN' : 'LIVE'})`);
   for (const e of backup.entries) {
     console.log(`  ${e.col}/${e.id}`);
-    if (!DRY) await db.updateDocument(DB_ID, e.col, e.id, {}, e.permissions);
+    if (!DRY) await db.updateRow(DB_ID, e.col, e.id, {}, e.permissions);
   }
 }
 
@@ -207,7 +207,7 @@ async function main() {
   let ok = 0;
   for (const p of plan) {
     try {
-      await db.updateDocument(DB_ID, p.col, p.id, {}, p.to);
+      await db.updateRow(DB_ID, p.col, p.id, {}, p.to);
       ok++;
     } catch (e) {
       console.error(`✗ ${p.col}/${p.id}: ${e.message}`);
@@ -219,7 +219,7 @@ async function main() {
     let inv = 0;
     for (const f of flagged.filter((x) => x.doc.status === 'pending')) {
       try {
-        await db.updateDocument(DB_ID, f.col, f.doc.$id, { status: 'invalid' });
+        await db.updateRow(DB_ID, f.col, f.doc.$id, { status: 'invalid' });
         inv++;
       } catch (e) {
         console.error(`✗ invalidate ${f.col}/${f.doc.$id}: ${e.message}`);

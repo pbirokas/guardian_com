@@ -44,7 +44,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { Client, Databases, Storage, Teams, Query } from 'node-appwrite';
+import { Client, TablesDB, Storage, Teams, Query } from 'node-appwrite';
 
 const require = createRequire(import.meta.url);
 const acl = require('./functions/sync-media-acl/src/media-acl.js');
@@ -90,7 +90,7 @@ const client = new Client()
   .setEndpoint(process.env.APPWRITE_ENDPOINT)
   .setProject(projectId)
   .setKey(process.env.APPWRITE_API_KEY);
-const db = new Databases(client);
+const db = new TablesDB(client);
 const storage = new Storage(client);
 const teams = new Teams(client);
 
@@ -102,12 +102,12 @@ async function eachPage(list, fn) {
     const q = [Query.limit(100)];
     if (cursor) q.push(Query.cursorAfter(cursor));
     const page = await list(q);
-    const items = page.documents ?? page.files;
+    const items = page.rows ?? page.files;
     for (const item of items) await fn(item);
     cursor = items.length === 100 ? items.at(-1).$id : null;
   } while (cursor);
 }
-const eachDocument = (col, fn) => eachPage((q) => db.listDocuments(DB_ID, col, q), fn);
+const eachDocument = (col, fn) => eachPage((q) => db.listRows(DB_ID, col, q), fn);
 const eachFile = (fn) => eachPage((q) => storage.listFiles(BUCKET, q), fn);
 
 /** Autor einer Nachricht laut ACL (wie on-new-message), sonst senderUid nicht vertrauen. */

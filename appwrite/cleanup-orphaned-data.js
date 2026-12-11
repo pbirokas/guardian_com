@@ -16,7 +16,7 @@
  */
 
 import { config } from 'dotenv';
-import { Client, Databases, Storage, Query } from 'node-appwrite';
+import { Client, TablesDB, Storage, Query } from 'node-appwrite';
 
 config();
 
@@ -43,7 +43,7 @@ const client = new Client()
   .setProject(process.env.APPWRITE_PROJECT_ID)
   .setKey(process.env.APPWRITE_API_KEY);
 
-const db      = new Databases(client);
+const db      = new TablesDB(client);
 const storage = new Storage(client);
 
 const DB_ID          = 'guardian';
@@ -75,7 +75,7 @@ async function* listAll(col, queries = []) {
   while (true) {
     const q = [...queries, Query.limit(100)];
     if (cursor) q.push(Query.cursorAfter(cursor));
-    const { documents } = await db.listDocuments(DB_ID, col, q);
+    const { rows: documents } = await db.listRows(DB_ID, col, q);
     for (const doc of documents) yield doc;
     if (documents.length < 100) break;
     cursor = documents[documents.length - 1].$id;
@@ -85,7 +85,7 @@ async function* listAll(col, queries = []) {
 async function deleteDoc(col, id) {
   inc(col);
   if (DRY_RUN) return;
-  await db.deleteDocument(DB_ID, col, id);
+  await db.deleteRow(DB_ID, col, id);
 }
 
 async function deleteBatch(col, queries) {
@@ -198,7 +198,7 @@ async function main() {
     for await (const org of listAll(COL_ORGS, [Query.equal('deletionStatus', 'deleting')])) {
       console.log(`  [organizations] ${org.$id} — halbgelöscht, wird entfernt`);
       inc(COL_ORGS);
-      await db.deleteDocument(DB_ID, COL_ORGS, org.$id);
+      await db.deleteRow(DB_ID, COL_ORGS, org.$id);
     }
   }
 

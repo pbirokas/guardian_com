@@ -6,7 +6,7 @@
  */
 
 import { config } from 'dotenv';
-import { Client, Databases, IndexType } from 'node-appwrite';
+import { Client, TablesDB, TablesDBIndexType } from 'node-appwrite';
 
 config();
 
@@ -17,14 +17,14 @@ const client = new Client()
   .setProject(process.env.APPWRITE_PROJECT_ID)
   .setKey(process.env.APPWRITE_API_KEY);
 
-const db = new Databases(client);
+const db = new TablesDB(client);
 const DB_ID = 'guardian';
 
 const INDEXES_TO_ADD = [
   {
     collectionId: 'announcements',
     key: 'eventEndDate_idx',
-    type: IndexType.Key,
+    type: TablesDBIndexType.Key,
     attributes: ['eventEndDate'],
     orders: ['ASC'],
   },
@@ -39,7 +39,7 @@ async function main() {
 
     // Prüfen ob Index bereits existiert
     try {
-      const col = await db.getCollection(DB_ID, idx.collectionId);
+      const col = await db.getTable(DB_ID, idx.collectionId);
       const exists = col.indexes.some((i) => i.key === idx.key);
       if (exists) {
         console.log(`  ✓ ${label}: already exists — skipping`);

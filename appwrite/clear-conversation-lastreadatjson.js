@@ -18,7 +18,7 @@
  */
 
 import { config } from 'dotenv';
-import { Client, Databases, Query } from 'node-appwrite';
+import { Client, TablesDB, Query } from 'node-appwrite';
 
 config();
 
@@ -43,7 +43,7 @@ const client = new Client()
   .setProject(process.env.APPWRITE_PROJECT_ID)
   .setKey(process.env.APPWRITE_API_KEY);
 
-const db = new Databases(client);
+const db = new TablesDB(client);
 const DB_ID     = 'guardian';
 const COL_CONVS = 'conversations';
 const PAGE_SIZE = 100;
@@ -60,9 +60,9 @@ async function main() {
   while (true) {
     const queries = [Query.limit(PAGE_SIZE)];
     if (cursor) queries.push(Query.cursorAfter(cursor));
-    const page = await db.listDocuments(DB_ID, COL_CONVS, queries);
+    const page = await db.listRows(DB_ID, COL_CONVS, queries);
 
-    for (const doc of page.documents) {
+    for (const doc of page.rows) {
       checked++;
       const val = doc.lastReadAtJson;
       const len = typeof val === 'string' ? val.length : 0;
@@ -70,13 +70,13 @@ async function main() {
       if (len > maxLen) maxLen = len;
       console.log(`CLEAR ${doc.$id} (lastReadAtJson: ${len} Zeichen)`);
       if (!DRY_RUN) {
-        await db.updateDocument(DB_ID, COL_CONVS, doc.$id, { lastReadAtJson: null });
+        await db.updateRow(DB_ID, COL_CONVS, doc.$id, { lastReadAtJson: null });
       }
       cleared++;
     }
 
-    if (page.documents.length < PAGE_SIZE) break;
-    cursor = page.documents[page.documents.length - 1].$id;
+    if (page.rows.length < PAGE_SIZE) break;
+    cursor = page.rows[page.rows.length - 1].$id;
   }
 
   console.log(`\n✅ ${DRY_RUN ? 'Dry-run' : 'Cleanup'} abgeschlossen.`);

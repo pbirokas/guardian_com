@@ -22,7 +22,7 @@
  */
 
 import { config } from 'dotenv';
-import { Client, Databases, Teams, Permission, Role, Query } from 'node-appwrite';
+import { Client, TablesDB, Teams, Permission, Role, Query } from 'node-appwrite';
 
 config();
 
@@ -45,18 +45,18 @@ const client = new Client()
   .setEndpoint(process.env.APPWRITE_ENDPOINT)
   .setProject(projectId)
   .setKey(process.env.APPWRITE_API_KEY);
-const db = new Databases(client);
+const db = new TablesDB(client);
 const teams = new Teams(client);
 
 const supervisorCache = new Map();
 async function orgSupervisors(orgId) {
   if (!supervisorCache.has(orgId)) {
-    const r = await db.listDocuments(DB_ID, COL_MEMBERS, [
+    const r = await db.listRows(DB_ID, COL_MEMBERS, [
       Query.equal('orgId', orgId),
       Query.equal('role', ['admin', 'moderator']),
       Query.limit(200),
     ]);
-    supervisorCache.set(orgId, r.documents.map((d) => d.uid).filter(Boolean));
+    supervisorCache.set(orgId, r.rows.map((d) => d.uid).filter(Boolean));
   }
   return supervisorCache.get(orgId);
 }
@@ -93,8 +93,8 @@ async function main() {
   do {
     const q = [Query.equal('status', ['pending', 'rejected']), Query.limit(100)];
     if (cursor) q.push(Query.cursorAfter(cursor));
-    const page = await db.listDocuments(DB_ID, COL_CONVERSATIONS, q);
-    for (const conv of page.documents) {
+    const page = await db.listRows(DB_ID, COL_CONVERSATIONS, q);
+    for (const conv of page.rows) {
       total++;
       const participants = [...new Set(conv.participantUids ?? [])].filter(Boolean);
       const supervisors = await orgSupervisors(conv.orgId);
@@ -119,7 +119,7 @@ async function main() {
       if (remove.length === 0 && add.length === 0 && permsOk) continue;
 
       changed++;
-      const msgs = await db.listDocuments(DB_ID, COL_MESSAGES, [Query.equal('convId', conv.$id), Query.limit(1)]);
+      const msgs = await db.listRows(DB_ID, COL_MESSAGES, [Query.equal('convId', conv.$id), Query.limit(1)]);
       console.log(`  ~ ${conv.$id} (${conv.status}, ${conv.isGroup ? 'Gruppe' : 'direkt'}, ` +
         `${msgs.total} Nachricht(en), angelegt ${conv.createdAt ?? conv.$createdAt})`);
       if (remove.length) console.log(`      Team −: ${remove.map((m) => m.userId).join(', ')}`);
@@ -143,13 +143,13 @@ async function main() {
       }
       if (!permsOk) {
         try {
-          await db.updateDocument(DB_ID, COL_CONVERSATIONS, conv.$id, {}, desiredPerms);
+          await db.updateRow(DB_ID, COL_CONVERSATIONS, conv.$id, {}, desiredPerms);
         } catch (e) {
           console.error(`      ✗ ACL: ${e.message}`);
         }
       }
     }
-    cursor = page.documents.length === 100 ? page.documents.at(-1).$id : null;
+    cursor = page.rows.length === 100 ? page.rows.at(-1).$id : null;
   } while (cursor);
 
   console.log(`\nNicht genehmigte Chats: ${total}  geändert: ${changed}`);

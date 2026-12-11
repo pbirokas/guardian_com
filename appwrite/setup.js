@@ -105,7 +105,8 @@ async function idx(col, key, type, attributes, orders = []) {
     await db.createIndex(DB_ID, col, key, type, attributes, orders);
     console.log(`  ✓ Index: ${col}.${key}`);
   } catch (e) {
-    if (e.code === 409 || (e.code === 400 && e.type === 'index_invalid')) return;
+    // 400: Array-Feld nicht indexierbar oder gleicher Index unter anderem Namen (Databases: index_invalid, TablesDB: column_index_invalid)
+    if (e.code === 409 || (e.code === 400 && ['index_invalid', 'column_index_invalid'].includes(e.type))) return;
     throw e;
   }
 }
@@ -595,4 +596,4 @@ async function main() {
   console.log('  3. Migrations-Skript ausführen: node migrate.js');
 }
 
-main().catch(console.error);
+main().catch((e) => { console.error(e); process.exitCode = 1; });

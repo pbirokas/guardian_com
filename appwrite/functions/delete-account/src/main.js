@@ -52,7 +52,7 @@
  *    verifiedParentUids der Kinder entfernt (relevant beim Löschen durch Eltern).
  */
 
-const { Client, Databases, Users, Storage, Functions, Query } = require('node-appwrite');
+const { Client, TablesDB, Users, Storage, Functions, Query } = require('node-appwrite');
 const { sendToUsers } = require('./fcm');
 
 const FUNCTION_ID = 'delete-account';
@@ -90,7 +90,7 @@ module.exports = async ({ req, res, log, error }) => {
     .setProject(process.env.APPWRITE_FUNCTION_PROJECT_ID)
     .setKey(process.env.APPWRITE_API_KEY);
   const ctx = {
-    db: new Databases(client),
+    db: new TablesDB(client),
     users: new Users(client),
     storage: new Storage(client),
     functions: new Functions(client),
@@ -138,7 +138,7 @@ module.exports = async ({ req, res, log, error }) => {
           await runDeletion(ctx, callerId, { force: true });
           return res.json({ ok: true, started: true });
         }
-        await ctx.db.updateDocument(DB_ID, COL.users, callerId, {
+        await ctx.db.updateRow(DB_ID, COL.users, callerId, {
           deletionStatus: 'deleting',
           deletionRequestedAt: new Date().toISOString(),
           deletionRequestedBy: null,
@@ -167,7 +167,7 @@ module.exports = async ({ req, res, log, error }) => {
       if (child.deletionStatus !== 'deleting') {
         const blockers = await findBlockers(ctx, childUid, child, { parentUid: callerId });
         if (blockers.length > 0) return res.json({ error: 'blocked', blockers }, 409);
-        await ctx.db.updateDocument(DB_ID, COL.users, childUid, {
+        await ctx.db.updateRow(DB_ID, COL.users, childUid, {
           deletionStatus: 'deleting',
           deletionRequestedAt: new Date().toISOString(),
           deletionRequestedBy: callerId,
@@ -228,7 +228,7 @@ async function adminOrgs(ctx, uid) {
   for (const id of ids) {
     const org = await getOrNull(db, COL.orgs, id);
     if (!org) continue;
-    const { documents } = await db.listDocuments(DB_ID, COL.members, [
+    const { rows: documents } = await db.listRows(DB_ID, COL.members, [
       Query.equal('orgId', id), Query.notEqual('uid', uid), Query.limit(PAGE),
     ]);
     const others = documents.filter((m) => m.uid !== uid);
@@ -279,13 +279,13 @@ async function runDeletion(ctx, uid, { force = false } = {}) {
     log(`run: ${uid} not marked for deletion — skipped`);
     return;
   }
-  if (user) await db.updateDocument(DB_ID, COL.users, uid, { deletionRunAt: new Date().toISOString() });
+  if (user) await db.updateRow(DB_ID, COL.users, uid, { deletionRunAt: new Date().toISOString() });
 
   // Sperren erneut prüfen: zwischen 'start' und Lauf kann jemand einer Org
   // beigetreten sein. Dann nichts weiter löschen und den Status zurücksetzen.
   const blockers = await findBlockers(ctx, uid, user, { parentUid: user?.deletionRequestedBy });
   if (blockers.length > 0) {
-    if (user) await db.updateDocument(DB_ID, COL.users, uid, { deletionStatus: 'blocked' });
+    if (user) await db.updateRow(DB_ID, COL.users, uid, { deletionStatus: 'blocked' });
     log(`run: ${uid} blocked (${blockers.map((b) => b.code).join(',')})`);
     return;
   }
@@ -351,7 +351,7 @@ async function deleteEverything(ctx, uid, user) {
     if (parentUids.length === 0 && (c.status ?? 'pending') === 'pending') {
       await del(db, COL.consents, c.$id);
     } else {
-      await db.updateDocument(DB_ID, COL.consents, c.$id, { parentUids });
+      await db.updateRow(DB_ID, COL.consents, c.$id, { parentUids });
     }
   });
 
@@ -364,7 +364,7 @@ async function deleteEverything(ctx, uid, user) {
     await del(db, COL.members, m.$id);
     const org = await getOrNull(db, COL.orgs, m.orgId);
     if (org && (org.memberUids ?? []).includes(uid)) {
-      await db.updateDocument(DB_ID, COL.orgs, org.$id, {
+      await db.updateRow(DB_ID, COL.orgs, org.$id, {
         memberUids: org.memberUids.filter((u) => u !== uid),
       });
     }
@@ -396,7 +396,7 @@ async function unlinkRelatives(ctx, uid, user) {
       if (other === uid) continue;
       const doc = await getOrNull(db, COL.users, other);
       if (!doc || !(doc[field] ?? []).includes(uid)) continue;
-      await db.updateDocument(DB_ID, COL.users, other, {
+      await db.updateRow(DB_ID, COL.users, other, {
         [field]: doc[field].filter((u) => u !== uid),
       });
     }
@@ -445,7 +445,7 @@ async function anonymizeOrgData(ctx, orgId, uid, displayName) {
 
   await forEachPage(ctx, COL.audit, byOrg, async (a) => {
     if (a.actorUid === uid && a.actorName !== DELETED_NAME) {
-      await db.updateDocument(DB_ID, COL.audit, a.$id, { actorName: DELETED_NAME });
+      await db.updateRow(DB_ID, COL.audit, a.$id, { actorName: DELETED_NAME });
     }
   });
 
@@ -456,18 +456,18 @@ async function anonymizeOrgData(ctx, orgId, uid, displayName) {
     // den Namen zuordnen (Meldungen speichern keine Absender-UID).
     const isOwn = msg ? msg.senderUid === uid : (!!displayName && r.messageSenderName === displayName);
     if (!isOwn) return;
-    await db.updateDocument(DB_ID, COL.reports, r.$id, { messageSenderName: DELETED_NAME, messageText: '' });
+    await db.updateRow(DB_ID, COL.reports, r.$id, { messageSenderName: DELETED_NAME, messageText: '' });
   });
 
   await forEachPage(ctx, COL.invitations, byOrg, async (i) => {
     if (i.invitedByUid === uid && i.inviterName !== DELETED_NAME) {
-      await db.updateDocument(DB_ID, COL.invitations, i.$id, { inviterName: DELETED_NAME });
+      await db.updateRow(DB_ID, COL.invitations, i.$id, { inviterName: DELETED_NAME });
     }
   });
 
   await forEachPage(ctx, COL.consents, byOrg, async (c) => {
     if (c.invitedByUid === uid && c.invitedByName !== DELETED_NAME) {
-      await db.updateDocument(DB_ID, COL.consents, c.$id, { invitedByName: DELETED_NAME });
+      await db.updateRow(DB_ID, COL.consents, c.$id, { invitedByName: DELETED_NAME });
     }
   });
 
@@ -478,7 +478,7 @@ async function anonymizeOrgData(ctx, orgId, uid, displayName) {
     if (reactions !== null) updates.reactionsJson = reactions;
     const rsvp = withoutKey(a.rsvpJson, uid);
     if (rsvp !== null) updates.rsvpJson = rsvp;
-    if (Object.keys(updates).length > 0) await db.updateDocument(DB_ID, COL.announcements, a.$id, updates);
+    if (Object.keys(updates).length > 0) await db.updateRow(DB_ID, COL.announcements, a.$id, updates);
   });
 
   // Guardian-Rolle bei Kindern abgeben. on-member-guardians-changed zieht das
@@ -486,7 +486,7 @@ async function anonymizeOrgData(ctx, orgId, uid, displayName) {
   // „Aktion erforderlich“ (abgestimmt: nicht sperren).
   await forEachPage(ctx, COL.members, byOrg, async (m) => {
     if (m.uid === uid || !(m.guardianUids ?? []).includes(uid)) return;
-    await db.updateDocument(DB_ID, COL.members, m.$id, {
+    await db.updateRow(DB_ID, COL.members, m.$id, {
       guardianUids: m.guardianUids.filter((u) => u !== uid),
     });
   });
@@ -518,13 +518,13 @@ async function leaveGroup(ctx, conv, uid) {
       updates.replyToText = '';
       updates.replyToSenderName = DELETED_NAME;
     }
-    if (Object.keys(updates).length > 0) await db.updateDocument(DB_ID, COL.messages, msg.$id, updates);
+    if (Object.keys(updates).length > 0) await db.updateRow(DB_ID, COL.messages, msg.$id, updates);
   });
 
   await forEachPage(ctx, COL.polls, [Query.equal('convId', conv.$id)], async (poll) => {
     if (poll.createdBy === uid) return del(db, COL.polls, poll.$id);
     const votes = withoutVoter(poll.votesJson, uid);
-    if (votes !== null) await db.updateDocument(DB_ID, COL.polls, poll.$id, { votesJson: votes });
+    if (votes !== null) await db.updateRow(DB_ID, COL.polls, poll.$id, { votesJson: votes });
   });
   await deleteAll(ctx, COL.scheduled, [Query.equal('convId', conv.$id), Query.equal('senderUid', uid)]);
 
@@ -538,14 +538,14 @@ async function leaveGroup(ctx, conv, uid) {
     updates.pinnedMessageText = null;
   }
   if (newest && newest.senderUid === uid) updates.lastMessage = '';
-  await db.updateDocument(DB_ID, COL.convs, conv.$id, updates);
+  await db.updateRow(DB_ID, COL.convs, conv.$id, updates);
 }
 
 async function anonymizeOwnMessage(ctx, msg, uid) {
   const { db } = ctx;
   if (msg.type === 'system') {
     if (msg.senderName === DELETED_NAME) return;
-    await db.updateDocument(DB_ID, COL.messages, msg.$id, {
+    await db.updateRow(DB_ID, COL.messages, msg.$id, {
       senderName: DELETED_NAME,
       ...(msg.systemActorName ? { systemActorName: DELETED_NAME } : {}),
     });
@@ -553,7 +553,7 @@ async function anonymizeOwnMessage(ctx, msg, uid) {
   }
   if (msg.senderName === DELETED_NAME && msg.deletedAt && !msg.text) return;
   await deleteMessageFiles(ctx, msg);
-  await db.updateDocument(DB_ID, COL.messages, msg.$id, {
+  await db.updateRow(DB_ID, COL.messages, msg.$id, {
     text: '',
     senderName: DELETED_NAME,
     imageUrl: null,
@@ -592,7 +592,7 @@ async function deleteConversationCompletely(ctx, convId) {
 /** Wie admin-member-action/deleteOrg (Org, in der der Nutzer allein ist). */
 async function deleteOrgCompletely(ctx, orgId) {
   const { db } = ctx;
-  await db.updateDocument(DB_ID, COL.orgs, orgId, { deletionStatus: 'deleting' }).catch(() => {});
+  await db.updateRow(DB_ID, COL.orgs, orgId, { deletionStatus: 'deleting' }).catch(() => {});
   for (const conv of await listAll(db, COL.convs, [Query.equal('orgId', orgId)])) {
     tick(ctx);
     await deleteConversationCompletely(ctx, conv.$id);
@@ -609,7 +609,7 @@ async function deleteOrgCompletely(ctx, orgId) {
 
 async function computeGuardians(db, orgId, participantUids) {
   const docs = await Promise.all(participantUids.map((u) =>
-    db.getDocument(DB_ID, COL.members, `${orgId}_${u}`).catch(() => null)));
+    db.getRow(DB_ID, COL.members, `${orgId}_${u}`).catch(() => null)));
   return [...new Set(docs.filter((d) => d && d.orgId === orgId).flatMap((d) => d.guardianUids ?? []))];
 }
 
@@ -647,7 +647,7 @@ function parseObject(raw) {
 
 async function getOrNull(db, col, id) {
   try {
-    return await db.getDocument(DB_ID, col, id);
+    return await db.getRow(DB_ID, col, id);
   } catch (e) {
     if (e?.code === 404) return null;
     throw e;
@@ -656,7 +656,7 @@ async function getOrNull(db, col, id) {
 
 async function del(db, col, id) {
   try {
-    await db.deleteDocument(DB_ID, col, id);
+    await db.deleteRow(DB_ID, col, id);
   } catch (e) {
     if (e?.code !== 404) throw e;
   }
@@ -669,7 +669,7 @@ async function listAll(db, col, queries) {
   while (true) {
     const q = [...queries, Query.limit(PAGE)];
     if (cursor) q.push(Query.cursorAfter(cursor));
-    const { documents } = await db.listDocuments(DB_ID, col, q);
+    const { rows: documents } = await db.listRows(DB_ID, col, q);
     out.push(...documents);
     if (documents.length < PAGE) return out;
     cursor = documents[documents.length - 1].$id;
@@ -683,7 +683,7 @@ async function forEachPage(ctx, col, queries, fn) {
     tick(ctx);
     const q = [...queries, Query.limit(PAGE)];
     if (cursor) q.push(Query.cursorAfter(cursor));
-    const { documents } = await ctx.db.listDocuments(DB_ID, col, q);
+    const { rows: documents } = await ctx.db.listRows(DB_ID, col, q);
     for (const d of documents) await fn(d);
     if (documents.length < PAGE) return;
     cursor = documents[documents.length - 1].$id;
@@ -694,7 +694,7 @@ async function forEachPage(ctx, col, queries, fn) {
 async function deleteAll(ctx, col, queries) {
   while (true) {
     tick(ctx);
-    const { documents } = await ctx.db.listDocuments(DB_ID, col, [...queries, Query.limit(PAGE)]);
+    const { rows: documents } = await ctx.db.listRows(DB_ID, col, [...queries, Query.limit(PAGE)]);
     if (documents.length === 0) return;
     await Promise.all(documents.map((d) => del(ctx.db, col, d.$id)));
     if (documents.length < PAGE) return;

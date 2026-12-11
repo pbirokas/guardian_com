@@ -76,25 +76,18 @@ class _BulkImportScreenState extends ConsumerState<BulkImportScreen> {
     if (_picking) return;
     setState(() => _picking = true);
     try {
-      final result = await FilePicker.pickFiles(
+      final file = await FilePicker.pickFile(
         type: FileType.custom,
         allowedExtensions: ['csv', 'txt'],
-        withData: true,
       );
-      if (result == null || result.files.isEmpty) return;
-      final file = result.files.first;
+      if (file == null) return;
 
-      String? text;
-      if (file.bytes != null) {
-        text = String.fromCharCodes(file.bytes!);
-      } else if (file.path != null) {
-        text = await XFile(file.path!).readAsString();
-      }
+      final text = String.fromCharCodes(await file.readAsBytes());
 
-      if (text != null && mounted) {
+      if (mounted) {
         setState(() {
           _fileName = file.name;
-          _rows = _parseCSV(text!);
+          _rows = _parseCSV(text);
           _importLog.clear();
         });
       }

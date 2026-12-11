@@ -844,14 +844,10 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     setState(() => _pickingImage = true);
     final l = AppLocalizations.of(context);
     try {
-      final result = await FilePicker.pickFiles(
-        allowMultiple: false,
-        withData: true,
-      );
-      if (result == null || result.files.isEmpty || !mounted) return;
-      final picked = result.files.first;
-      final bytes = picked.bytes;
-      if (bytes == null) return;
+      final picked = await FilePicker.pickFile();
+      if (picked == null || !mounted) return;
+      final bytes = await picked.readAsBytes();
+      if (!mounted) return;
       await ref
           .read(chatServiceProvider)
           .sendFile(widget.chatId, bytes, picked.name, bytes.length);

@@ -573,15 +573,13 @@ class _OrganizationDetailScreenState
 
     // ── CSV Import ────────────────────────────────────────────────────────────
     Future<void> importCsv(StateSetter setState) async {
-      final result = await FilePicker.pickFiles(
+      final file = await FilePicker.pickFile(
         dialogTitle: l.keywordsImportCsv,
         type: FileType.custom,
         allowedExtensions: ['csv', 'txt'],
-        withData: true,
       );
-      if (result == null || result.files.isEmpty) return;
-      final bytes = result.files.first.bytes;
-      if (bytes == null) return;
+      if (file == null) return;
+      final bytes = await file.readAsBytes();
 
       final content = String.fromCharCodes(bytes);
       // Unterstützt: eine Zeile pro Keyword ODER kommagetrennt

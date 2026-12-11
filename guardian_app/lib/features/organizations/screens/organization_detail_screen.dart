@@ -556,8 +556,10 @@ class _OrganizationDetailScreenState
       try {
         final csvContent = keywords.join('\n');
         final safeName = org.name.replaceAll(RegExp(r'[^\w]'), '_');
-        await exportTextFile('${safeName}_keywords.csv', csvContent);
-        if (context.mounted) {
+        final saved = await saveTextFile(
+            '${safeName}_keywords.csv', csvContent,
+            mimeType: 'text/csv');
+        if (saved && context.mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(content: Text(l.keywordsExported)),
           );
@@ -5231,8 +5233,8 @@ class _EventDetailSheet extends ConsumerWidget {
     if (kIsWeb || defaultTargetPlatform == TargetPlatform.windows) {
       final ics = _buildIcs(start, end, ev);
       try {
-        await exportTextFile('event_${ev.id}.ics', ics);
-        if (context.mounted) {
+        final done = await exportTextFile('event_${ev.id}.ics', ics);
+        if (done && context.mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
               SnackBar(content: Text(l.eventCalendarExportSuccess)));
         }

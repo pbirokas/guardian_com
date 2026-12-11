@@ -2,27 +2,42 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:file_picker/file_picker.dart';
 import 'package:open_filex/open_filex.dart';
 import 'package:path_provider/path_provider.dart';
 
-/// Schreibt [content] in eine Temp-Datei [fileName] und öffnet sie mit der
-/// Standard-App (z. B. Kalender für .ics, Tabellenprogramm für .csv).
-Future<void> exportTextFile(String fileName, String content) async {
-  final dir = await getTemporaryDirectory();
-  final file = File('${dir.path}/$fileName');
-  await file.writeAsBytes(utf8.encode(content));
-  await OpenFilex.open(file.path);
+/// Zeigt den „Speichern unter“-Dialog für [content] (Android: Dokumente-App,
+/// Windows: Dateidialog). `true`, wenn gespeichert, `false` bei Abbruch.
+Future<bool> saveTextFile(String fileName, String content,
+    {String mimeType = 'text/plain'}) async {
+  final uri = await FilePicker.saveFile(
+    fileName: _safeFileName(fileName),
+    bytes: Uint8List.fromList(utf8.encode(content)),
+    mimeType: mimeType,
+  );
+  return uri != null;
 }
+
+/// Öffnet [content] als Datei [fileName] mit der Standard-App (z. B. Kalender
+/// für .ics). Gibt es keine passende App, wird „Speichern unter“ angeboten.
+/// `true`, wenn geöffnet oder gespeichert.
+Future<bool> exportTextFile(String fileName, String content) =>
+    openBytesFile(fileName, Uint8List.fromList(utf8.encode(content)));
 
 /// Öffnet heruntergeladene Bytes (z. B. Chat-Anhang) mit der Standard-App.
 /// Der Name wird auf einen reinen Dateinamen reduziert (kein Pfad aus der
-/// Nachricht).
-Future<void> openBytesFile(String fileName, Uint8List bytes) async {
+/// Nachricht). Ohne passende App (OpenFilex meldet dann nur einen Fehlercode,
+/// die Datei läge unsichtbar im Temp-Ordner) wird „Speichern unter“ angeboten.
+/// `true`, wenn geöffnet oder gespeichert.
+Future<bool> openBytesFile(String fileName, Uint8List bytes) async {
   final dir = await getTemporaryDirectory();
   final safeName = _safeFileName(fileName);
   final file = File('${dir.path}/$safeName');
   await file.writeAsBytes(bytes, flush: true);
-  await OpenFilex.open(file.path);
+  final result = await OpenFilex.open(file.path);
+  if (result.type == ResultType.done) return true;
+  final uri = await FilePicker.saveFile(fileName: safeName, bytes: bytes);
+  return uri != null;
 }
 
 String _safeFileName(String name) {

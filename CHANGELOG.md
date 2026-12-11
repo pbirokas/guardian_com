@@ -6,6 +6,7 @@ Alle nennenswerten Änderungen an diesem Projekt werden hier dokumentiert.
 
 ## 2026-12-11
 
+- **Keyword-Export speichert wirklich (Android).** „Keywords als CSV exportieren“ zeigt jetzt den „Speichern unter“-Dialog. Bisher wurde die Datei nur an eine App zum Öffnen übergeben; gab es keine (z. B. keine Tabellen-App), lag sie unsichtbar im App-Speicher, und trotzdem erschien „Keywords als Datei gespeichert“. Auch Chat-Anhänge, für die keine App installiert ist, lassen sich jetzt speichern statt dass nichts passiert.
 - **Technik: Flutter 3.47, aktuelle Pakete, Android-Build mit AGP 9.** Flutter 3.41 → 3.47.9 (Dart 3.13), Firebase-Pakete auf die nächste Hauptversion (Android-SDK 35), go_router 18, file_picker 13 (Datei-Auswahl auf die neue Schnittstelle umgestellt), record 7, showcaseview 5, cached_network_image 4 u. a.; Android-Build auf AGP 9.1, Gradle 9.3.1 und Kotlin 2.4. flutter_riverpod 3.5 behebt die Debug-Meldung „markNeedsBuild() called during build“ in der Organisationsliste. Keine sichtbare Änderung beabsichtigt.
 - **Chat löschen fragt jetzt nach.** Bisher löschte „Löschen“ im Menü eines Chats (eigene, beaufsichtigte und archivierte Chats in der Organisation) den Chat sofort. Jetzt erscheint vorher ein Dialog mit „Abbrechen“ und „Löschen“, der erklärt, dass Chat und Nachrichten für alle Teilnehmer endgültig gelöscht werden.
 

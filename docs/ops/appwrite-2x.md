@@ -1,6 +1,6 @@
 # Appwrite-Server 1.9 → 2.x (Fahrplan Schritt 6)
 
-**Stand 2026-12-11: Plan, noch nichts am Server geändert.**
+**Stand 2026-12-11: Plan, noch nichts am Server geändert. Upgrade direkt auf der Produktion mit Snapshot, in rund zwei Wochen.**
 
 Ausgangslage:
 
@@ -23,12 +23,12 @@ Die Schritte 1 bis 5 sind erledigt. App, Functions und Skripte nutzen kein `Data
 | 2.7.5 | 2026-12-02 | letzter Patch der 2.7-Reihe |
 | **2.8.0** | 2026-12-08 | aktuell; Upgrade direkt **von 1.9.6 oder 2.7.5** dokumentiert |
 
-**Empfehlung: 2.8.x**, Produktion aber erst, wenn 2.8 einen ersten Patch hat oder rund zwei Wochen ohne Hotfix läuft (also frühestens Anfang Januar). Den Staging-Test kann man vorher machen. Gründe:
+**Entscheidung (2026-12-11): 2.8.x, Upgrade in rund zwei Wochen direkt auf der Produktion**, abgesichert durch einen Hetzner-Snapshot (kein zweiter Server, bei etwa 15 aktiven Nutzern vertretbar). Bis dahin hat 2.8 idealerweise einen ersten Patch. Gründe für 2.8:
 
 - 2.8 ist der einzige Release, der den direkten Weg von 1.9 dokumentiert. Für 2.1 bis 2.7 heißt es „erst 2.0.0, dann …“, das wären mehrere Upgrades hintereinander.
 - 2.8.0 ist drei Tage alt und das erste Release mit Rust-Teilen (Mails, Execution-Logs, Bildverarbeitung).
 - **MongoDB 8.2 → 8.3:** Nach dem Upgrade hebt MongoDB seine Feature-Compatibility-Version selbst an. Zurück auf 1.9.10 geht es danach nur noch über das Backup (Snapshot).
-- Ob „von 1.9.6“ auch für 1.9.10 gilt, ist nicht ausdrücklich dokumentiert. Das klärt der Staging-Test.
+- Ob „von 1.9.6“ auch für 1.9.10 gilt, ist nicht ausdrücklich dokumentiert. Zeigt sich beim Upgrade; scheitert es, Snapshot zurück.
 
 ## Befunde: Was ändert sich für uns?
 
@@ -38,19 +38,19 @@ Ausgewertet: Release-Notes 2.0.0 bis 2.8.0, Changelogs von `sdk-for-flutter` 27 
 
 | # | Änderung (Version) | Uns betrifft | Prüfung |
 |---|---|---|---|
-| 1 | **E-Mail-OTP: `tokenId` statt `userId`** (2.8) | `sendEmailOtp` ruft `createEmailToken(userId: ID.unique())` und gibt `token.userId` an `createSession(userId:)`. Der Server liefert jetzt die übergebene ID zurück und akzeptiert `userId` beim Einlösen weiter (deprecated). Alte Apps melden sich also weiter an. Unbekannte Konten bekommen 401 statt 404; die App fängt Fehler allgemein ab. | Staging: Anmeldung mit bestehendem **und** neuem Konto, mit aktueller und alter App |
-| 2 | **Executions nur noch in ClickHouse** (2.2) | Ältere Executions sind nach dem Upgrade nicht mehr sichtbar. `daily-error-report` filtert per `listExecutions` auf `status` und `$createdAt`. | Staging: `daily-error-report` per Hand ausführen; ClickHouse-RAM beobachten |
+| 1 | **E-Mail-OTP: `tokenId` statt `userId`** (2.8) | `sendEmailOtp` ruft `createEmailToken(userId: ID.unique())` und gibt `token.userId` an `createSession(userId:)`. Der Server liefert jetzt die übergebene ID zurück und akzeptiert `userId` beim Einlösen weiter (deprecated). Alte Apps melden sich also weiter an. Unbekannte Konten bekommen 401 statt 404; die App fängt Fehler allgemein ab. | Anmeldung mit bestehendem **und** neuem Konto, mit aktueller und alter App |
+| 2 | **Executions nur noch in ClickHouse** (2.2) | Ältere Executions sind nach dem Upgrade nicht mehr sichtbar. `daily-error-report` filtert per `listExecutions` auf `status` und `$createdAt`. | `daily-error-report` per Hand ausführen; ClickHouse-RAM beobachten |
 | 3 | **Origin-Prüfung**: Realtime prüft Origin für jedes Projekt (2.4); App-IDs gelten nicht mehr als Web-Origin (2.8) | Android sendet `appwrite-android://…` und wird über das Schema akzeptiert. Die Web-App braucht eine **Web-Plattform `app.guardian-com.de`** im Projekt. | Plattformen im Projekt ansehen; steht dort noch `*`, durch echte Hosts ersetzen (Sicherheits-Hinweis 2.8) |
 | 4 | **JWT an Projekt gebunden** (2.4) | Medien-JWT (`createJWT`) entsteht im selben Projekt. JWTs von vor dem Upgrade verfallen einmalig; die App erneuert sie. | Bilder/Sprachnachrichten direkt nach dem Upgrade |
 | 5 | **Realtime-Grenzen** (2.7): höchstens 100 Kanäle pro Verbindung, 32 Verbindungen pro Nutzer und Worker | Die App hört auf rund 10 Collection-Kanäle plus je einen pro Org, eigenem Member-Doc, offenem Chat und offener Partie. Kritisch erst ab etwa 80 Orgs pro Nutzer. | — |
-| 6 | **Realtime nutzt die Session-Regeln von HTTP** (2.6.2) | `RealtimeBroadcaster.reconnect()` nach Login/Abmelden/Resume | Staging: Nutzerwechsel, App aus Hintergrund holen |
+| 6 | **Realtime nutzt die Session-Regeln von HTTP** (2.6.2) | `RealtimeBroadcaster.reconnect()` nach Login/Abmelden/Resume | Nutzerwechsel, App aus Hintergrund holen |
 | 7 | **Bulk-Schreiben aus Client-Sessions → 401** (2.7) | Die App nutzt keine Bulk-Methoden. | — |
-| 8 | **Projekt nur aus Header/Query** (2.8) | `executeRaw` sendet `X-Appwrite-Project` selbst. | Callables auf Staging |
-| 9 | **Runtime `node-16.0`** | Gibt es in 2.8 weiter (als deprecated markiert). Executor 0.25 → 1.3.10, Orchestrator 5.0. Builds überleben laut 2.0 das Upgrade. | Staging: jede Function mindestens einmal ausführen; schlägt eine fehl, neu deployen |
-| 10 | **`node-appwrite` 26.1 gegen 2.x** | Sendet Antwortformat 1.9.5; der Server rechnet zurück (z. B. `Execution.functionId`). | `node appwrite/check-sdk-responses.js` gegen Staging |
+| 8 | **Projekt nur aus Header/Query** (2.8) | `executeRaw` sendet `X-Appwrite-Project` selbst. | Callables |
+| 9 | **Runtime `node-16.0`** | Gibt es in 2.8 weiter (als deprecated markiert). Executor 0.25 → 1.3.10, Orchestrator 5.0. Builds überleben laut 2.0 das Upgrade. | jede Function mindestens einmal ausführen; schlägt eine fehl, neu deployen |
+| 10 | **`node-appwrite` 26.1 gegen 2.x** | Sendet Antwortformat 1.9.5; der Server rechnet zurück (z. B. `Execution.functionId`). | `node appwrite/check-sdk-responses.js` |
 | 11 | **`GET /v1/health/executions` entfernt** (2.0) | Uptime Kuma nutzt es nicht, `web-cache-headers.md` prüft `/v1/health/version`. | — |
-| 12 | **Mails über Rust-Worker** (2.8) | OTP-Mails nutzen dieselben `_APP_SMTP_*`. | OTP-Mail auf Staging empfangen |
-| 13 | **Sites auf dem Orchestrator** (2.0) | `deploy-web.js` lädt ein fertiges Build hoch und aktiviert es. | Staging: `deploy-web.js` einmal ausführen |
+| 12 | **Mails über Rust-Worker** (2.8) | OTP-Mails nutzen dieselben `_APP_SMTP_*`. | OTP-Mail empfangen |
+| 13 | **Sites auf dem Orchestrator** (2.0) | `deploy-web.js` lädt ein fertiges Build hoch und aktiviert es. | `deploy-web.js` einmal ausführen |
 | 14 | **Event-Namen** | `databases.<db>.collections.<c>.documents…` in App-Kanälen und Function-Triggern | `node appwrite/check-tablesdb-events.mjs` (Pflicht laut `CLAUDE.md`) |
 | 15 | **Neue Functions mit Logging aus** (2.8) | Bestehende behalten ihre Einstellung; wir legen keine an. | — |
 
@@ -74,39 +74,29 @@ Vor dem Upgrade ansehen, nichts davon im Repo:
 
 1. **Konfiguration ansehen:** die Werte oben per SSH lesen und im Protokoll notieren (ohne Geheimnisse).
 2. **Plattformen** des Projekts in der Console ansehen: Web `app.guardian-com.de` vorhanden? Wildcard `*`?
-3. **Endpoint umschaltbar machen:** `appwriteEndpoint` in `core/appwrite_client.dart` ist fest verdrahtet. Für Staging per `--dart-define=APPWRITE_ENDPOINT=…` überschreibbar machen (Standard bleibt Produktion). Kleiner App-PR.
+3. **Termin** festlegen (2–3 Stunden, ruhige Zeit), Nutzer vorher informieren. Bereitlegen: ein Gerät mit der aktuellen App (`main`) und eines mit der ältesten noch zugelassenen Release-App (Build = `minVersionCode` aus `app_config/android`).
+4. Prüfen, ob 2.8 inzwischen einen Patch hat; die Release-Notes seit 2.8.0 auf neue Breaking Changes lesen.
 
-### Phase B: Staging-Klon
+### Phase B: Upgrade auf der Produktion (ohne zweiten Server)
 
-1. **Klon:** Hetzner-Snapshot der Produktion (Container kurz gestoppt), daraus einen zweiten Server. Cloud Firewall: nur 80/443 und SSH von der eigenen IP.
-2. **Eigener Hostname**, z. B. `appwrite-staging.guardian-com.de` (DNS-Eintrag, `_APP_DOMAIN`, `_APP_DOMAIN_TARGET`, Zertifikat), plus Web-Plattform für die Staging-Web-App.
-3. **Entschärfen, bevor Functions laufen.** Der Klon enthält echte Nutzer, echte FCM-Tokens, das Gmail-App-Passwort und alle Zeitpläne. Ohne Entschärfen schickt der Klon echte Pushes und Mails (Einladungen, Fehlerbericht, Push an echte Geräte).
-   - Zuerst ohne `appwrite-task-scheduler-functions` und ohne Functions-Worker starten.
-   - Per Skript an allen Functions `FCM_SERVICE_ACCOUNT_B64`, `GMAIL_APP_PASSWORD` (und weitere Variablen mit Außenwirkung) durch Dummywerte ersetzen.
-   - Erst dann alles starten.
-4. **Upgrade** 1.9.10 → 2.8.x nach der Anleitung (Web-Installer mit `--publish 127.0.0.1:20080:20080`, SSH-Tunnel), danach `docker compose exec appwrite migrate`.
-5. **Tests**, jeweils mit der **aktuellen** App (main) und der **ältesten noch zugelassenen Release-App** (Build = `minVersionCode` aus `app_config/android`):
-   - Anmeldung per E-Mail-OTP (bestehendes und neues Konto), Abmelden, Konto wechseln
-   - Org-Liste, Chat senden/empfangen in Echtzeit, App aus dem Hintergrund
+Warum ohne Staging: wenige Nutzer, kurze Wartung vertretbar, Rollback per Snapshot. Der Preis: Alles, was zwischen Snapshot und Rollback geschrieben wird, geht beim Zurückspielen verloren. Deshalb wird **im Wartungsfenster** vollständig getestet und dort über „bleibt“ oder „zurück“ entschieden. Fällt ein Fehler erst Tage später auf, wird vorwärts repariert statt zurückgespielt.
+
+1. Wartung ankündigen; Function-Executions der letzten Tage als Vergleich notieren (gehen beim Upgrade verloren).
+2. `docker compose stop`, dann `mongodump` (Befehl in den Lessons der früheren Upgrades) und **Hetzner-Snapshot bei gestoppten Containern**. Snapshot-Name und Zeit ins Protokoll.
+3. Upgrade 1.9.10 → 2.8.x (Web-Installer mit `--publish 127.0.0.1:20080:20080`, SSH-Tunnel), danach `docker compose exec appwrite migrate`.
+4. Nacharbeiten: Restart-Policies (`docker inspect … RestartPolicy`), Override-Datei aktiv, nur 22/80/443 nach außen (`ss -tlnp`), RAM (`docker stats --no-stream`), `Cache-Control` der Web-App (`web-cache-headers.md`).
+5. **Tests im Fenster**, mit beiden App-Versionen:
+   - Anmeldung per E-Mail-OTP (bestehendes Konto; neues Konto mit einer Test-Adresse), Abmelden, Konto wechseln
+   - Org-Liste, Chat senden/empfangen in Echtzeit, App aus dem Hintergrund, **Push** auf Android
    - Bild, Mehrfachbild, Sprachnachricht, Datei (Upload und Anzeige)
-   - Callables (z. B. `conversation-action`, `self-service`, `get-child-summary`), Event-Functions (neue Nachricht → `on-new-message` läuft, Push geht ins Leere), Zeitpläne (`send-scheduled-messages`, `cleanup-*`)
-   - `daily-error-report` per Hand, Ausgabe im Log
-   - Schach-Zug, Einladung (Mail geht ins Leere)
-   - Web-App: `deploy-web.js` gegen Staging, Laden im Browser, `Cache-Control`
-   - `check-tablesdb-events.mjs`, `check-sdk-responses.js`, `test-functions-mock.cjs` (unverändert)
-   - Restart-Policies, offene Ports (`ss -tlnp`, nur 80/443/22 nach außen), RAM
-6. Staging-Server danach löschen (er hält echte Nutzerdaten).
+   - Callables (z. B. `conversation-action`, `self-service`, `get-child-summary`), Schach-Zug, geplante Nachricht
+   - `daily-error-report` per Hand ausführen, Executions aller Functions ansehen
+   - Web-App laden (bestehendes Site-Deployment), danach einmal `deploy-web.js`
+   - `node appwrite/check-tablesdb-events.mjs`, `node appwrite/check-sdk-responses.js`
+6. **Entscheidung:** alles grün → Wartung beenden. Sonst Server per „Rebuild“ aus dem Snapshot zurücksetzen (IP bleibt), danach Login + Chat prüfen. Wegen MongoDB 8.3 gibt es kein Downgrade ohne Snapshot.
+7. Am nächsten Morgen: Fehlerbericht und Executions.
 
-### Phase C: Produktion
-
-1. Wartungsfenster ankündigen (Pinnwand oder Mail an Admins).
-2. Backup: `mongodump` (Befehl in den Lessons der früheren Upgrades) und Hetzner-Snapshot bei gestoppten Containern.
-3. Upgrade + `migrate`, Restart-Policies, Override, Ports prüfen.
-4. Rauchtest: Anmeldung, Chat, Bild, Push, eine Callable, `check-tablesdb-events.mjs`, Executions der Functions.
-5. **Rollback:** Snapshot zurückspielen. Wegen MongoDB 8.3 kein Downgrade in place.
-6. Am nächsten Morgen: Fehlerbericht.
-
-### Phase D: SDKs (eigene PRs, erst wenn die Produktion stabil ist)
+### Phase C: SDKs (eigene PRs, erst wenn die Produktion stabil ist)
 
 1. **App: Flutter-SDK `appwrite` 29** (Antwortformat 2.x).
    - `createSession(tokenId: token.$id, …)` statt `userId`.
@@ -120,11 +110,11 @@ Vor dem Upgrade ansehen, nichts davon im Repo:
 
 ## Offene Entscheidungen
 
-- Zielversion und Zeitpunkt der Produktion (Empfehlung oben).
-- Wer den Staging-Server anlegt (Hetzner-Zugang und DNS liegen beim Owner).
+- Genauer Termin (rund zwei Wochen nach 2026-12-11).
 
 ## Rollout-Protokoll
 
 | Datum | Schritt | Ergebnis |
 |---|---|---|
 | 2026-12-11 | Plan erstellt | — |
+| 2026-12-11 | Entscheidung: kein Staging-Server, Upgrade direkt mit Snapshot in ca. 2 Wochen | — |

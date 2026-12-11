@@ -19,7 +19,7 @@
  */
 
 import { config } from 'dotenv';
-import { Client, Databases, Users, ID, Permission, Role, Query } from 'node-appwrite';
+import { Client, TablesDB, Users, ID, Permission, Role, Query } from 'node-appwrite';
 
 config();
 
@@ -30,7 +30,7 @@ const client = new Client()
   .setProject(process.env.APPWRITE_PROJECT_ID)
   .setKey(process.env.APPWRITE_API_KEY);
 
-const db    = new Databases(client);
+const db    = new TablesDB(client);
 const users = new Users(client);
 
 const DB_ID   = 'guardian';
@@ -71,7 +71,7 @@ async function upsertUserDoc({ id, email, name, isChild }, extraData = {}) {
     ...extraData,
   };
   try {
-    await db.createDocument(DB_ID, 'users', id, data, [
+    await db.createRow(DB_ID, 'users', id, data, [
       Permission.read(Role.users()),
       Permission.update(Role.user(id)),
     ]);
@@ -87,11 +87,11 @@ async function upsertUserDoc({ id, email, name, isChild }, extraData = {}) {
 
 async function updateMembershipsJson(userId, orgId, role) {
   try {
-    const doc = await db.getDocument(DB_ID, 'users', userId);
+    const doc = await db.getRow(DB_ID, 'users', userId);
     const memberships = JSON.parse(doc.data.membershipsJson || '[]');
     if (!memberships.find(m => m.orgId === orgId)) {
       memberships.push({ orgId, role });
-      await db.updateDocument(DB_ID, 'users', userId, {
+      await db.updateRow(DB_ID, 'users', userId, {
         membershipsJson: JSON.stringify(memberships),
       });
     }
@@ -119,7 +119,7 @@ async function upsertMemberDoc(userId, userData, orgId, role, extra = {}) {
     ...extra,
   };
   try {
-    await db.createDocument(DB_ID, 'members', memberId, data);
+    await db.createRow(DB_ID, 'members', memberId, data);
     console.log(`  ✓ Member-Doc: ${userData.name} (${role})`);
   } catch (e) {
     if (e.code === 409) {
@@ -137,19 +137,19 @@ async function clean() {
 
   // Org-Dokument
   try {
-    await db.deleteDocument(DB_ID, 'organizations', ORG_ID);
+    await db.deleteRow(DB_ID, 'organizations', ORG_ID);
     console.log('  ✓ Test-Org gelöscht');
   } catch { console.log('  ~ Test-Org nicht gefunden'); }
 
   // Members der Test-Org
   try {
-    const result = await db.listDocuments(DB_ID, 'members', [
+    const result = await db.listRows(DB_ID, 'members', [
       Query.equal('orgId', ORG_ID), Query.limit(50),
     ]);
-    for (const doc of result.documents) {
-      await db.deleteDocument(DB_ID, 'members', doc.$id);
+    for (const doc of result.rows) {
+      await db.deleteRow(DB_ID, 'members', doc.$id);
     }
-    console.log(`  ✓ ${result.documents.length} Member-Docs gelöscht`);
+    console.log(`  ✓ ${result.rows.length} Member-Docs gelöscht`);
   } catch (e) { console.log(`  ~ Members: ${e.message}`); }
 
   // Auth-Accounts + User-Docs
@@ -160,7 +160,7 @@ async function clean() {
     } catch { console.log(`  ~ Auth-Account nicht gefunden: ${u.email}`); }
 
     try {
-      await db.deleteDocument(DB_ID, 'users', u.id);
+      await db.deleteRow(DB_ID, 'users', u.id);
       console.log(`  ✓ User-Doc gelöscht: ${u.email}`);
     } catch { console.log(`  ~ User-Doc nicht gefunden: ${u.email}`); }
   }
@@ -223,7 +223,7 @@ async function main() {
   };
 
   try {
-    await db.createDocument(DB_ID, 'organizations', ORG_ID, orgData, [
+    await db.createRow(DB_ID, 'organizations', ORG_ID, orgData, [
       Permission.read(Role.users()),
       Permission.update(Role.user(adminUser.id)),
       Permission.delete(Role.user(adminUser.id)),

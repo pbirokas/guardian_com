@@ -32,7 +32,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { Client, Databases, ID, Permission, Query, Role, Storage } from 'node-appwrite';
+import { Client, TablesDB, ID, Permission, Query, Role, Storage } from 'node-appwrite';
 import { InputFile } from 'node-appwrite/file';
 
 config();
@@ -61,7 +61,7 @@ if (confirmArg !== undefined && !CONFIRMED) {
 }
 
 const client = new Client().setEndpoint(endpoint).setProject(projectId).setKey(process.env.APPWRITE_API_KEY);
-const db = new Databases(client);
+const db = new TablesDB(client);
 const storage = new Storage(client);
 
 const viewUrl = (fileId) =>
@@ -73,10 +73,10 @@ async function listAll(col, queries) {
   for (;;) {
     const q = [...queries, Query.limit(100)];
     if (cursor) q.push(Query.cursorAfter(cursor));
-    const page = await db.listDocuments(DB_ID, col, q);
-    out.push(...page.documents);
-    if (page.documents.length < 100) return out;
-    cursor = page.documents.at(-1).$id;
+    const page = await db.listRows(DB_ID, col, q);
+    out.push(...page.rows);
+    if (page.rows.length < 100) return out;
+    cursor = page.rows.at(-1).$id;
   }
 }
 
@@ -109,8 +109,8 @@ async function main() {
     for (const e of backup.entries) {
       console.log(`  ↩ ${e.uid}: ${e.members.length} Member-Doc(s)${e.fileId ? `, Datei ${e.fileId} löschen` : ''}`);
       if (DRY) continue;
-      await db.updateDocument(DB_ID, 'users', e.uid, { photoUrl: e.oldUrl });
-      for (const m of e.members) await db.updateDocument(DB_ID, 'members', m, { photoUrl: e.oldUrl });
+      await db.updateRow(DB_ID, 'users', e.uid, { photoUrl: e.oldUrl });
+      for (const m of e.members) await db.updateRow(DB_ID, 'members', m, { photoUrl: e.oldUrl });
       if (e.fileId) await storage.deleteFile(BUCKET_MEDIA, e.fileId).catch((x) => console.error(`  ✗ ${e.fileId}: ${x.message}`));
     }
     return;
@@ -169,8 +169,8 @@ async function main() {
       // Backup VOR dem Umschreiben (Rollback braucht fileId + alte URL).
       entries.push({ uid, oldUrl, fileId, members: p.members });
       save();
-      await db.updateDocument(DB_ID, 'users', uid, { photoUrl: newUrl });
-      for (const m of p.members) await db.updateDocument(DB_ID, 'members', m, { photoUrl: newUrl });
+      await db.updateRow(DB_ID, 'users', uid, { photoUrl: newUrl });
+      for (const m of p.members) await db.updateRow(DB_ID, 'members', m, { photoUrl: newUrl });
       if (newUrl) ok++; else cleared++;
     } catch (e) {
       console.error(`✗ ${uid}: ${e.message}`);

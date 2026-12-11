@@ -39,7 +39,7 @@
  */
 
 import { config } from 'dotenv';
-import { Client, Databases, Storage, Permission, Role } from 'node-appwrite';
+import { Client, TablesDB, Storage, Permission, Role } from 'node-appwrite';
 
 config();
 
@@ -63,7 +63,7 @@ const client = new Client()
   .setProject(projectId)
   .setKey(process.env.APPWRITE_API_KEY);
 
-const db = new Databases(client);
+const db = new TablesDB(client);
 const storage = new Storage(client);
 const DB_ID = 'guardian';
 const BUCKET_MEDIA = '6a02e524000954c9f1de'; // Live-Bucket-ID (manuell erstellt)
@@ -217,13 +217,13 @@ async function applyCollections() {
     const desired = ROLLBACK ? LEGACY_BEFORE[id] : TARGET[id].permissions;
     let current;
     try {
-      current = await db.getCollection(DB_ID, id);
+      current = await db.getTable(DB_ID, id);
     } catch (e) {
       console.error(`✗ ${id}: ${e.message}`);
       continue;
     }
     const permsOk = samePerms(current.$permissions, desired);
-    const docSecOk = current.documentSecurity === true;
+    const docSecOk = current.rowSecurity === true;
     if (permsOk && docSecOk) {
       console.log(`= ${id}: bereits ${JSON.stringify(desired)}`);
       continue;
@@ -237,11 +237,11 @@ async function applyCollections() {
     }
     changes++;
     console.log(`~ ${id}`);
-    console.log(`    ist:  ${JSON.stringify(current.$permissions)} documentSecurity=${current.documentSecurity}`);
+    console.log(`    ist:  ${JSON.stringify(current.$permissions)} documentSecurity=${current.rowSecurity}`);
     console.log(`    soll: ${JSON.stringify(desired)} documentSecurity=true`);
     if (!DRY) {
       try {
-        await db.updateCollection(DB_ID, id, name, desired, true, current.enabled);
+        await db.updateTable(DB_ID, id, name, desired, true, current.enabled);
         console.log('    ✓ aktualisiert');
       } catch (e) {
         console.error(`    ✗ ${e.message}`);
@@ -276,7 +276,7 @@ async function bootstrap() {
     console.error(`  ✗ media bucket: ${e.message}`);
   }
   try {
-    await db.createIntegerAttribute(DB_ID, 'organizations', 'pendingReportsCount', false, 0);
+    await db.createIntegerColumn(DB_ID, 'organizations', 'pendingReportsCount', false, 0);
     console.log('  ✓ organizations.pendingReportsCount');
   } catch (e) {
     if (e.code === 409) console.log('  ~ organizations.pendingReportsCount existiert');

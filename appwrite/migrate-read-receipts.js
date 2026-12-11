@@ -15,7 +15,7 @@
  */
 
 import { config } from 'dotenv';
-import { Client, Databases, Query, ID, Permission, Role } from 'node-appwrite';
+import { Client, TablesDB, Query, ID, Permission, Role } from 'node-appwrite';
 
 config();
 
@@ -26,7 +26,7 @@ const client = new Client()
   .setProject(process.env.APPWRITE_PROJECT_ID)
   .setKey(process.env.APPWRITE_API_KEY);
 
-const db = new Databases(client);
+const db = new TablesDB(client);
 const DB_ID        = 'guardian';
 const COL_CONVS    = 'conversations';
 const COL_RECEIPTS = 'read_receipts';
@@ -36,12 +36,12 @@ async function fetchAllConversations() {
   const all = [];
   let offset = 0;
   while (true) {
-    const result = await db.listDocuments(DB_ID, COL_CONVS, [
+    const result = await db.listRows(DB_ID, COL_CONVS, [
       Query.limit(PAGE_SIZE),
       Query.offset(offset),
     ]);
-    all.push(...result.documents);
-    if (result.documents.length < PAGE_SIZE) break;
+    all.push(...result.rows);
+    if (result.rows.length < PAGE_SIZE) break;
     offset += PAGE_SIZE;
   }
   return all;
@@ -49,18 +49,18 @@ async function fetchAllConversations() {
 
 async function upsertReceipt(convId, uid, readAt) {
   // Vorhandenes Dokument suchen
-  const existing = await db.listDocuments(DB_ID, COL_RECEIPTS, [
+  const existing = await db.listRows(DB_ID, COL_RECEIPTS, [
     Query.equal('convId', convId),
     Query.equal('uid', uid),
     Query.limit(1),
   ]);
 
-  if (existing.documents.length > 0) {
+  if (existing.rows.length > 0) {
     if (DRY_RUN) {
-      console.log(`  [DRY] update receipt ${existing.documents[0].$id} (convId=${convId} uid=${uid})`);
+      console.log(`  [DRY] update receipt ${existing.rows[0].$id} (convId=${convId} uid=${uid})`);
       return;
     }
-    await db.updateDocument(DB_ID, COL_RECEIPTS, existing.documents[0].$id, { readAt });
+    await db.updateRow(DB_ID, COL_RECEIPTS, existing.rows[0].$id, { readAt });
     return;
   }
 
@@ -68,7 +68,7 @@ async function upsertReceipt(convId, uid, readAt) {
     console.log(`  [DRY] create receipt (convId=${convId} uid=${uid} readAt=${readAt})`);
     return;
   }
-  await db.createDocument(DB_ID, COL_RECEIPTS, ID.unique(), {
+  await db.createRow(DB_ID, COL_RECEIPTS, ID.unique(), {
     convId,
     uid,
     readAt,

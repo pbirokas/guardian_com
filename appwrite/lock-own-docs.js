@@ -34,7 +34,7 @@
  */
 
 import { config } from 'dotenv';
-import { Client, Databases, Teams, Permission, Role, Query } from 'node-appwrite';
+import { Client, TablesDB, Teams, Permission, Role, Query } from 'node-appwrite';
 
 config();
 
@@ -85,7 +85,7 @@ const client = new Client()
   .setEndpoint(process.env.APPWRITE_ENDPOINT)
   .setProject(projectId)
   .setKey(process.env.APPWRITE_API_KEY);
-const db = new Databases(client);
+const db = new TablesDB(client);
 const teams = new Teams(client);
 
 // ── Soll-ACLs ─────────────────────────────────────────────────────────────────
@@ -125,9 +125,9 @@ async function eachDocument(col, queries, fn) {
   do {
     const q = [...queries, Query.limit(100)];
     if (cursor) q.push(Query.cursorAfter(cursor));
-    const result = await db.listDocuments(DB_ID, col, q);
-    for (const doc of result.documents) await fn(doc);
-    cursor = result.documents.length === 100 ? result.documents.at(-1).$id : null;
+    const result = await db.listRows(DB_ID, col, q);
+    for (const doc of result.rows) await fn(doc);
+    cursor = result.rows.length === 100 ? result.rows.at(-1).$id : null;
   } while (cursor);
 }
 
@@ -139,7 +139,7 @@ async function setPerms(col, doc, desired, label) {
     else if (w.length > 0) console.log(`  ~ ${label}: entziehe ${w.join(' ')}`);
   } else {
     try {
-      await db.updateDocument(DB_ID, col, doc.$id, {}, desired);
+      await db.updateRow(DB_ID, col, doc.$id, {}, desired);
     } catch (e) {
       console.error(`  ✗ ${label}: ${e.message}`);
     }

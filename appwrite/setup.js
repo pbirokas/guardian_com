@@ -17,7 +17,7 @@
  */
 
 import { config } from 'dotenv';
-import { Client, Databases, Storage, ID, Permission, Role } from 'node-appwrite';
+import { Client, TablesDB, Storage, ID, Permission, Role } from 'node-appwrite';
 
 config();
 
@@ -28,7 +28,7 @@ const client = new Client()
   .setProject(process.env.APPWRITE_PROJECT_ID)
   .setKey(process.env.APPWRITE_API_KEY);
 
-const db = new Databases(client);
+const db = new TablesDB(client);
 const storage = new Storage(client);
 
 // ─── Datenbank ────────────────────────────────────────────────────────────────
@@ -55,7 +55,7 @@ export const COL = {
 async function createCollection(id, name, permissions = []) {
   if (DRY_RUN) { console.log(`[DRY] createCollection: ${id}`); return; }
   try {
-    await db.createCollection(DB_ID, id, name, permissions, true);
+    await db.createTable(DB_ID, id, name, permissions, true);
     console.log(`✓ Collection: ${id}`);
   } catch (e) {
     if (e.code === 409) console.log(`~ Collection exists: ${id}`);
@@ -66,7 +66,7 @@ async function createCollection(id, name, permissions = []) {
 async function str(col, key, size, required = false, defaultValue = null, array = false) {
   if (DRY_RUN) { console.log(`  [DRY] str ${col}.${key}`); return; }
   try {
-    await db.createStringAttribute(DB_ID, col, key, size, required, defaultValue, array);
+    await db.createStringColumn(DB_ID, col, key, size, required, defaultValue, array);
   } catch (e) {
     if (e.code !== 409) throw e;
   }
@@ -75,7 +75,7 @@ async function str(col, key, size, required = false, defaultValue = null, array 
 async function bool(col, key, required = false, defaultValue = null, array = false) {
   if (DRY_RUN) { console.log(`  [DRY] bool ${col}.${key}`); return; }
   try {
-    await db.createBooleanAttribute(DB_ID, col, key, required, defaultValue, array);
+    await db.createBooleanColumn(DB_ID, col, key, required, defaultValue, array);
   } catch (e) {
     if (e.code !== 409) throw e;
   }
@@ -84,7 +84,7 @@ async function bool(col, key, required = false, defaultValue = null, array = fal
 async function int(col, key, required = false, defaultValue = null, min = null, max = null) {
   if (DRY_RUN) { console.log(`  [DRY] int ${col}.${key}`); return; }
   try {
-    await db.createIntegerAttribute(DB_ID, col, key, required, min, max, defaultValue);
+    await db.createIntegerColumn(DB_ID, col, key, required, min, max, defaultValue);
   } catch (e) {
     if (e.code !== 409) throw e;
   }
@@ -93,7 +93,7 @@ async function int(col, key, required = false, defaultValue = null, min = null, 
 async function dt(col, key, required = false, defaultValue = null) {
   if (DRY_RUN) { console.log(`  [DRY] datetime ${col}.${key}`); return; }
   try {
-    await db.createDatetimeAttribute(DB_ID, col, key, required, defaultValue);
+    await db.createDatetimeColumn(DB_ID, col, key, required, defaultValue);
   } catch (e) {
     if (e.code !== 409) throw e;
   }
@@ -512,7 +512,7 @@ async function setupAppConfig() {
   // Seed-Dokument 'android' (nur beim ersten Mal; vorhandene Werte NICHT überschreiben).
   if (!DRY_RUN) {
     try {
-      await db.createDocument(DB_ID, 'app_config', 'android', {
+      await db.createRow(DB_ID, 'app_config', 'android', {
         latestVersionCode: 118,
         latestVersionName: '1.6.0',
         minVersionCode: 118,

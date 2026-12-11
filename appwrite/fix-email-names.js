@@ -25,7 +25,7 @@ import { config } from 'dotenv';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { Client, Databases, Query } from 'node-appwrite';
+import { Client, TablesDB, Query } from 'node-appwrite';
 
 config();
 
@@ -43,7 +43,7 @@ if (confirmArg !== undefined && !CONFIRMED) {
   process.exit(1);
 }
 
-const db = new Databases(new Client()
+const db = new TablesDB(new Client()
   .setEndpoint(process.env.APPWRITE_ENDPOINT)
   .setProject(projectId)
   .setKey(process.env.APPWRITE_API_KEY));
@@ -61,10 +61,10 @@ async function eachDocument(col, queries, fn) {
   for (;;) {
     const q = [...queries, Query.limit(100)];
     if (cursor) q.push(Query.cursorAfter(cursor));
-    const page = await db.listDocuments(DB_ID, col, q);
-    for (const d of page.documents) await fn(d);
-    if (page.documents.length < 100) break;
-    cursor = page.documents.at(-1).$id;
+    const page = await db.listRows(DB_ID, col, q);
+    for (const d of page.rows) await fn(d);
+    if (page.rows.length < 100) break;
+    cursor = page.rows.at(-1).$id;
   }
 }
 
@@ -82,7 +82,7 @@ async function main() {
     if (backup.projectId !== projectId) throw new Error(`Backup gehört zu ${backup.projectId}`);
     for (const e of backup.entries) {
       console.log(`  ↩ ${e.col}/${e.id} ${Object.keys(e.from).join(', ')}`);
-      if (!DRY) await db.updateDocument(DB_ID, e.col, e.id, e.from);
+      if (!DRY) await db.updateRow(DB_ID, e.col, e.id, e.from);
     }
     return;
   }
@@ -124,7 +124,7 @@ async function main() {
   let ok = 0;
   for (const p of plan) {
     try {
-      await db.updateDocument(DB_ID, p.col, p.id, p.to);
+      await db.updateRow(DB_ID, p.col, p.id, p.to);
       ok++;
     } catch (e) {
       console.error(`✗ ${p.col}/${p.id}: ${e.message}`);

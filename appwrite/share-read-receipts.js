@@ -29,7 +29,7 @@
  */
 
 import { config } from 'dotenv';
-import { Client, Databases, Permission, Role, Query } from 'node-appwrite';
+import { Client, TablesDB, Permission, Role, Query } from 'node-appwrite';
 
 config();
 
@@ -55,7 +55,7 @@ const client = new Client()
   .setProject(projectId)
   .setKey(process.env.APPWRITE_API_KEY);
 
-const db = new Databases(client);
+const db = new TablesDB(client);
 
 function receiptPerms(convId, uid, isParticipant) {
   const perms = [Permission.read(Role.user(uid))];
@@ -80,7 +80,7 @@ async function participantsOf(convId) {
   if (convCache.has(convId)) return convCache.get(convId);
   let participants = null;
   try {
-    const conv = await db.getDocument(DB_ID, COL_CONVERSATIONS, convId);
+    const conv = await db.getRow(DB_ID, COL_CONVERSATIONS, convId);
     participants = conv.participantUids ?? [];
   } catch (e) {
     if (e.code !== 404) throw e;
@@ -105,8 +105,8 @@ async function main() {
   do {
     const q = [Query.limit(100)];
     if (cursor) q.push(Query.cursorAfter(cursor));
-    const result = await db.listDocuments(DB_ID, COL_RECEIPTS, q);
-    for (const rr of result.documents) {
+    const result = await db.listRows(DB_ID, COL_RECEIPTS, q);
+    for (const rr of result.rows) {
       total++;
       if (!rr.uid || !rr.convId) {
         console.error(`  ✗ Receipt ${rr.$id} ohne uid/convId — übersprungen`);
@@ -130,13 +130,13 @@ async function main() {
       changed++;
       if (DRY) continue;
       try {
-        await db.updateDocument(DB_ID, COL_RECEIPTS, rr.$id, {}, desired);
+        await db.updateRow(DB_ID, COL_RECEIPTS, rr.$id, {}, desired);
       } catch (e) {
         failed++;
         console.error(`  ✗ Receipt-ACL ${rr.$id}: ${e.message}`);
       }
     }
-    cursor = result.documents.length === 100 ? result.documents.at(-1).$id : null;
+    cursor = result.rows.length === 100 ? result.rows.at(-1).$id : null;
   } while (cursor);
 
   console.log(`Receipts gesamt:               ${total}`);

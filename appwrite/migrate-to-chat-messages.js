@@ -19,7 +19,7 @@
  */
 
 import { config } from 'dotenv';
-import { Client, Databases, Permission, Role, Query } from 'node-appwrite';
+import { Client, TablesDB, Permission, Role, Query } from 'node-appwrite';
 
 config();
 
@@ -30,7 +30,7 @@ const client = new Client()
   .setProject(process.env.APPWRITE_PROJECT_ID)
   .setKey(process.env.APPWRITE_API_KEY);
 
-const db = new Databases(client);
+const db = new TablesDB(client);
 
 const DB_ID     = 'guardian';
 const OLD_COL   = 'messages';
@@ -49,7 +49,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 async function createSchema() {
   console.log(`Creating collection "${NEW_COL}"...`);
   try {
-    await db.createCollection(DB_ID, NEW_COL, 'ChatMessages', COL_PERMISSIONS, true);
+    await db.createTable(DB_ID, NEW_COL, 'ChatMessages', COL_PERMISSIONS, true);
     console.log('✓ Collection created');
   } catch (e) {
     if (e.code === 409) {
@@ -60,13 +60,13 @@ async function createSchema() {
   }
 
   const str  = (key, size, required = false, def = null) =>
-    db.createStringAttribute(DB_ID, NEW_COL, key, size, required, def ?? undefined).catch(skipIfExists);
+    db.createStringColumn(DB_ID, NEW_COL, key, size, required, def ?? undefined).catch(skipIfExists);
   const dt   = (key, required = false) =>
-    db.createDatetimeAttribute(DB_ID, NEW_COL, key, required).catch(skipIfExists);
+    db.createDatetimeColumn(DB_ID, NEW_COL, key, required).catch(skipIfExists);
   const bool = (key, def = false) =>
-    db.createBooleanAttribute(DB_ID, NEW_COL, key, false, def).catch(skipIfExists);
+    db.createBooleanColumn(DB_ID, NEW_COL, key, false, def).catch(skipIfExists);
   const int  = (key) =>
-    db.createIntegerAttribute(DB_ID, NEW_COL, key, false).catch(skipIfExists);
+    db.createIntegerColumn(DB_ID, NEW_COL, key, false).catch(skipIfExists);
 
   function skipIfExists(e) {
     if (e.code === 409) return;
@@ -122,7 +122,7 @@ async function createSchema() {
 
 async function migrateDocuments() {
   console.log(`\nCounting documents in "${OLD_COL}"...`);
-  const countRes = await db.listDocuments(DB_ID, OLD_COL, [Query.limit(1)]);
+  const countRes = await db.listRows(DB_ID, OLD_COL, [Query.limit(1)]);
   console.log(`  Total: ${countRes.total} documents`);
 
   if (DRY_RUN) {
@@ -139,11 +139,11 @@ async function migrateDocuments() {
     const q = [Query.limit(100)];
     if (cursor) q.push(Query.cursorAfter(cursor));
 
-    const result = await db.listDocuments(DB_ID, OLD_COL, q);
+    const result = await db.listRows(DB_ID, OLD_COL, q);
 
-    for (const doc of result.documents) {
+    for (const doc of result.rows) {
       const {
-        $id, $collectionId, $databaseId, $createdAt, $updatedAt, $permissions,
+        $id, $collectionId, $tableId, $databaseId, $sequence, $createdAt, $updatedAt, $permissions,
         ...data
       } = doc;
 
@@ -153,7 +153,7 @@ async function migrateDocuments() {
         : [Permission.read(Role.users())];
 
       try {
-        await db.createDocument(DB_ID, NEW_COL, $id, data, perms);
+        await db.createRow(DB_ID, NEW_COL, $id, data, perms);
         migrated++;
       } catch (e) {
         if (e.code === 409) {
@@ -165,8 +165,8 @@ async function migrateDocuments() {
       }
     }
 
-    cursor = result.documents.length === 100
-      ? result.documents.at(-1).$id
+    cursor = result.rows.length === 100
+      ? result.rows.at(-1).$id
       : null;
 
     process.stdout.write(`\r  Migrated: ${migrated}  Skipped: ${skipped}  Errors: ${errors}  `);

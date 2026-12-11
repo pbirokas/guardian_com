@@ -21,7 +21,7 @@ import { config } from 'dotenv';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { Client, Databases, Permission, Role, Query } from 'node-appwrite';
+import { Client, TablesDB, Permission, Role, Query } from 'node-appwrite';
 
 config();
 
@@ -44,7 +44,7 @@ if (STEP && !['reports', 'emails'].includes(STEP)) {
   process.exit(1);
 }
 
-const db = new Databases(new Client()
+const db = new TablesDB(new Client()
   .setEndpoint(process.env.APPWRITE_ENDPOINT)
   .setProject(projectId)
   .setKey(process.env.APPWRITE_API_KEY));
@@ -67,10 +67,10 @@ async function eachDocument(col, queries, fn) {
   for (;;) {
     const q = [...queries, Query.limit(100)];
     if (cursor) q.push(Query.cursorAfter(cursor));
-    const page = await db.listDocuments(DB_ID, col, q);
-    for (const d of page.documents) await fn(d);
-    if (page.documents.length < 100) break;
-    cursor = page.documents.at(-1).$id;
+    const page = await db.listRows(DB_ID, col, q);
+    for (const d of page.rows) await fn(d);
+    if (page.rows.length < 100) break;
+    cursor = page.rows.at(-1).$id;
   }
 }
 
@@ -83,8 +83,8 @@ async function main() {
     for (const e of backup.entries) {
       console.log(`  ↩ ${e.col}/${e.id}`);
       if (DRY) continue;
-      if (e.col === 'reports') await db.updateDocument(DB_ID, 'reports', e.id, {}, e.permissions);
-      else await db.updateDocument(DB_ID, 'members', e.id, { email: e.email });
+      if (e.col === 'reports') await db.updateRow(DB_ID, 'reports', e.id, {}, e.permissions);
+      else await db.updateRow(DB_ID, 'members', e.id, { email: e.email });
     }
     return;
   }
@@ -142,8 +142,8 @@ async function main() {
   let ok = 0;
   for (const p of plan) {
     try {
-      if (p.col === 'reports') await db.updateDocument(DB_ID, 'reports', p.id, {}, p.to);
-      else await db.updateDocument(DB_ID, 'members', p.id, { email: '' });
+      if (p.col === 'reports') await db.updateRow(DB_ID, 'reports', p.id, {}, p.to);
+      else await db.updateRow(DB_ID, 'members', p.id, { email: '' });
       ok++;
     } catch (e) {
       console.error(`✗ ${p.col}/${p.id}: ${e.message}`);

@@ -21,7 +21,7 @@
  */
 
 import { config } from 'dotenv';
-import { Client, Databases, Query, Permission, Role } from 'node-appwrite';
+import { Client, TablesDB, Query, Permission, Role } from 'node-appwrite';
 import crypto from 'crypto';
 
 config();
@@ -49,7 +49,7 @@ const client = new Client()
   .setProject(process.env.APPWRITE_PROJECT_ID)
   .setKey(process.env.APPWRITE_API_KEY);
 
-const db = new Databases(client);
+const db = new TablesDB(client);
 const DB_ID        = 'guardian';
 const COL_RECEIPTS = 'read_receipts';
 const PAGE_SIZE    = 100;
@@ -67,10 +67,10 @@ async function fetchAllReceipts() {
   while (true) {
     const queries = [Query.limit(PAGE_SIZE)];
     if (cursor) queries.push(Query.cursorAfter(cursor));
-    const result = await db.listDocuments(DB_ID, COL_RECEIPTS, queries);
-    all.push(...result.documents);
-    if (result.documents.length < PAGE_SIZE) break;
-    cursor = result.documents[result.documents.length - 1].$id;
+    const result = await db.listRows(DB_ID, COL_RECEIPTS, queries);
+    all.push(...result.rows);
+    if (result.rows.length < PAGE_SIZE) break;
+    cursor = result.rows[result.rows.length - 1].$id;
   }
   return all;
 }
@@ -115,7 +115,7 @@ async function main() {
       // Duplikate werden unten über die extras-Schleife entfernt.
       if (new Date(latest) > new Date(canonical.readAt)) {
         console.log(`UPDATE  ${detId} (convId=${convId} uid=${uid}) readAt→${latest}`);
-        if (!DRY_RUN) await db.updateDocument(DB_ID, COL_RECEIPTS, detId, { readAt: latest });
+        if (!DRY_RUN) await db.updateRow(DB_ID, COL_RECEIPTS, detId, { readAt: latest });
         updated++;
       } else if (extras.length === 0) {
         // Bereits korrekt migriert, nichts zu tun.
@@ -125,7 +125,7 @@ async function main() {
       // Kein kanonisches Dokument: mit deterministischer ID neu anlegen.
       console.log(`CREATE  ${detId} (convId=${convId} uid=${uid}) readAt=${latest}`);
       if (!DRY_RUN) {
-        await db.createDocument(DB_ID, COL_RECEIPTS, detId, { convId, uid, readAt: latest }, [
+        await db.createRow(DB_ID, COL_RECEIPTS, detId, { convId, uid, readAt: latest }, [
           Permission.read(Role.user(uid)),
           Permission.update(Role.user(uid)),
           Permission.delete(Role.user(uid)),
@@ -137,7 +137,7 @@ async function main() {
     // Alte/überzählige Dokumente entfernen.
     for (const extra of extras) {
       console.log(`  DELETE ${extra.$id} (dup convId=${convId} uid=${uid})`);
-      if (!DRY_RUN) await db.deleteDocument(DB_ID, COL_RECEIPTS, extra.$id);
+      if (!DRY_RUN) await db.deleteRow(DB_ID, COL_RECEIPTS, extra.$id);
       deleted++;
     }
   }

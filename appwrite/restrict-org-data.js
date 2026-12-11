@@ -24,7 +24,7 @@
  */
 
 import { config } from 'dotenv';
-import { Client, Databases, Teams, Permission, Role, Query } from 'node-appwrite';
+import { Client, TablesDB, Teams, Permission, Role, Query } from 'node-appwrite';
 
 config();
 
@@ -52,7 +52,7 @@ const client = new Client()
   .setEndpoint(process.env.APPWRITE_ENDPOINT)
   .setProject(projectId)
   .setKey(process.env.APPWRITE_API_KEY);
-const db = new Databases(client);
+const db = new TablesDB(client);
 const teams = new Teams(client);
 
 const orgTeam = (orgId) => `org_${orgId}`;
@@ -78,9 +78,9 @@ async function eachDocument(col, fn) {
   do {
     const q = [Query.limit(100)];
     if (cursor) q.push(Query.cursorAfter(cursor));
-    const r = await db.listDocuments(DB_ID, col, q);
-    for (const d of r.documents) await fn(d);
-    cursor = r.documents.length === 100 ? r.documents.at(-1).$id : null;
+    const r = await db.listRows(DB_ID, col, q);
+    for (const d of r.rows) await fn(d);
+    cursor = r.rows.length === 100 ? r.rows.at(-1).$id : null;
   } while (cursor);
 }
 
@@ -139,7 +139,7 @@ async function setPerms(col, doc, desired) {
   console.log(`  ~ ${col}/${doc.$id}: ${(doc.$permissions ?? []).join(' ') || '(keine)'}  →  ${desired.join(' ')}`);
   if (!DRY) {
     try {
-      await db.updateDocument(DB_ID, col, doc.$id, {}, desired);
+      await db.updateRow(DB_ID, col, doc.$id, {}, desired);
     } catch (e) {
       console.error(`    ✗ ${e.message}`);
     }

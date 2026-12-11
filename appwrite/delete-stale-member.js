@@ -10,7 +10,7 @@
  */
 
 import { config } from 'dotenv';
-import { Client, Databases } from 'node-appwrite';
+import { Client, TablesDB } from 'node-appwrite';
 
 config();
 
@@ -25,12 +25,12 @@ const client = new Client()
   .setProject(process.env.APPWRITE_PROJECT_ID)
   .setKey(process.env.APPWRITE_API_KEY);
 
-const db = new Databases(client);
+const db = new TablesDB(client);
 const memberId = `${orgId}_${uid}`;
 
 console.log(`Deleting member document: ${memberId}`);
 try {
-  await db.deleteDocument('guardian', 'members', memberId);
+  await db.deleteRow('guardian', 'members', memberId);
   console.log('✓ Deleted successfully');
 } catch (e) {
   if (e.code === 404) {

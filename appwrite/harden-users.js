@@ -28,7 +28,7 @@ import { config } from 'dotenv';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { Client, Databases, Permission, Role, Query } from 'node-appwrite';
+import { Client, TablesDB, Permission, Role, Query } from 'node-appwrite';
 
 config();
 
@@ -52,7 +52,7 @@ const client = new Client()
   .setEndpoint(process.env.APPWRITE_ENDPOINT)
   .setProject(projectId)
   .setKey(process.env.APPWRITE_API_KEY);
-const db = new Databases(client);
+const db = new TablesDB(client);
 
 const userPerms = (uid) => [Permission.read(Role.user(uid))];
 
@@ -79,9 +79,9 @@ async function eachDocument(col, fn) {
   do {
     const q = [Query.limit(100)];
     if (cursor) q.push(Query.cursorAfter(cursor));
-    const result = await db.listDocuments(DB_ID, col, q);
-    for (const doc of result.documents) await fn(doc);
-    cursor = result.documents.length === 100 ? result.documents.at(-1).$id : null;
+    const result = await db.listRows(DB_ID, col, q);
+    for (const doc of result.rows) await fn(doc);
+    cursor = result.rows.length === 100 ? result.rows.at(-1).$id : null;
   } while (cursor);
 }
 
@@ -126,7 +126,7 @@ async function harden() {
     let ok = 0;
     for (const t of toChange) {
       try {
-        await db.updateDocument(DB_ID, COL_USERS, t.id, {}, t.desired);
+        await db.updateRow(DB_ID, COL_USERS, t.id, {}, t.desired);
         ok++;
       } catch (e) {
         console.error(`  ✗ users/${t.id}: ${e.message}`);
@@ -178,7 +178,7 @@ async function rollback() {
     console.log(`  ~ users/${d.id}: setze ${d.permissions.join(' ') || '[]'}`);
     if (DRY) continue;
     try {
-      await db.updateDocument(DB_ID, COL_USERS, d.id, {}, d.permissions);
+      await db.updateRow(DB_ID, COL_USERS, d.id, {}, d.permissions);
       ok++;
     } catch (e) {
       console.error(`  ✗ users/${d.id}: ${e.message}`);

@@ -35,7 +35,7 @@
  */
 
 import { config } from 'dotenv';
-import { Client, Databases, Teams, Permission, Role, Query } from 'node-appwrite';
+import { Client, TablesDB, Teams, Permission, Role, Query } from 'node-appwrite';
 
 config();
 
@@ -67,7 +67,7 @@ const client = new Client()
   .setProject(projectId)
   .setKey(process.env.APPWRITE_API_KEY);
 
-const db = new Databases(client);
+const db = new TablesDB(client);
 const teams = new Teams(client);
 
 const supTeamId = (orgId) => `sup_${orgId}`;
@@ -197,9 +197,9 @@ async function eachDocument(col, queries, fn) {
   do {
     const q = [...queries, Query.limit(100)];
     if (cursor) q.push(Query.cursorAfter(cursor));
-    const result = await db.listDocuments(DB_ID, col, q);
-    for (const doc of result.documents) await fn(doc);
-    cursor = result.documents.length === 100 ? result.documents.at(-1).$id : null;
+    const result = await db.listRows(DB_ID, col, q);
+    for (const doc of result.rows) await fn(doc);
+    cursor = result.rows.length === 100 ? result.rows.at(-1).$id : null;
   } while (cursor);
 }
 
@@ -219,12 +219,12 @@ async function main() {
   let supMembersAdded = 0;
   await eachDocument(COL_ORGS, [], async (org) => {
     orgCount++;
-    const mods = await db.listDocuments(DB_ID, COL_MEMBERS, [
+    const mods = await db.listRows(DB_ID, COL_MEMBERS, [
       Query.equal('orgId', org.$id),
       Query.equal('role', ['admin', 'moderator']),
       Query.limit(200),
     ]);
-    const uids = mods.documents.map((d) => d.uid).filter(Boolean);
+    const uids = mods.rows.map((d) => d.uid).filter(Boolean);
     supervisorsByOrg.set(org.$id, uids);
     if (await ensureTeam(supTeamId(org.$id), `Supervisors ${org.$id}`)) supTeamsCreated++;
     supMembersAdded += await addTeamMembers(supTeamId(org.$id), uids);
@@ -261,7 +261,7 @@ async function main() {
       convAclUpdated++;
       if (!DRY) {
         try {
-          await db.updateDocument(DB_ID, COL_CONVERSATIONS, conv.$id, {}, desired);
+          await db.updateRow(DB_ID, COL_CONVERSATIONS, conv.$id, {}, desired);
         } catch (e) {
           console.error(`  ✗ Conv-ACL ${conv.$id}: ${e.message}`);
         }
@@ -289,7 +289,7 @@ async function main() {
     msgUpdated++;
     if (!DRY) {
       try {
-        await db.updateDocument(DB_ID, COL_MESSAGES, msg.$id, {}, desired);
+        await db.updateRow(DB_ID, COL_MESSAGES, msg.$id, {}, desired);
         if (msgUpdated % 100 === 0) process.stdout.write('.');
       } catch (e) {
         console.error(`\n  ✗ Msg-ACL ${msg.$id}: ${e.message}`);
@@ -310,7 +310,7 @@ async function main() {
     schedUpdated++;
     if (!DRY) {
       try {
-        await db.updateDocument(DB_ID, COL_SCHEDULED, sm.$id, {}, desired);
+        await db.updateRow(DB_ID, COL_SCHEDULED, sm.$id, {}, desired);
       } catch (e) {
         console.error(`  ✗ Sched-ACL ${sm.$id}: ${e.message}`);
       }
@@ -335,7 +335,7 @@ async function main() {
     pollUpdated++;
     if (!DRY) {
       try {
-        await db.updateDocument(DB_ID, COL_POLLS, poll.$id, {}, desired);
+        await db.updateRow(DB_ID, COL_POLLS, poll.$id, {}, desired);
       } catch (e) {
         console.error(`  ✗ Poll-ACL ${poll.$id}: ${e.message}`);
       }
@@ -360,7 +360,7 @@ async function main() {
     reportUpdated++;
     if (!DRY) {
       try {
-        await db.updateDocument(DB_ID, COL_REPORTS, report.$id, {}, desired);
+        await db.updateRow(DB_ID, COL_REPORTS, report.$id, {}, desired);
       } catch (e) {
         console.error(`  ✗ Report-ACL ${report.$id}: ${e.message}`);
       }
@@ -390,7 +390,7 @@ async function main() {
     rrUpdated++;
     if (!DRY) {
       try {
-        await db.updateDocument(DB_ID, COL_RECEIPTS, rr.$id, {}, desired);
+        await db.updateRow(DB_ID, COL_RECEIPTS, rr.$id, {}, desired);
       } catch (e) {
         console.error(`  ✗ Receipt-ACL ${rr.$id}: ${e.message}`);
       }
@@ -420,7 +420,7 @@ async function main() {
         // harden-claims.js; Release-Review 254).
         const data = claim.status === 'confirmed' && !claim.linkedAt
           ? { linkedAt: claim.$updatedAt } : {};
-        await db.updateDocument(DB_ID, COL_CLAIMS, claim.$id, data, desired);
+        await db.updateRow(DB_ID, COL_CLAIMS, claim.$id, data, desired);
       } catch (e) {
         console.error(`  ✗ Claim-ACL ${claim.$id}: ${e.message}`);
       }

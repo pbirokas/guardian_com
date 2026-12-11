@@ -27,7 +27,7 @@
  *    (sync-supervisor-team gleicht danach ab).
  */
 
-const { Client, Databases, Storage, Teams, Query, ID, Permission, Role } = require('node-appwrite');
+const { Client, TablesDB, Storage, Teams, Query, ID, Permission, Role } = require('node-appwrite');
 
 const DB_ID          = 'guardian';
 const BUCKET_MEDIA   = '6a02e524000954c9f1de';
@@ -63,7 +63,7 @@ module.exports = async ({ req, res, log, error }) => {
     .setProject(process.env.APPWRITE_FUNCTION_PROJECT_ID)
     .setKey(process.env.APPWRITE_API_KEY);
 
-  const db      = new Databases(client);
+  const db      = new TablesDB(client);
   const storage = new Storage(client);
   const teams   = new Teams(client);
 
@@ -71,7 +71,7 @@ module.exports = async ({ req, res, log, error }) => {
   const callerMemberId = `${orgId}_${callerId}`;
   let callerMember;
   try {
-    callerMember = await db.getDocument(DB_ID, COL_MEMBERS, callerMemberId);
+    callerMember = await db.getRow(DB_ID, COL_MEMBERS, callerMemberId);
   } catch (_) {
     if (action === 'leaveOrg') {
       // Mitglied existiert vielleicht nicht mehr — kein Fehler
@@ -155,7 +155,7 @@ module.exports = async ({ req, res, log, error }) => {
       const memberId = `${orgId}_${targetUid}`;
       let memberDoc;
       try {
-        memberDoc = await db.getDocument(DB_ID, COL_MEMBERS, memberId);
+        memberDoc = await db.getRow(DB_ID, COL_MEMBERS, memberId);
       } catch (_) {
         return res.json({ error: 'Member not found' }, 404);
       }
@@ -168,7 +168,7 @@ module.exports = async ({ req, res, log, error }) => {
 
       // Kind-Konten dürfen nie eine andere Rolle als `child` haben. Bisher nur
       // client-seitig geprüft (las dafür fremde users-Docs) → jetzt hier.
-      const targetUser = await db.getDocument(DB_ID, COL_USERS, targetUid).catch(() => null);
+      const targetUser = await db.getRow(DB_ID, COL_USERS, targetUid).catch(() => null);
       if (newRole !== 'child' && targetUser?.isChild) {
         return res.json({ error: 'child_account_role_locked' }, 400);
       }
@@ -194,7 +194,7 @@ module.exports = async ({ req, res, log, error }) => {
       }
       // Kind-Rollen speichern keine E-Mail (DSGVO, wie beim Anlegen).
       if (newRole === 'child' && memberDoc.email) roleUpdate.email = '';
-      await db.updateDocument(DB_ID, COL_MEMBERS, memberId, roleUpdate);
+      await db.updateRow(DB_ID, COL_MEMBERS, memberId, roleUpdate);
 
       await removeMembership(db, targetUid, orgId, oldRole, log);
       await addMembership(db, targetUid, orgId, newRole, log);
@@ -215,7 +215,7 @@ module.exports = async ({ req, res, log, error }) => {
       const newAdminMemberId = `${orgId}_${targetUid}`;
       let newAdminDoc;
       try {
-        newAdminDoc = await db.getDocument(DB_ID, COL_MEMBERS, newAdminMemberId);
+        newAdminDoc = await db.getRow(DB_ID, COL_MEMBERS, newAdminMemberId);
       } catch (_) {
         return res.json({ error: 'Target member not found' }, 404);
       }
@@ -224,15 +224,15 @@ module.exports = async ({ req, res, log, error }) => {
         return res.json({ error: 'child_account_role_locked' }, 400);
       }
       try {
-        const targetUser = await db.getDocument(DB_ID, COL_USERS, targetUid);
+        const targetUser = await db.getRow(DB_ID, COL_USERS, targetUid);
         if (targetUser.isChild) return res.json({ error: 'child_account_role_locked' }, 400);
       } catch (_) { /* kein users-Doc → kein Kind-Konto bekannt */ }
       const oldTargetRole = newAdminDoc.role;
 
       // Rollen tauschen
-      await db.updateDocument(DB_ID, COL_MEMBERS, callerMemberId, { role: 'member' });
-      await db.updateDocument(DB_ID, COL_MEMBERS, newAdminMemberId, { role: 'admin' });
-      await db.updateDocument(DB_ID, COL_ORGS, orgId, { adminUid: targetUid });
+      await db.updateRow(DB_ID, COL_MEMBERS, callerMemberId, { role: 'member' });
+      await db.updateRow(DB_ID, COL_MEMBERS, newAdminMemberId, { role: 'admin' });
+      await db.updateRow(DB_ID, COL_ORGS, orgId, { adminUid: targetUid });
 
       // membershipsJson beider Nutzer aktualisieren
       await removeMembership(db, callerId, orgId, 'admin', log);
@@ -251,7 +251,7 @@ module.exports = async ({ req, res, log, error }) => {
     case 'approveChild': {
       if (!targetUid) return res.json({ error: 'targetUid required' }, 400);
       const memberId = `${orgId}_${targetUid}`;
-      const childDoc = await db.getDocument(DB_ID, COL_MEMBERS, memberId).catch(() => null);
+      const childDoc = await db.getRow(DB_ID, COL_MEMBERS, memberId).catch(() => null);
       if (!childDoc || childDoc.uid !== targetUid) return res.json({ error: 'Member not found' }, 404);
       // Bestätigen nur Admin/Mod (Guardians können nur ablehnen, die App zeigt
       // ihnen keinen Bestätigen-Button mehr). Nur für ausstehende Kinder
@@ -261,14 +261,14 @@ module.exports = async ({ req, res, log, error }) => {
         return res.json({ error: 'not_pending_child' }, 400);
       }
 
-      await db.updateDocument(DB_ID, COL_MEMBERS, memberId, { status: 'active' });
+      await db.updateRow(DB_ID, COL_MEMBERS, memberId, { status: 'active' });
       await addToOrgTeam(teams, orgId, targetUid, error);
 
-      const orgDoc = await db.getDocument(DB_ID, COL_ORGS, orgId);
+      const orgDoc = await db.getRow(DB_ID, COL_ORGS, orgId);
       const memberUids = [...(orgDoc.memberUids ?? [])];
       if (!memberUids.includes(targetUid)) {
         memberUids.push(targetUid);
-        await db.updateDocument(DB_ID, COL_ORGS, orgId, { memberUids });
+        await db.updateRow(DB_ID, COL_ORGS, orgId, { memberUids });
       }
 
       log(`approveChild: ${targetUid} approved in ${orgId} by ${callerId}`);
@@ -290,11 +290,11 @@ module.exports = async ({ req, res, log, error }) => {
       // Erwachsenen eine „Aufsicht“ zuordnen, die dann dessen Chats mitliest
       // (Release-Review 182, H2).
       const memberId = `${orgId}_${targetUid}`;
-      const targetMember = await db.getDocument(DB_ID, COL_MEMBERS, memberId).catch(() => null);
+      const targetMember = await db.getRow(DB_ID, COL_MEMBERS, memberId).catch(() => null);
       if (!targetMember) return res.json({ error: 'Member not found' }, 404);
       if (targetMember.role !== 'child') return res.json({ error: 'guardians_only_for_children' }, 400);
       if (guardianUids.includes(targetUid)) return res.json({ error: 'invalid_guardians' }, 400);
-      await db.updateDocument(DB_ID, COL_MEMBERS, memberId, { guardianUids });
+      await db.updateRow(DB_ID, COL_MEMBERS, memberId, { guardianUids });
 
       log(`updateGuardians: ${targetUid} in ${orgId} by ${callerId}`);
       await audit('guardiansChanged', {
@@ -312,7 +312,7 @@ module.exports = async ({ req, res, log, error }) => {
       const memberId = `${orgId}_${targetUid}`;
       let memberDoc;
       try {
-        memberDoc = await db.getDocument(DB_ID, COL_MEMBERS, memberId);
+        memberDoc = await db.getRow(DB_ID, COL_MEMBERS, memberId);
       } catch (_) {
         return res.json({ error: 'Member not found' }, 404);
       }
@@ -323,16 +323,16 @@ module.exports = async ({ req, res, log, error }) => {
         return res.json({ error: 'Forbidden: moderator cannot remove admin' }, 403);
       }
 
-      await db.deleteDocument(DB_ID, COL_MEMBERS, memberId);
+      await db.deleteRow(DB_ID, COL_MEMBERS, memberId);
       // Chat-Teams und Guardian-Einträge abräumen — sonst liest der Entfernte
       // weiter mit (Release-Review 224, H-1).
       await detachFromOrg(db, teams, orgId, targetUid, log, error);
 
       // org.memberUids aktualisieren
       try {
-        const orgDoc = await db.getDocument(DB_ID, COL_ORGS, orgId);
+        const orgDoc = await db.getRow(DB_ID, COL_ORGS, orgId);
         const memberUids = (orgDoc.memberUids ?? []).filter(u => u !== targetUid);
-        await db.updateDocument(DB_ID, COL_ORGS, orgId, { memberUids });
+        await db.updateRow(DB_ID, COL_ORGS, orgId, { memberUids });
       } catch (e) {
         error(`removeMember: failed to update memberUids: ${e?.message}`);
       }
@@ -358,14 +358,14 @@ module.exports = async ({ req, res, log, error }) => {
         }, 403);
       }
 
-      await db.deleteDocument(DB_ID, COL_MEMBERS, callerMemberId);
+      await db.deleteRow(DB_ID, COL_MEMBERS, callerMemberId);
       await detachFromOrg(db, teams, orgId, callerId, log, error);
 
       // org.memberUids aktualisieren
       try {
-        const orgDoc = await db.getDocument(DB_ID, COL_ORGS, orgId);
+        const orgDoc = await db.getRow(DB_ID, COL_ORGS, orgId);
         const memberUids = (orgDoc.memberUids ?? []).filter(u => u !== callerId);
-        await db.updateDocument(DB_ID, COL_ORGS, orgId, { memberUids });
+        await db.updateRow(DB_ID, COL_ORGS, orgId, { memberUids });
       } catch (e) {
         error(`leaveOrg: failed to update memberUids: ${e?.message}`);
       }
@@ -386,17 +386,17 @@ module.exports = async ({ req, res, log, error }) => {
       try {
         // Status markieren, damit das Cleanup-Script halbgelöschte Orgs
         // erkennt und bei erneutem Lauf abräumt (Idempotenz bei Absturz).
-        await db.updateDocument(DB_ID, COL_ORGS, orgId, { deletionStatus: 'deleting' });
+        await db.updateRow(DB_ID, COL_ORGS, orgId, { deletionStatus: 'deleting' });
 
         // 1. Mitglieder entfernen + Memberships bereinigen
         while (true) {
-          const { documents } = await db.listDocuments(DB_ID, COL_MEMBERS, [
+          const { rows: documents } = await db.listRows(DB_ID, COL_MEMBERS, [
             Query.equal('orgId', orgId), Query.limit(100),
           ]);
           if (documents.length === 0) break;
           await Promise.all(documents.map((doc) =>
             Promise.all([
-              db.deleteDocument(DB_ID, COL_MEMBERS, doc.$id),
+              db.deleteRow(DB_ID, COL_MEMBERS, doc.$id),
               removeMembership(db, doc.uid, orgId, doc.role, log),
             ])
           ));
@@ -407,7 +407,7 @@ module.exports = async ({ req, res, log, error }) => {
         //    haben Permission.read(Role.users()) — ohne Löschung wären sie für alle
         //    angemeldeten Nutzer weiter lesbar auch nach Org-Löschung).
         while (true) {
-          const { documents: convs } = await db.listDocuments(DB_ID, COL_CONVS, [
+          const { rows: convs } = await db.listRows(DB_ID, COL_CONVS, [
             Query.equal('orgId', orgId), Query.limit(20),
           ]);
           if (convs.length === 0) break;
@@ -420,7 +420,7 @@ module.exports = async ({ req, res, log, error }) => {
               deleteBatch(db, COL_RECEIPTS,  [Query.equal('convId', conv.$id)]),
               deleteBatch(db, COL_CHESS,     [Query.equal('convId', conv.$id)]),
             ]);
-            await db.deleteDocument(DB_ID, COL_CONVS, conv.$id);
+            await db.deleteRow(DB_ID, COL_CONVS, conv.$id);
           }
           if (convs.length < 20) break;
         }
@@ -435,7 +435,7 @@ module.exports = async ({ req, res, log, error }) => {
           deleteBatch(db, COL_CHESS,         [Query.equal('orgId', orgId)]),
         ]);
 
-        await db.deleteDocument(DB_ID, COL_ORGS, orgId);
+        await db.deleteRow(DB_ID, COL_ORGS, orgId);
         // Org-Teams entsorgen (Phase 2: org_ = Leserechte, sup_ = Audit/Detektor).
         for (const t of [`org_${orgId}`, `sup_${orgId}`]) {
           await teams.delete(t).catch(() => {});
@@ -461,7 +461,7 @@ module.exports = async ({ req, res, log, error }) => {
 
       let conv;
       try {
-        conv = await db.getDocument(DB_ID, COL_CONVS, convId);
+        conv = await db.getRow(DB_ID, COL_CONVS, convId);
       } catch (_) {
         return res.json({ ok: true, alreadyGone: true });
       }
@@ -476,7 +476,7 @@ module.exports = async ({ req, res, log, error }) => {
           deleteBatch(db, COL_CHESS,     [Query.equal('convId', convId)]),
         ]);
         // Team wird von sync-conversation-permissions beim delete-Event entsorgt.
-        await db.deleteDocument(DB_ID, COL_CONVS, convId);
+        await db.deleteRow(DB_ID, COL_CONVS, convId);
       } catch (e) {
         error(`deleteConversation ${convId} failed: ${e?.message}`);
         return res.json({ error: 'Internal server error' }, 500);
@@ -495,7 +495,7 @@ module.exports = async ({ req, res, log, error }) => {
       const memberId = `${orgId}_${targetUid}`;
       let memberDoc;
       try {
-        memberDoc = await db.getDocument(DB_ID, COL_MEMBERS, memberId);
+        memberDoc = await db.getRow(DB_ID, COL_MEMBERS, memberId);
       } catch (_) {
         return res.json({ ok: true, alreadyGone: true });
       }
@@ -504,7 +504,7 @@ module.exports = async ({ req, res, log, error }) => {
       if (memberDoc.status !== 'pending') {
         return res.json({ error: 'Member is not pending' }, 400);
       }
-      await db.deleteDocument(DB_ID, COL_MEMBERS, memberId);
+      await db.deleteRow(DB_ID, COL_MEMBERS, memberId);
       log(`rejectChild: ${targetUid} rejected in ${orgId} by ${callerId}`);
       return res.json({ ok: true });
     }
@@ -530,18 +530,18 @@ async function addMemberCore(db, { teams, orgId, targetUid, requested, isAdmin, 
 
   // Bereits Mitglied?
   try {
-    await db.getDocument(DB_ID, COL_MEMBERS, memberId);
+    await db.getRow(DB_ID, COL_MEMBERS, memberId);
     return [{ error: 'already_member' }, 409];
   } catch (e) {
     if ((e?.code ?? 0) !== 404) {
-      error(`addMember getDocument error: ${e?.message}`);
+      error(`addMember getRow error: ${e?.message}`);
       return [{ error: 'Internal server error' }, 500];
     }
   }
 
   let targetUser;
   try {
-    targetUser = await db.getDocument(DB_ID, COL_USERS, targetUid);
+    targetUser = await db.getRow(DB_ID, COL_USERS, targetUid);
   } catch (_) {
     return [{ error: 'User not found' }, 404];
   }
@@ -588,11 +588,11 @@ async function addMemberCore(db, { teams, orgId, targetUid, requested, isAdmin, 
   try {
     // Nur lesbar — Member-Docs schreiben ausschließlich Server-Functions
     // (Selbst-Eskalation über `role`, siehe self-service).
-    await db.createDocument(DB_ID, COL_MEMBERS, memberId, memberData,
+    await db.createRow(DB_ID, COL_MEMBERS, memberId, memberData,
       memberDocPerms(orgId, targetUid, guardianUids));
   } catch (e) {
     if ((e?.code ?? 0) === 409) return [{ error: 'already_member' }, 409];
-    error(`addMember createDocument error: ${e?.message}`);
+    error(`addMember createRow error: ${e?.message}`);
     return [{ error: 'Internal server error' }, 500];
   }
 
@@ -600,11 +600,11 @@ async function addMemberCore(db, { teams, orgId, targetUid, requested, isAdmin, 
     // Sofort ins Org-Team (Leserecht auf Org, Mitglieder, Pinnwand).
     await addToOrgTeam(teams, orgId, targetUid, error);
     // org.memberUids aktualisieren
-    const orgDoc = await db.getDocument(DB_ID, COL_ORGS, orgId);
+    const orgDoc = await db.getRow(DB_ID, COL_ORGS, orgId);
     const memberUids = [...(orgDoc.memberUids ?? [])];
     if (!memberUids.includes(targetUid)) {
       memberUids.push(targetUid);
-      await db.updateDocument(DB_ID, COL_ORGS, orgId, { memberUids });
+      await db.updateRow(DB_ID, COL_ORGS, orgId, { memberUids });
     }
     // membershipsJson aktualisieren
     await addMembership(db, targetUid, orgId, role, log);
@@ -633,7 +633,7 @@ async function inviteByEmail(db, { teams, orgId, callerId, callerMember, payload
   const inviterName = callerMember?.displayName ?? '';
   const now = new Date();
 
-  const { documents: found } = await db.listDocuments(DB_ID, COL_USERS, [
+  const { rows: found } = await db.listRows(DB_ID, COL_USERS, [
     Query.equal('email', email),
     Query.limit(1),
   ]);
@@ -647,7 +647,7 @@ async function inviteByEmail(db, { teams, orgId, callerId, callerMember, payload
       if (check.error) return [{ error: check.error }, 400];
       guardianUids = check.guardianUids;
     }
-    const { documents: pending } = await db.listDocuments(DB_ID, COL_INVITATIONS, [
+    const { rows: pending } = await db.listRows(DB_ID, COL_INVITATIONS, [
       Query.equal('email', email),
       Query.equal('orgId', orgId),
       Query.equal('status', 'pending'),
@@ -655,7 +655,7 @@ async function inviteByEmail(db, { teams, orgId, callerId, callerMember, payload
     ]);
     if (pending.length > 0) return [{ error: 'invitation_exists' }, 409];
 
-    await db.createDocument(DB_ID, COL_INVITATIONS, ID.unique(), {
+    await db.createRow(DB_ID, COL_INVITATIONS, ID.unique(), {
       email,
       orgId,
       orgName: org.name ?? '',
@@ -698,7 +698,7 @@ async function inviteByUid(db, { teams, orgId, callerId, callerMember, targetUid
 
   let target = null;
   try {
-    target = await db.getDocument(DB_ID, COL_USERS, targetUid);
+    target = await db.getRow(DB_ID, COL_USERS, targetUid);
   } catch (e) {
     if ((e?.code ?? 0) !== 404) throw e;
   }
@@ -720,7 +720,7 @@ async function prepareInvite(db, orgId, payload, isAdmin) {
     return { fail: [{ error: 'Only admin can grant admin/moderator role' }, 403] };
   }
   try {
-    return { role, org: await db.getDocument(DB_ID, COL_ORGS, orgId) };
+    return { role, org: await db.getRow(DB_ID, COL_ORGS, orgId) };
   } catch (_) {
     return { fail: [{ error: 'Organization not found' }, 404] };
   }
@@ -733,7 +733,7 @@ async function prepareInvite(db, orgId, payload, isAdmin) {
  * self-service/listRelatives — einseitige Einträge zählen nicht).
  */
 async function isVisibleContact(db, callerId, target) {
-  const caller = await db.getDocument(DB_ID, COL_USERS, callerId).catch(() => null);
+  const caller = await db.getRow(DB_ID, COL_USERS, callerId).catch(() => null);
   const parentOf = (p, c) =>
     (p?.verifiedChildUids ?? []).includes(c.$id) && (c?.verifiedParentUids ?? []).includes(p.$id);
   if (caller && (parentOf(caller, target) || parentOf(target, caller))) return true;
@@ -742,7 +742,7 @@ async function isVisibleContact(db, callerId, target) {
     const ids = [];
     let cursor = null;
     for (;;) {
-      const { documents } = await db.listDocuments(DB_ID, COL_MEMBERS, [
+      const { rows: documents } = await db.listRows(DB_ID, COL_MEMBERS, [
         Query.equal('uid', uid),
         Query.limit(100),
         ...(cursor ? [Query.cursorAfter(cursor)] : []),
@@ -768,7 +768,7 @@ async function inviteRegistered(db, { teams, orgId, org, callerId, inviterName, 
   if (target.isChild && role !== 'child') return [{ error: 'child_account_role_locked' }, 400];
 
   try {
-    await db.getDocument(DB_ID, COL_MEMBERS, `${orgId}_${targetUid}`);
+    await db.getRow(DB_ID, COL_MEMBERS, `${orgId}_${targetUid}`);
     return [{ error: 'already_member' }, 409];
   } catch (e) {
     if ((e?.code ?? 0) !== 404) throw e;
@@ -785,12 +785,12 @@ async function inviteRegistered(db, { teams, orgId, org, callerId, inviterName, 
   // benachrichtigt, on-parent-consent legt das Mitglied an).
   const parentUids = (target.verifiedParentUids ?? []).filter((u) => typeof u === 'string' && u);
   if (parentUids.length > 0) {
-    const { documents: open } = await db.listDocuments(DB_ID, COL_CONSENTS, [
+    const { rows: open } = await db.listRows(DB_ID, COL_CONSENTS, [
       Query.equal('childUid', targetUid),
       Query.equal('orgId', orgId),
       Query.equal('status', 'pending'),
       Query.limit(1),
-    ]).catch(() => ({ documents: [] }));
+    ]).catch(() => ({ rows: [] }));
     if (open.length > 0) return [{ error: 'consent_pending' }, 409];
 
     const consentData = {
@@ -810,7 +810,7 @@ async function inviteRegistered(db, { teams, orgId, org, callerId, inviterName, 
     // Feld-Rechte. Die Signatur bindet alle übrigen Felder; on-parent-consent
     // prüft sie (Release-Review 224, K-B).
     consentData.sig = consentSignature(consentData);
-    await db.createDocument(DB_ID, COL_CONSENTS, ID.unique(), consentData, [
+    await db.createRow(DB_ID, COL_CONSENTS, ID.unique(), consentData, [
       // Einladender: lesen + zurückziehen, aber KEIN update — sonst könnte er
       // `status: approved` selbst setzen (Release-Review 182, K2).
       Permission.read(Role.user(callerId)),
@@ -842,13 +842,13 @@ async function inviteRegistered(db, { teams, orgId, org, callerId, inviterName, 
  */
 async function childRoleBlocker(db, orgId, uid, user) {
   if ((user?.verifiedChildUids ?? []).length > 0) return 'has_children';
-  const { documents: sup } = await db.listDocuments(DB_ID, COL_MEMBERS, [
+  const { rows: sup } = await db.listRows(DB_ID, COL_MEMBERS, [
     Query.equal('uid', uid),
     Query.equal('role', ['admin', 'moderator']),
     Query.limit(25),
   ]);
   if (sup.some((m) => (m.status ?? 'active') === 'active')) return 'is_supervisor';
-  const { documents: wards } = await db.listDocuments(DB_ID, COL_MEMBERS, [
+  const { rows: wards } = await db.listRows(DB_ID, COL_MEMBERS, [
     Query.equal('orgId', orgId),
     Query.contains('guardianUids', [uid]),
     Query.limit(1),
@@ -873,13 +873,13 @@ async function detachFromOrg(db, teams, orgId, uid, log, error) {
     do {
       const q = [Query.equal('orgId', orgId), Query.contains('guardianUids', [uid]), Query.limit(100)];
       if (cursor) q.push(Query.cursorAfter(cursor));
-      const page = await db.listDocuments(DB_ID, COL_MEMBERS, q);
-      for (const m of page.documents) {
-        await db.updateDocument(DB_ID, COL_MEMBERS, m.$id, {
+      const page = await db.listRows(DB_ID, COL_MEMBERS, q);
+      for (const m of page.rows) {
+        await db.updateRow(DB_ID, COL_MEMBERS, m.$id, {
           guardianUids: (m.guardianUids ?? []).filter((g) => g !== uid),
         });
       }
-      cursor = page.documents.length === 100 ? page.documents.at(-1).$id : null;
+      cursor = page.rows.length === 100 ? page.rows.at(-1).$id : null;
     } while (cursor);
   } catch (e) {
     error(`detachFromOrg ${orgId}/${uid}: guardians: ${e.message}`);
@@ -893,8 +893,8 @@ async function detachFromOrg(db, teams, orgId, uid, log, error) {
       do {
         const q = [Query.equal('orgId', orgId), Query.contains(field, [uid]), Query.limit(100)];
         if (cursor) q.push(Query.cursorAfter(cursor));
-        const page = await db.listDocuments(DB_ID, COL_CONVS, q);
-        for (const conv of page.documents) {
+        const page = await db.listRows(DB_ID, COL_CONVS, q);
+        for (const conv of page.rows) {
           try {
             const { memberships } = await teams.listMemberships(conv.$id, [
               Query.equal('userId', uid), Query.limit(10),
@@ -907,7 +907,7 @@ async function detachFromOrg(db, teams, orgId, uid, log, error) {
             if (e.code !== 404) error(`detachFromOrg: team ${conv.$id}: ${e.message}`);
           }
         }
-        cursor = page.documents.length === 100 ? page.documents.at(-1).$id : null;
+        cursor = page.rows.length === 100 ? page.rows.at(-1).$id : null;
       } while (cursor);
     } catch (e) {
       error(`detachFromOrg ${orgId}/${uid}: ${field}: ${e.message}`);
@@ -963,7 +963,7 @@ async function writeAudit(db, orgId, actor, action, details, error) {
   try { detailsJson = JSON.stringify(details ?? {}); } catch (_) { /* leer */ }
   if (detailsJson.length > 4096) detailsJson = '{}';
   try {
-    await db.createDocument(DB_ID, COL_AUDIT, ID.unique(), {
+    await db.createRow(DB_ID, COL_AUDIT, ID.unique(), {
       orgId,
       actorUid: actor.uid,
       actorName: (actor.displayName ?? '').slice(0, 100) || actor.uid,
@@ -981,7 +981,7 @@ async function validGuardians(db, orgId, raw) {
     .filter((u) => typeof u === 'string' && u.length > 0))];
   if (guardianUids.length === 0) return { error: 'guardian_required' };
   const docs = await Promise.all(guardianUids.map((u) =>
-    db.getDocument(DB_ID, COL_MEMBERS, `${orgId}_${u}`).catch(() => null)));
+    db.getRow(DB_ID, COL_MEMBERS, `${orgId}_${u}`).catch(() => null)));
   const bad = guardianUids.filter((u, i) => {
     const d = docs[i];
     return !d || d.uid !== u || d.role === 'child' || (d.status ?? 'active') !== 'active';
@@ -992,11 +992,11 @@ async function validGuardians(db, orgId, raw) {
 
 async function addMembership(db, uid, orgId, role, log) {
   try {
-    const userDoc = await db.getDocument(DB_ID, COL_USERS, uid);
+    const userDoc = await db.getRow(DB_ID, COL_USERS, uid);
     const memberships = parseMembershipsJson(userDoc.membershipsJson);
     if (!memberships.some(m => m.orgId === orgId)) {
       memberships.push({ orgId, role });
-      await db.updateDocument(DB_ID, COL_USERS, uid, {
+      await db.updateRow(DB_ID, COL_USERS, uid, {
         membershipsJson: JSON.stringify(memberships),
       });
     }
@@ -1007,10 +1007,10 @@ async function addMembership(db, uid, orgId, role, log) {
 
 async function removeMembership(db, uid, orgId, role, log) {
   try {
-    const userDoc = await db.getDocument(DB_ID, COL_USERS, uid);
+    const userDoc = await db.getRow(DB_ID, COL_USERS, uid);
     const memberships = parseMembershipsJson(userDoc.membershipsJson);
     const updated = memberships.filter(m => !(m.orgId === orgId && m.role === role));
-    await db.updateDocument(DB_ID, COL_USERS, uid, {
+    await db.updateRow(DB_ID, COL_USERS, uid, {
       membershipsJson: JSON.stringify(updated),
     });
   } catch (e) {
@@ -1030,9 +1030,9 @@ function parseMembershipsJson(raw) {
 
 async function deleteBatch(db, col, queries) {
   while (true) {
-    const { documents } = await db.listDocuments(DB_ID, col, [...queries, Query.limit(100)]);
+    const { rows: documents } = await db.listRows(DB_ID, col, [...queries, Query.limit(100)]);
     if (documents.length === 0) break;
-    await Promise.all(documents.map(d => db.deleteDocument(DB_ID, col, d.$id)));
+    await Promise.all(documents.map(d => db.deleteRow(DB_ID, col, d.$id)));
     if (documents.length < 100) break;
   }
 }
@@ -1041,11 +1041,11 @@ async function deleteBatch(db, col, queries) {
 // Dateianhänge) die in den Message-Dokumenten referenziert sind.
 async function deleteMessageBatch(db, storage, queries) {
   while (true) {
-    const { documents } = await db.listDocuments(DB_ID, COL_MESSAGES, [...queries, Query.limit(100)]);
+    const { rows: documents } = await db.listRows(DB_ID, COL_MESSAGES, [...queries, Query.limit(100)]);
     if (documents.length === 0) break;
     await Promise.all(documents.map(async (msg) => {
       await deleteMessageFiles(storage, msg);
-      await db.deleteDocument(DB_ID, COL_MESSAGES, msg.$id);
+      await db.deleteRow(DB_ID, COL_MESSAGES, msg.$id);
     }));
     if (documents.length < 100) break;
   }

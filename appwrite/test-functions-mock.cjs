@@ -1378,6 +1378,8 @@ const TABLESDB_FUNCTIONS = [
   'conversation-action', 'chess-action', 'self-service',
   // Welle 4
   'on-new-message', 'sync-conversation-permissions', 'sync-supervisor-team', 'sync-media-acl', 'on-member-guardians-changed',
+  // Welle 5
+  'admin-member-action', 'delete-account',
 ];
 
 function tablesDbGuard() {
@@ -1390,7 +1392,7 @@ function tablesDbGuard() {
     /\bDatabases\b/, // new sdk.Databases(…) oder { Databases } = require(…)
     /\.(?:list|get|create|update|delete|upsert)Documents?\s*\(/,
     /\.(?:increment|decrement)DocumentAttribute\s*\(/,
-    /(?<!collections\.[\w*${}-]+)\.documents\b/, // Listenergebnis; Ereignisnamen …collections.<c>.documents… sind erlaubt
+    /(?<!collections\.[\w*${}-]+)(?<!\.\.)\.documents\b/, // Listenergebnis; erlaubt: Ereignisnamen …collections.<c>.documents… und Spread ...documents
     // `documents` als Schlüssel: const { documents: x } = …, const { documents } = …,
     // Ersatzwert ({ documents: [] }). Erlaubt bleibt `documents` als Variablenname ({ rows: documents }).
     /[{,]\s*documents\s*[:,}]/,

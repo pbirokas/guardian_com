@@ -1736,6 +1736,18 @@ abstract class AppLocalizations {
   /// **'Diese Ankündigung wirklich löschen?'**
   String get deleteAnnouncementContent;
 
+  /// No description provided for @deleteChatTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Chat löschen?'**
+  String get deleteChatTitle;
+
+  /// No description provided for @deleteChatContent.
+  ///
+  /// In de, this message translates to:
+  /// **'Der Chat und alle Nachrichten werden für alle Teilnehmer endgültig gelöscht. Das lässt sich nicht rückgängig machen.'**
+  String get deleteChatContent;
+
   /// No description provided for @announcementEdited.
   ///
   /// In de, this message translates to:

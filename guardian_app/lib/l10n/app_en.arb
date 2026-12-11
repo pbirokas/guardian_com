@@ -356,6 +356,8 @@
   "noAnnouncements": "No announcements yet",
   "deleteAnnouncementTitle": "Delete announcement",
   "deleteAnnouncementContent": "Really delete this announcement?",
+  "deleteChatTitle": "Delete chat?",
+  "deleteChatContent": "The chat and all its messages will be permanently deleted for all participants. This cannot be undone.",
   "announcementEdited": "edited",
   "announcementBy": "by {name}",
   "@announcementBy": {

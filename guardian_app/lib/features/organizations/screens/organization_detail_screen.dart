@@ -2611,12 +2611,44 @@ class _ConversationTile extends StatelessWidget {
               ListTile(
                 leading: Icon(Icons.delete_outline, color: context.colors.error),
                 title: Text(l.delete, style: TextStyle(color: context.colors.error)),
-                onTap: () { Navigator.pop(ctx); onDelete!(); },
+                onTap: () {
+                  Navigator.pop(ctx);
+                  _confirmDelete(context);
+                },
               ),
           ],
         ),
       ),
     );
+  }
+
+  /// Löschen ist endgültig (Chat + Nachrichten für alle Teilnehmer) —
+  /// deshalb immer erst nachfragen; [onDelete] läuft nur nach Bestätigung.
+  Future<void> _confirmDelete(BuildContext context) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) {
+        final ld = AppLocalizations.of(ctx);
+        return AlertDialog(
+          title: Text(ld.deleteChatTitle),
+          content: Text(ld.deleteChatContent),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: Text(ld.cancel),
+            ),
+            FilledButton(
+              style: FilledButton.styleFrom(
+                  backgroundColor: ctx.colors.error,
+                  foregroundColor: ctx.colors.onError),
+              onPressed: () => Navigator.pop(ctx, true),
+              child: Text(ld.delete),
+            ),
+          ],
+        );
+      },
+    );
+    if (confirmed == true) onDelete?.call();
   }
 
   void _showChatInfoSheet(BuildContext context) {

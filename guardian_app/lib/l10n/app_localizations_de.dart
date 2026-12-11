@@ -927,6 +927,13 @@ class AppLocalizationsDe extends AppLocalizations {
   String get deleteAnnouncementContent => 'Diese Ankündigung wirklich löschen?';
 
   @override
+  String get deleteChatTitle => 'Chat löschen?';
+
+  @override
+  String get deleteChatContent =>
+      'Der Chat und alle Nachrichten werden für alle Teilnehmer endgültig gelöscht. Das lässt sich nicht rückgängig machen.';
+
+  @override
   String get announcementEdited => 'bearbeitet';
 
   @override

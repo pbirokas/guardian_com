@@ -603,7 +603,10 @@ class OrganizationService {
     StreamSubscription? realtimeSub;
 
     Future<void> reload() async {
-      if (ctrl == null || ctrl.isClosed) return;
+      // Lokale Kopie: ctrl wird im Closure geschrieben, nach await gilt die
+      // Null-Prüfung darauf nicht mehr (Dart 3.13).
+      final c = ctrl;
+      if (c == null || c.isClosed) return;
       try {
         final doc = await _db.getRow(
             databaseId: _dbId,
@@ -614,10 +617,10 @@ class OrganizationService {
                 .where((e) => e.name == name)
                 .firstOrNull ??
             MessageAlertInterval.always;
-        if (!ctrl.isClosed) ctrl.add(interval);
+        if (!c.isClosed) c.add(interval);
       } catch (_) {
-        if (ctrl != null && !ctrl.isClosed) {
-          ctrl.add(MessageAlertInterval.always);
+        if (!c.isClosed) {
+          c.add(MessageAlertInterval.always);
         }
       }
     }

@@ -44,6 +44,9 @@ class AuthService {
       final account =
           await _account.get().timeout(const Duration(seconds: 12));
       await cacheRealtimeSessionCookie(_client);
+      // Bewusst ohne await: Fehler beim users-Doc (auch 401) sollen nicht als
+      // „nicht angemeldet“ gelten, sondern als Fehler beim Aufrufer ankommen.
+      // ignore: unawaited_return_in_try_block
       return _getOrCreateUserDoc(account);
     } on AppwriteException catch (e) {
       // Nur ein echter Auth-Fehler (401) bedeutet "nicht angemeldet".

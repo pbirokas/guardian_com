@@ -1,6 +1,7 @@
 /// Gibt eine erzeugte Datei (CSV, ICS …) an den Nutzer weiter:
-/// nativ als Temp-Datei, die mit der Standard-App geöffnet wird; im Web als
-/// Browser-Download.
+/// `saveTextFile` nativ per „Speichern unter“, `exportTextFile`/`openBytesFile`
+/// nativ mit der Standard-App (ohne passende App „Speichern unter“); im Web
+/// jeweils als Browser-Download.
 library;
 
 export 'export_file_web.dart' if (dart.library.io) 'export_file_io.dart';

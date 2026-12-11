@@ -556,8 +556,10 @@ class _OrganizationDetailScreenState
       try {
         final csvContent = keywords.join('\n');
         final safeName = org.name.replaceAll(RegExp(r'[^\w]'), '_');
-        await exportTextFile('${safeName}_keywords.csv', csvContent);
-        if (context.mounted) {
+        final saved = await saveTextFile(
+            '${safeName}_keywords.csv', csvContent,
+            mimeType: 'text/csv');
+        if (saved && context.mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(content: Text(l.keywordsExported)),
           );
@@ -573,15 +575,13 @@ class _OrganizationDetailScreenState
 
     // ── CSV Import ────────────────────────────────────────────────────────────
     Future<void> importCsv(StateSetter setState) async {
-      final result = await FilePicker.pickFiles(
+      final file = await FilePicker.pickFile(
         dialogTitle: l.keywordsImportCsv,
         type: FileType.custom,
         allowedExtensions: ['csv', 'txt'],
-        withData: true,
       );
-      if (result == null || result.files.isEmpty) return;
-      final bytes = result.files.first.bytes;
-      if (bytes == null) return;
+      if (file == null) return;
+      final bytes = await file.readAsBytes();
 
       final content = String.fromCharCodes(bytes);
       // Unterstützt: eine Zeile pro Keyword ODER kommagetrennt
@@ -5233,8 +5233,8 @@ class _EventDetailSheet extends ConsumerWidget {
     if (kIsWeb || defaultTargetPlatform == TargetPlatform.windows) {
       final ics = _buildIcs(start, end, ev);
       try {
-        await exportTextFile('event_${ev.id}.ics', ics);
-        if (context.mounted) {
+        final done = await exportTextFile('event_${ev.id}.ics', ics);
+        if (done && context.mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
               SnackBar(content: Text(l.eventCalendarExportSuccess)));
         }

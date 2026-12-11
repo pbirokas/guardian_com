@@ -41,11 +41,13 @@ appwrite push function --function-id <id>          # deploy one Function (e.g. o
 node set-function-vars.js                          # set APPWRITE_API_KEY etc. on Functions (redeploy afterwards)
 ```
 
+**Toolchain:** Flutter 3.47 / Dart ≥ 3.13 (`environment.sdk` in `pubspec.yaml` erzwingt das), Android: AGP 9.1, Gradle 9.3.1, Kotlin 2.4, minSdk 24 (Firebase BoM 35). `android/gradle.properties` setzt `android.newDsl=false` und `android.builtInKotlin=false` wie Flutters AGP-9-Migrator, weil Plugins (u. a. `emoji_picker_flutter`, `flutter_image_compress_common`, `flutter_web_auth_2`) noch das eigene Kotlin-Plugin anwenden — erst entfernen, wenn `flutter build apk` keine KGP-Warnung mehr zeigt. Die Meldung „plugin(s) require … Android SDK 2147483647“ beim Build ist ein Platzhalterwert dieses Modus, kein echter compileSdk-Bedarf.
+
 ## Architecture
 
 ### Flutter App (`guardian_app/lib/`)
 
-**State management:** Riverpod 3.x with hand-written providers (`Provider`, `StreamProvider`, `AsyncNotifierProvider` …) — no code generation, no `riverpod_generator`/`build_runner`. `flutter_riverpod` must stay ≥ 3.3.2 (fix for the unpause assertion `pausedActiveSubscriptionCount`); `riverpod` ≥ 3.3.2 needs `uuid` ^4.5, hence the `dependency_overrides: uuid` in `pubspec.yaml` for `system_tray` 2.0.3 (it only uses `const Uuid().v1()`).
+**State management:** Riverpod 3.x with hand-written providers (`Provider`, `StreamProvider`, `AsyncNotifierProvider` …) — no code generation, no `riverpod_generator`/`build_runner`. `flutter_riverpod` must stay ≥ 3.5.0 (3.3.2 fixed the unpause assertion `pausedActiveSubscriptionCount`, 3.4/3.5 the debug assert „markNeedsBuild() called during build“ on `UncontrolledProviderScope`); `riverpod` ≥ 3.3.2 needs `uuid` ^4.5, hence the `dependency_overrides: uuid` in `pubspec.yaml` for `system_tray` 2.0.3 (it only uses `const Uuid().v1()`).
 
 **Navigation:** GoRouter via `routerProvider` in `core/router/app_router.dart`. Routes: `/login`, `/organizations`, `/org/:orgId`, `/chat/:chatId`, `/chess/:gameId`, `/profile`, `/settings/chess`, `/relationships`.
 

@@ -356,6 +356,8 @@
   "noAnnouncements": "Noch keine Ankündigungen",
   "deleteAnnouncementTitle": "Ankündigung löschen",
   "deleteAnnouncementContent": "Diese Ankündigung wirklich löschen?",
+  "deleteChatTitle": "Chat löschen?",
+  "deleteChatContent": "Der Chat und alle Nachrichten werden für alle Teilnehmer endgültig gelöscht. Das lässt sich nicht rückgängig machen.",
   "announcementEdited": "bearbeitet",
   "announcementBy": "von {name}",
   "@announcementBy": {

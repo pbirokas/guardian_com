@@ -922,6 +922,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get deleteAnnouncementContent => 'Really delete this announcement?';
 
   @override
+  String get deleteChatTitle => 'Delete chat?';
+
+  @override
+  String get deleteChatContent =>
+      'The chat and all its messages will be permanently deleted for all participants. This cannot be undone.';
+
+  @override
   String get announcementEdited => 'edited';
 
   @override

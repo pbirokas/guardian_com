@@ -4,6 +4,10 @@ Alle nennenswerten Änderungen an diesem Projekt werden hier dokumentiert.
 
 ---
 
+## 2026-12-11
+
+- **Chat löschen fragt jetzt nach.** Bisher löschte „Löschen“ im Menü eines Chats (eigene, beaufsichtigte und archivierte Chats in der Organisation) den Chat sofort. Jetzt erscheint vorher ein Dialog mit „Abbrechen“ und „Löschen“, der erklärt, dass Chat und Nachrichten für alle Teilnehmer endgültig gelöscht werden.
+
 ## 2026-12-09
 
 - **Web-App: „Installieren“-Button für Android und Windows.** In Chrome und Edge erscheint auf der Anmeldeseite und in der Organisationsliste ein Hinweis mit Button, der Guardian Com als App installiert (eigenes Symbol, eigenes Fenster, ohne Browserleiste). Bisher ging das nur versteckt über das Browsermenü. Auf iPhone/iPad bleibt die Anleitung „Teilen → Zum Home-Bildschirm“. Der Hinweis erscheint nur, wenn der Browser die App für installierbar hält, und lässt sich mit „Später“ dauerhaft ausblenden.

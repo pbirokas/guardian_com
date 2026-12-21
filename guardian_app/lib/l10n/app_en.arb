@@ -818,6 +818,7 @@
   "addressBookEmpty": "No contacts from other organizations available.",
   "emailHidden": "Email hidden",
   "inviteErrorNotContact": "This person isn't one of your contacts. Please invite them by email.",
+  "errorChildRoleBlocked": "This person cannot be invited as a child. Only the admin may invite adults as children, and never if the person has children of their own, is an admin or moderator anywhere, or is a guardian here.",
   "hideEmail": "Hide email address",
   "hideEmailSubtitle": "Your email address won't be shown to other members",
   "privacySettings": "Privacy settings",

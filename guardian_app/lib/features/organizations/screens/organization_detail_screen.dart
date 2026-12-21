@@ -2098,6 +2098,7 @@ class _MembersTab extends ConsumerWidget {
       return l.errorChildAccountRoleLocked;
     }
     if (text.contains('not_a_contact')) return l.inviteErrorNotContact;
+    if (text.contains('child_role_blocked')) return l.errorChildRoleBlocked;
     return l.errorMessage(text.replaceFirst('Exception: ', ''));
   }
 

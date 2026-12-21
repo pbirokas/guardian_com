@@ -3506,6 +3506,12 @@ abstract class AppLocalizations {
   /// **'Diese Person gehört nicht zu deinen Kontakten. Lade sie bitte per E-Mail ein.'**
   String get inviteErrorNotContact;
 
+  /// No description provided for @errorChildRoleBlocked.
+  ///
+  /// In de, this message translates to:
+  /// **'Diese Person kann nicht als Kind eingeladen werden. Erwachsene als Kind einladen darf nur der Admin, und auch er nie, wenn die Person eigene Kinder hat, irgendwo Admin oder Moderator ist oder hier Guardian ist.'**
+  String get errorChildRoleBlocked;
+
   /// No description provided for @hideEmail.
   ///
   /// In de, this message translates to:

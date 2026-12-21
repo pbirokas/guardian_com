@@ -818,6 +818,7 @@
   "addressBookEmpty": "Keine Kontakte aus anderen Organisationen verfügbar.",
   "emailHidden": "E-Mail versteckt",
   "inviteErrorNotContact": "Diese Person gehört nicht zu deinen Kontakten. Lade sie bitte per E-Mail ein.",
+  "errorChildRoleBlocked": "Diese Person kann nicht als Kind eingeladen werden. Erwachsene als Kind einladen darf nur der Admin, und auch er nie, wenn die Person eigene Kinder hat, irgendwo Admin oder Moderator ist oder hier Guardian ist.",
   "hideEmail": "E-Mail-Adresse verstecken",
   "hideEmailSubtitle": "Deine E-Mail-Adresse wird anderen Mitgliedern nicht angezeigt",
   "privacySettings": "Datenschutz-Einstellungen",

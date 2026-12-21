@@ -201,12 +201,15 @@ const call = async (fn, caller, body, event) => {
   assert.ok(teamsStore.ap.has('F') && teamsStore.ap.has('C'));
   console.log('sync-supervisor-team H4 OK');
 
-  // admin-member-action addMember: Mod kann keinen Mod/Admin anlegen, Client-memberData ignoriert
+  // admin-member-action: addMember gibt es nicht mehr (Review 338: Kind ohne Elternzustimmung);
+  // inviteByEmail: Mod kann keinen Mod anlegen, Client-Felder werden ignoriert
   const ama = load('admin-member-action');
-  store.users.Q = { $id: 'Q', displayName: 'Q', email: 'q@x' };
-  assert.equal((await call(ama, 'M', { action: 'addMember', orgId: 'o1', targetUid: 'Q', payload: { memberData: { role: 'moderator' } } })).s, 403);
-  r = await call(ama, 'M', { action: 'addMember', orgId: 'o1', targetUid: 'Q', payload: { memberData: { role: 'member', status: 'active', guardianUids: ['X'], uid: 'evil' } } });
-  assert.equal(r.s, 200); assert.equal(store.members.o1_Q.uid, 'Q'); assert.deepEqual(store.members.o1_Q.$permissions, ['read("team:org_o1")', 'read("user:Q")']);
+  store.users.Q = { $id: 'Q', displayName: 'Q', email: 'q@x.de' };
+  assert.equal((await call(ama, 'A', { action: 'addMember', orgId: 'o1', targetUid: 'Q', payload: { memberData: { role: 'member' } } })).s, 400);
+  assert.equal(store.members.o1_Q, undefined);
+  assert.equal((await call(ama, 'M', { action: 'inviteByEmail', orgId: 'o1', payload: { email: 'q@x.de', role: 'moderator' } })).s, 403);
+  r = await call(ama, 'M', { action: 'inviteByEmail', orgId: 'o1', payload: { email: 'q@x.de', role: 'member', status: 'active', guardianUids: ['X'], uid: 'evil' } });
+  assert.equal(r.s, 200, JSON.stringify(r)); assert.equal(store.members.o1_Q.uid, 'Q'); assert.deepEqual(store.members.o1_Q.$permissions, ['read("team:org_o1")', 'read("user:Q")']);
   assert.equal((await call(ama, 'M', { action: 'updateRole', orgId: 'o1', targetUid: 'A', payload: { newRole: 'member' } })).s, 403);
   assert.equal((await call(ama, 'M', { action: 'updateGuardians', orgId: 'o1', targetUid: 'C', payload: { guardianUids: ['stranger'] } })).s, 400);
   // inviteByEmail (Phase 3): Lookup serverseitig
@@ -283,6 +286,19 @@ const call = async (fn, caller, body, event) => {
   r = await byUid('A', 'UA', { role: 'child', guardianUids: ['P'] });
   assert.equal(r.b.result, 'consentRequested', JSON.stringify(r));
   assert.equal((await byUid('A', 'UB', { role: 'child', guardianUids: ['P'] })).b.error, 'not_a_contact');
+  // Review 338: Erwachsene als Kind einladen nur durch den Admin und nie bei eigenen Kindern/Aufsicht
+  store.members.o5_UY = mem5('UY', 'member'); store.users.UY = { $id: 'UY', displayName: 'Yuri', email: 'y@x.de' };
+  r = await byUid('M', 'UY', { role: 'child', guardianUids: ['M'] });
+  assert.equal(r.s, 403, JSON.stringify(r)); assert.equal(store.members.o1_UY, undefined);
+  store.users.UV.verifiedChildUids = ['UK'];
+  r = await call(ama, 'A', { action: 'inviteByEmail', orgId: 'o1', payload: { email: 'vera@x.de', role: 'child', guardianUids: ['P'] } });
+  assert.equal(r.b.error, 'child_role_blocked'); assert.equal(r.b.reason, 'has_children'); assert.equal(store.members.o1_UV, undefined);
+  store.members.o9_US = { $id: 'o9_US', orgId: 'o9', uid: 'US', role: 'moderator', status: 'active' };
+  r = await call(ama, 'A', { action: 'inviteByEmail', orgId: 'o1', payload: { email: 'fremd@x.de', role: 'child', guardianUids: ['P'] } });
+  assert.equal(r.b.reason, 'is_supervisor'); delete store.members.o9_US;
+  r = await call(ama, 'A', { action: 'inviteByEmail', orgId: 'o1', payload: { email: 'fremd@x.de', role: 'child', guardianUids: ['P'] } });
+  assert.equal(r.b.result, 'added', JSON.stringify(r)); assert.equal(store.members.o1_US.status, 'pending');
+  delete store.members.o1_US; delete store.users.UY;
   // Aufräumen, damit spätere Abschnitte den alten Stand sehen
   for (const id of Object.keys(store.members)) if (id.startsWith('o5_') || /^o1_U/.test(id)) delete store.members[id];
   for (const u of ['UH', 'UK', 'UV', 'UP', 'US', 'UX', 'UA', 'UB']) delete store.users[u];
@@ -755,9 +771,9 @@ const call = async (fn, caller, body, event) => {
   assert.deepEqual(store.organizations[nid].$permissions, [`read("team:org_${nid}")`]);
   assert.ok(teamsStore[`org_${nid}`].has('PN'));
   assert.deepEqual(store.members[`${nid}_PN`].$permissions, [`read("team:org_${nid}")`, 'read("user:PN")']);
-  store.users.PQ = { $id: 'PQ', displayName: 'PQ', email: 'pq@x' };
+  store.users.PQ = { $id: 'PQ', displayName: 'PQ', email: 'pq@x.de' };
   const amaP = load('admin-member-action');
-  r = await call(amaP, 'PA', { action: 'addMember', orgId: 'p2', targetUid: 'PQ', payload: { memberData: { role: 'member' } } });
+  r = await call(amaP, 'PA', { action: 'inviteByEmail', orgId: 'p2', payload: { email: 'pq@x.de', role: 'member' } });
   assert.equal(r.s, 200, JSON.stringify(r));
   assert.deepEqual(store.members.p2_PQ.$permissions, ['read("team:org_p2")', 'read("user:PQ")']);
   assert.ok(teamsStore.org_p2.has('PQ'));

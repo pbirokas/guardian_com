@@ -16,9 +16,10 @@ const UPDATE_TIMEOUT_MS = 8_000;
 // direkt per ID. Appwrite-IDs: max. 36 Zeichen, [a-zA-Z0-9._-], kein Sonderzeichen
 // am Anfang — Hex aus SHA-256 (auf 36 Zeichen gekürzt) erfüllt das.
 //
-// WICHTIG: Muss byte-für-byte identisch zu receiptIdFor in
-// appwrite/rekey-read-receipts.js bleiben. Weicht eine Kopie ab, re-keyt jeder
-// Receipt still auf ein neues Dokument und die Ungelesen-Badges brechen.
+// WICHTIG: Die ID-Bildung nie ändern — sonst landet jeder Receipt still in
+// einem neuen Dokument und die Ungelesen-Badges brechen. (Das einmalige
+// Umschlüssel-Skript rekey-read-receipts.js ist seit Release-Review 338
+// gelöscht; es lief mit zu breiten Rechten.)
 function receiptIdFor(convId, uid) {
   return crypto.createHash('sha256').update(`${convId}:${uid}`).digest('hex').slice(0, 36);
 }

@@ -1294,6 +1294,13 @@ const call = async (fn, caller, body, event) => {
       assert.equal((await call(chess, 'CA', { action: 'cancel', gameId: x.b.game.$id })).s, 200);
     }
     assert.equal((await call(chess, 'CA', { action: 'challenge', convId: 'cc1' })).b.error, 'too_many_challenges');
+    // Review 338: Limit je Spieler, nicht je Chat — ein zweiter Chat hilft nicht
+    store.members.oc_CC = memC('CC', 'member'); store.users.CC = { $id: 'CC' };
+    store.conversations.cc2 = { $id: 'cc2', orgId: 'oc', participantUids: ['CA', 'CC'], status: 'approved', isGroup: false };
+    assert.equal((await call(chess, 'CA', { action: 'challenge', convId: 'cc2' })).b.error, 'too_many_challenges');
+    assert.equal((await call(chess, 'CC', { action: 'challenge', convId: 'cc2' })).s, 200, 'Gegner hat eigenes Limit');
+    for (const [id, g] of Object.entries(store.chess_games)) if (g.convId === 'cc2') delete store.chess_games[id];
+    delete store.conversations.cc2; delete store.members.oc_CC; delete store.users.CC;
     ageGames();
     for (const g of Object.values(store.chess_games)) if (g.status === 'active') g.status = 'finished';
     for (let i = 0; i < 20; i++) {
@@ -1463,8 +1470,11 @@ function tablesDbGuard() {
       assert.ok(!hit, hit && `${fn} ist als TablesDB markiert, nutzt aber noch ${hit[0]}`);
     }
   }
+  // Auch Functions außerhalb der Liste (neue, oder ohne Datenbank wie daily-error-report)
+  // dürfen die alte Schnittstelle nicht nutzen (Release-Review 338).
   const legacy = all.filter((fn) => !TABLESDB_FUNCTIONS.includes(fn) && LEGACY.some((re) => re.test(code(fn))));
-  console.log(`TablesDB: ${TABLESDB_FUNCTIONS.length} Functions umgestellt, ${legacy.length} noch mit Databases`);
+  assert.deepEqual(legacy, [], `Functions mit Databases statt TablesDB: ${legacy.join(', ')}`);
+  console.log(`TablesDB: ${TABLESDB_FUNCTIONS.length} Functions umgestellt, ${all.length - TABLESDB_FUNCTIONS.length} ohne Datenbank, 0 mit Databases`);
 }
 
 // SDK-Vertrag: Das ECHTE node-appwrite (appwrite/node_modules, gleiche Version wie in

@@ -116,13 +116,17 @@ const ACTIONS = {
     // zurückziehen kann man sie dort nicht mehr).
     const openCount = open.rows.filter((g) => g.status === 'active' || !isExpired(g)).length;
     if (openCount >= MAX_OPEN_GAMES_PER_PAIR) throw new HttpError(429, 'too_many_games');
-    const recent = await db.listRows(DB_ID, COL_GAMES, [
-      Query.equal('convId', conv.$id),
+    // Limit je Spieler über alle Chats (nicht je Chat — sonst N Chats ×
+    // MAX Herausforderungen samt Pushes, Release-Review 338). Der Herausfordernde
+    // ist immer Weiß oder Schwarz; beide Felder sind indexiert.
+    const dayAgo = Date.now() - 24 * 60 * 60 * 1000;
+    const recentAs = (field) => db.listRows(DB_ID, COL_GAMES, [
+      Query.equal(field, callerId),
       Query.orderDesc('$createdAt'),
       Query.limit(MAX_CHALLENGES_PER_DAY * 4),
     ]);
-    const dayAgo = Date.now() - 24 * 60 * 60 * 1000;
-    const mine = recent.rows.filter((g) =>
+    const [asWhite, asBlack] = await Promise.all([recentAs('whiteUid'), recentAs('blackUid')]);
+    const mine = [...asWhite.rows, ...asBlack.rows].filter((g) =>
       g.challengerUid === callerId && new Date(g.$createdAt).getTime() > dayAgo);
     if (mine.length >= MAX_CHALLENGES_PER_DAY) throw new HttpError(429, 'too_many_challenges');
 

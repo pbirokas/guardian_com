@@ -10,6 +10,7 @@ import '../../../core/models/organization.dart';
 import '../providers/organizations_provider.dart';
 import '../../../core/widgets/help_sheet.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/utils/text_decode.dart';
 
 // ── CSV row model ─────────────────────────────────────────────────────────────
 
@@ -82,7 +83,7 @@ class _BulkImportScreenState extends ConsumerState<BulkImportScreen> {
       );
       if (file == null) return;
 
-      final text = String.fromCharCodes(await file.readAsBytes());
+      final text = decodeTextFile(await file.readAsBytes());
 
       if (mounted) {
         setState(() {

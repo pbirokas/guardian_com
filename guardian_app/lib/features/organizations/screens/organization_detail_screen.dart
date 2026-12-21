@@ -39,6 +39,7 @@ import '../../../core/widgets/list_skeleton.dart';
 import '../../../core/widgets/chat_avatar.dart';
 import '../../../core/widgets/motion.dart';
 import '../../../core/layout/split_view.dart';
+import '../../../core/utils/text_decode.dart';
 
 class OrganizationDetailScreen extends ConsumerStatefulWidget {
   final String orgId;
@@ -583,7 +584,7 @@ class _OrganizationDetailScreenState
       if (file == null) return;
       final bytes = await file.readAsBytes();
 
-      final content = String.fromCharCodes(bytes);
+      final content = decodeTextFile(bytes);
       // Unterstützt: eine Zeile pro Keyword ODER kommagetrennt
       final raw = content
           .split(RegExp(r'[\n,;]'))

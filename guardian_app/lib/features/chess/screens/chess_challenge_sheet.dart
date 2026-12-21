@@ -149,14 +149,24 @@ Future<bool> _sendChallenge(BuildContext context, WidgetRef ref, String color,
     Future<String> Function() convId) async {
   final l = AppLocalizations.of(context);
   final messenger = ScaffoldMessenger.of(context);
+  // Fehler beim Anlegen des Chats kommen von `conversation-action`, nicht von
+  // `chess-action` — nicht als „Partie nicht verfügbar“ anzeigen
+  // (Release-Review 338).
+  final String id;
   try {
-    await ref.read(chessServiceProvider).challenge(await convId(), color: color);
-    messenger.showSnackBar(SnackBar(content: Text(l.chessChallengeSent)));
-    return true;
+    id = await convId();
   } on _ChatNotApproved catch (e) {
     messenger.showSnackBar(
         SnackBar(content: Text(l.chessChatNotApproved(e.name))));
     return false;
+  } catch (e) {
+    messenger.showSnackBar(SnackBar(content: Text(l.errorMessage('$e'))));
+    return false;
+  }
+  try {
+    await ref.read(chessServiceProvider).challenge(id, color: color);
+    messenger.showSnackBar(SnackBar(content: Text(l.chessChallengeSent)));
+    return true;
   } catch (e) {
     messenger.showSnackBar(SnackBar(content: Text(chessErrorText(l, e))));
     return false;

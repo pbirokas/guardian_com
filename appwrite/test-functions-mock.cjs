@@ -1398,6 +1398,41 @@ const call = async (fn, caller, body, event) => {
     await call(onm254, null, { ...store.chat_messages.sm8, reactionsJson: '{"A":"👍"}' }, 'x.update');
     assert.ok(store.chat_messages.sm8);
 
+    // Review 338: Keyword-Alarm auch nach dem Bearbeiten — einmal je Text
+    store.organizations.o9 = { $id: 'o9', keywords: ['bombe'] };
+    const fperms = ['read("team:sg1")', 'read("user:F")', 'update("user:F")', 'delete("user:F")'];
+    const kwPushes = () => pushes.filter((p) => p.data?.keyword === 'bombe');
+    store.chat_messages.kw1 = { $id: 'kw1', convId: 'sg1', senderUid: 'F', senderName: 'Fritz', text: 'hallo', type: 'user', $permissions: fperms };
+    await call(onm254, null, { ...store.chat_messages.kw1 }, 'x.create');
+    assert.equal(kwPushes().length, 0);
+    store.chat_messages.kw1.text = 'eine Bombe'; store.chat_messages.kw1.editedAt = new Date().toISOString();
+    await call(onm254, null, { ...store.chat_messages.kw1 }, 'x.update');
+    assert.equal(kwPushes().length, 1, 'bearbeitete Nachricht mit Keyword alarmiert');
+    assert.ok(kwPushes()[0].uids.includes('A') && !kwPushes()[0].uids.includes('F'), 'Aufsicht ohne Absender');
+    assert.equal(store.chat_messages.kw1.keywordSig?.length, 64);
+    // Reaktion bzw. Signatur-Update → kein zweiter Alarm
+    await call(onm254, null, { ...store.chat_messages.kw1, reactionsJson: '{"A":"👍"}' }, 'x.update');
+    assert.equal(kwPushes().length, 1, 'kein zweiter Alarm für denselben Text');
+    // Client setzt eine falsche keywordSig → trotzdem Alarm
+    store.chat_messages.kw1.text = 'noch eine Bombe'; store.chat_messages.kw1.keywordSig = 'x'.repeat(64);
+    await call(onm254, null, { ...store.chat_messages.kw1 }, 'x.update');
+    assert.equal(kwPushes().length, 2);
+    // Neu angelegt mit Keyword: Alarm + Signatur, danach Reaktion ohne Alarm
+    store.chat_messages.kw2 = { $id: 'kw2', convId: 'sg1', senderUid: 'F', senderName: 'Fritz', text: 'Bombe!', type: 'user', $permissions: fperms };
+    await call(onm254, null, { ...store.chat_messages.kw2 }, 'x.create');
+    assert.equal(kwPushes().length, 3);
+    await call(onm254, null, { ...store.chat_messages.kw2, reactionsJson: '{"A":"👍"}' }, 'x.update');
+    assert.equal(kwPushes().length, 3);
+    // Fremde ACL (Absender nicht Autor) → keine Prüfung
+    store.chat_messages.kw3 = { $id: 'kw3', convId: 'sg1', senderUid: 'A', text: 'Bombe', type: 'user', editedAt: 'x', $permissions: fperms };
+    await call(onm254, null, { ...store.chat_messages.kw3 }, 'x.update');
+    assert.equal(kwPushes().length, 3);
+    // Alte, nie bearbeitete Nachricht mit Keyword: Reaktion alarmiert nicht
+    store.chat_messages.kw4 = { $id: 'kw4', convId: 'sg1', senderUid: 'F', text: 'Bombe', type: 'user', reactionsJson: '{"A":"👍"}', $permissions: fperms };
+    await call(onm254, null, { ...store.chat_messages.kw3 }, 'x.update');
+    assert.equal(kwPushes().length, 3);
+    console.log('on-new-message Keyword nach Bearbeiten (Review 338) OK');
+
     // sync-supervisor-team: Wiederbeitritt → zurück in bestehende Chat-Teams
     const sst254 = load('sync-supervisor-team');
     store.organizations.rj = { $id: 'rj', memberUids: [] };

@@ -1,4 +1,5 @@
-﻿const { Client, TablesDB, Storage, Query } = require('node-appwrite');
+﻿const crypto = require('crypto');
+const { Client, TablesDB, Storage, Query } = require('node-appwrite');
 const { sendToUsers } = require('./fcm');
 const { systemMessageSignature, hasValidSystemSignature } = require('./system-sig');
 
@@ -32,6 +33,83 @@ function clientAuthor(message) {
     if (m) return m[1];
   }
   return null;
+}
+
+// ── Keyword-Prüfung (auch nach dem Bearbeiten) ──────────────────────────────
+// Der Autor darf seine Nachricht per ACL ändern. Damit ein nachträglich
+// eingefügtes Keyword nicht am Alarm vorbeigeht, prüft diese Function auch
+// Updates (Release-Review 338). `keywordSig` (HMAC über Zeilen-ID + Text)
+// merkt sich, für welchen Text schon alarmiert wurde — sonst löste jede
+// Reaktion auf eine Nachricht mit Keyword erneut einen Alarm aus. Der Client
+// kann die Signatur nicht berechnen, also auch keinen Alarm unterdrücken.
+
+function keywordSignature(rowId, text) {
+  const key = process.env.SYSTEM_MESSAGE_SIGNING_KEY || process.env.APPWRITE_API_KEY || '';
+  return crypto.createHmac('sha256', key)
+    .update(JSON.stringify(['keyword', String(rowId), String(text ?? '')]))
+    .digest('hex');
+}
+
+function matchKeyword(org, text) {
+  const textLower = (text ?? '').toLowerCase();
+  if (!textLower) return null;
+  return (org?.keywords ?? [])
+    .map((k) => k.toLowerCase().trim())
+    .filter((k) => k.length > 0)
+    .find((kw) => textLower.includes(kw)) ?? null;
+}
+
+/** Alarmiert aktive Admins/Mods (außer dem Absender) und merkt den Text. */
+async function sendKeywordAlert(db, { message, convId, chatTitle, keyword, alertUids, edited }, log, error) {
+  if (alertUids.length > 0) {
+    await sendToUsers(
+      db,
+      alertUids,
+      '⚠️ Keyword erkannt',
+      edited
+        ? `Keyword "${keyword}" wurde in ${chatTitle} in einer bearbeiteten Nachricht erkannt`
+        : `Keyword "${keyword}" wurde in ${chatTitle} erkannt`,
+      { convId, chatTitle, keyword },
+      log,
+      error,
+    );
+  }
+  await db.updateRow(DB_ID, 'chat_messages', message.$id, {
+    keywordSig: keywordSignature(message.$id, message.text),
+  }).catch((e) => error(`keywordSig ${message.$id} failed: ${e.message}`));
+}
+
+/** Update einer normalen Nachricht: nur die Keyword-Prüfung, keine Pushes. */
+async function checkEditedMessage(db, message, log, error) {
+  const { convId, senderUid } = message;
+  if (!message.text || message.isDeleted || message.archivedByUid) return;
+  // Nur bearbeitete Nachrichten (die App setzt `editedAt`): sonst alarmierte
+  // nach dem Deploy jede Reaktion auf eine alte Nachricht mit Keyword, und
+  // das Anonymisieren (delete-account) ebenso.
+  if (!message.editedAt) return;
+  if (message.keywordSig === keywordSignature(message.$id, message.text)) return;
+  // Gleiche Absenderprüfung wie bei create
+  const perms = message.$permissions ?? [];
+  const author = perms.map((p) => p.match(/^update\("user:([^"/]+)"\)$/)?.[1]).find(Boolean);
+  if (!perms.includes(`read("team:${convId}")`) || author !== senderUid) return;
+  const conv = await db.getRow(DB_ID, COL_CONVERSATIONS, convId).catch(() => null);
+  if (!conv?.orgId || conv.status !== 'approved') return;
+  const org = await db.getRow(DB_ID, COL_ORGANIZATIONS, conv.orgId).catch(() => null);
+  const keyword = matchKeyword(org, message.text);
+  if (!keyword) return;
+  const supervisors = await db.listRows(DB_ID, COL_MEMBERS, [
+    Query.equal('orgId', conv.orgId),
+    Query.equal('role', ['admin', 'moderator']),
+    Query.limit(500),
+  ]).catch(() => ({ rows: [] }));
+  const alertUids = supervisors.rows
+    .filter((m) => (m.status ?? 'active') === 'active' && m.uid !== senderUid)
+    .map((m) => m.uid);
+  const sender = supervisors.rows.find((m) => m.uid === senderUid)
+    ?? await db.getRow(DB_ID, COL_MEMBERS, `${conv.orgId}_${senderUid}`).catch(() => null);
+  const chatTitle = conv.name ?? sender?.displayName ?? 'Unbekannt';
+  log(`Keyword "${keyword}" found in edited message ${message.$id} in conv ${convId}`);
+  await sendKeywordAlert(db, { message, convId, chatTitle, keyword, alertUids, edited: true }, log, error);
 }
 
 const CLIENT_SYSTEM_EVENTS = new Set(['memberAdded', 'memberRemoved']);
@@ -145,8 +223,12 @@ module.exports = async ({ req, res, log, error }) => {
     return res.empty();
   }
 
-  // Bearbeitete Nachrichten (Text, Reaktionen, Löschen): keine erneuten Pushes.
-  if (isUpdate) return res.empty();
+  // Bearbeitete Nachrichten (Text, Reaktionen, Löschen): keine erneuten
+  // Pushes, aber Keyword-Prüfung des neuen Texts.
+  if (isUpdate) {
+    await checkEditedMessage(db, message, log, error);
+    return res.empty();
+  }
 
   const { convId, senderUid } = message;
 
@@ -384,13 +466,7 @@ module.exports = async ({ req, res, log, error }) => {
     return res.empty();
   }
 
-  const keywords = (org.keywords ?? [])
-    .map((k) => k.toLowerCase().trim())
-    .filter((k) => k.length > 0);
-  if (keywords.length === 0) return res.empty();
-
-  const textLower = (message.text ?? '').toLowerCase();
-  const matchedKeyword = keywords.find((kw) => textLower.includes(kw));
+  const matchedKeyword = matchKeyword(org, message.text);
   if (!matchedKeyword) return res.empty();
 
   log(`Keyword "${matchedKeyword}" found in conv ${convId}`);
@@ -401,17 +477,10 @@ module.exports = async ({ req, res, log, error }) => {
     .filter(([uid, data]) => (data.role === 'moderator' || data.role === 'admin')
       && (data.status ?? 'active') === 'active' && uid !== senderUid)
     .map(([uid]) => uid);
-  if (alertUids.length === 0) return res.empty();
 
-  await sendToUsers(
-    db,
-    alertUids,
-    '⚠️ Keyword erkannt',
-    `Keyword "${matchedKeyword}" wurde in ${chatTitle} erkannt`,
-    { convId, chatTitle, keyword: matchedKeyword },
-    log,
-    error,
-  );
+  // Auch ohne Empfänger keywordSig setzen: sonst alarmiert die erste
+  // Reaktion (Update) nachträglich.
+  await sendKeywordAlert(db, { message, convId, chatTitle, keyword: matchedKeyword, alertUids, edited: false }, log, error);
 
   log(`Block3: sent ${alertUids.length} keyword alert(s) for "${matchedKeyword}"`);
   return res.empty();

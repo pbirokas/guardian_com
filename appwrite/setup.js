@@ -280,6 +280,7 @@ async function setupMessages() {
   await str(COL.MESSAGES,  'chessGameId',         36);
   await str(COL.MESSAGES,  'systemDetail',        50);
   await str(COL.MESSAGES,  'systemSig',           64);   // HMAC, functions/_shared/system-sig.js (Review 338)
+  await str(COL.MESSAGES,  'keywordSig',          64);   // HMAC, Keyword-Alarm auch nach Bearbeiten (on-new-message, Review 338)
   await bool(COL.MESSAGES, 'isGif',                     false, false);
   await dt(COL.MESSAGES,   'deletedAt');
   await str(COL.MESSAGES,  'deletedBy',          36);

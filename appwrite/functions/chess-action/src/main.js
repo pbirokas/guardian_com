@@ -38,6 +38,7 @@
 const { Client, TablesDB, Query, ID, Permission, Role } = require('node-appwrite');
 const { Chess } = require('chess.js');
 const { sendToUsers } = require('./fcm');
+const { systemMessageSignature } = require('./system-sig');
 
 const DB_ID = 'guardian';
 const COL_GAMES = 'chess_games';
@@ -452,7 +453,8 @@ async function requirePlayable(db, game) {
 
 async function postSystemMessage(db, conv, gameId, event, { actorName, detail, fallback }, error) {
   try {
-    await db.createRow(DB_ID, COL_MESSAGES, ID.unique(), {
+    const rowId = ID.unique();
+    const message = {
       convId: conv.$id,
       orgId: conv.orgId,
       senderUid: 'system',
@@ -465,7 +467,11 @@ async function postSystemMessage(db, conv, gameId, event, { actorName, detail, f
       systemTargetName: fallback.slice(0, 100),
       systemDetail: detail,
       chessGameId: gameId,
-    }, [Permission.read(Role.team(conv.$id))]);
+    };
+    // Signiert, sonst löscht on-new-message den Hinweis als Fälschung
+    // (Release-Review 338).
+    message.systemSig = systemMessageSignature(rowId, message);
+    await db.createRow(DB_ID, COL_MESSAGES, rowId, message, [Permission.read(Role.team(conv.$id))]);
   } catch (e) {
     // Der Hinweis im Chat darf die Partie nicht scheitern lassen.
     error(`system message ${event} for ${gameId} failed: ${e?.message}`);

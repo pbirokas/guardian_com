@@ -443,6 +443,7 @@ const call = async (fn, caller, body, event) => {
   assert.equal(store.chat_messages.gB1.replyToText, ''); assert.equal(store.chat_messages.gB1.replyToSenderName, DEL);
   assert.equal(store.chat_messages.gB1.reactionsJson, '{"A":"👍"}'); assert.equal(store.chat_messages.gB1.text, 'ok');
   assert.equal(store.chat_messages.sys.systemActorName, DEL); assert.equal(store.chat_messages.sys.systemTargetName, 'B');
+  assert.equal(store.chat_messages.sys.systemSig?.length, 64, 'anonymisierter Hinweis neu signiert (Review 338)');
   assert.equal(store.chat_messages.old.text, ''); assert.equal(store.chat_messages.old.senderName, DEL);
   assert.equal(store.polls.pD, undefined); assert.equal(store.polls.pB.votesJson, '{"x":["A"],"y":["B"]}');
   // Rest
@@ -1208,6 +1209,7 @@ const call = async (fn, caller, body, event) => {
     assert.deepEqual(store.chess_games[g1].$permissions, ['read("user:CA")', 'read("user:CB")']);
     const sys = Object.values(store.chat_messages).find((m) => m.chessGameId === g1);
     assert.equal(sys.systemEvent, 'chessChallenge'); assert.deepEqual(sys.$permissions, ['read("team:cc1")']);
+    assert.equal(sys.systemSig?.length, 64, 'Schach-Hinweis signiert (Review 338)');
     assert.deepEqual(pushes[0].uids, ['CB']); assert.equal(pushes[0].data.type, 'chess');
     // Fremde sehen die Partie nicht einmal (404), Herausforderer kann nicht selbst annehmen
     assert.equal((await call(chess, 'CAd', { action: 'accept', gameId: g1 })).s, 404);
@@ -1345,6 +1347,7 @@ const call = async (fn, caller, body, event) => {
     }
 
     // on-new-message: Systemnachrichten vom Client prüfen
+    process.env.APPWRITE_API_KEY ??= 'mock-api-key'; // Schlüssel der Signaturen (system-sig.js)
     const onm254 = load('on-new-message');
     store.conversations.sg1 = { $id: 'sg1', orgId: 'o9', isGroup: true, status: 'approved', participantUids: ['A', 'F'] };
     store.members.o9_A = { $id: 'o9_A', orgId: 'o9', uid: 'A', role: 'admin', status: 'active', displayName: 'Anna' };
@@ -1359,7 +1362,34 @@ const call = async (fn, caller, body, event) => {
     }
     assert.ok(store.chat_messages.sm1, 'gültiger Gruppen-Hinweis bleibt');
     for (const id of ['sm2', 'sm3', 'sm4', 'sm5', 'sm6']) assert.ok(!store.chat_messages[id], `${id} gelöscht`);
-    assert.ok(store.chat_messages.sm7, 'Server-Hinweis (ohne user:-ACL) bleibt');
+    // Review 338: ohne user:-Eintrag nur mit Server-Signatur (Client kann sich selbst weglassen)
+    assert.ok(!store.chat_messages.sm7, 'unsignierter „Server-Hinweis“ gelöscht');
+    const { systemMessageSignature } = require(path.join(FN, 'on-new-message', 'src', 'system-sig.js'));
+    assert.equal(store.chat_messages.sm1.systemSig, systemMessageSignature('sm1', store.chat_messages.sm1), 'geprüfter Hinweis signiert');
+    const srv = sysMsg('sm8', { $permissions: ['read("team:sg1")'], systemEvent: 'chessResult', systemActorName: 'Fritz', chessGameId: 'g1' });
+    srv.systemSig = systemMessageSignature('sm8', srv);
+    store.chat_messages.sm8 = srv;
+    await call(onm254, null, { ...srv }, 'x.create');
+    assert.ok(store.chat_messages.sm8, 'signierter Server-Hinweis bleibt');
+    // Nachträglich umgeschrieben (Autor hat update-Recht) → gelöscht
+    Object.assign(store.chat_messages.sm1, { systemTargetName: 'Treffen am Bahnhof?' });
+    await call(onm254, null, { ...store.chat_messages.sm1 }, 'x.update');
+    assert.ok(!store.chat_messages.sm1, 'umgeschriebener Gruppen-Hinweis gelöscht');
+    // Normale Nachricht nachträglich zur Systemnachricht gemacht → gelöscht
+    store.chat_messages.sm9 = sysMsg('sm9', { type: 'system', systemEvent: 'chessResult' });
+    await call(onm254, null, { ...store.chat_messages.sm9 }, 'x.update');
+    assert.ok(!store.chat_messages.sm9);
+    // Server-Änderung an altem, unsigniertem Server-Hinweis (Reaktion) → bleibt
+    store.chat_messages.sm10 = sysMsg('sm10', { $permissions: ['read("team:sg1")'], systemEvent: 'chessResult', reactionsJson: '{"A":"👍"}' });
+    await call(onm254, null, { ...store.chat_messages.sm10 }, 'x.update');
+    assert.ok(store.chat_messages.sm10);
+    // Gültiger, signierter Hinweis mit Reaktion → bleibt; Updates normaler Nachrichten → keine Pushes
+    const pushesBefore = pushes.length;
+    store.chat_messages.sm11 = { $id: 'sm11', convId: 'sg1', senderUid: 'A', senderName: 'Anna', text: 'hi', type: 'user', $permissions: cperms };
+    await call(onm254, null, { ...store.chat_messages.sm11 }, 'x.update');
+    assert.equal(pushes.length, pushesBefore, 'Bearbeiten löst keine Pushes aus');
+    await call(onm254, null, { ...store.chat_messages.sm8, reactionsJson: '{"A":"👍"}' }, 'x.update');
+    assert.ok(store.chat_messages.sm8);
 
     // sync-supervisor-team: Wiederbeitritt → zurück in bestehende Chat-Teams
     const sst254 = load('sync-supervisor-team');

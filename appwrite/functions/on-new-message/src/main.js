@@ -1,5 +1,6 @@
 ﻿const { Client, TablesDB, Storage, Query } = require('node-appwrite');
 const { sendToUsers } = require('./fcm');
+const { systemMessageSignature, hasValidSystemSignature } = require('./system-sig');
 
 const DB_ID = 'guardian';
 const COL_USERS = 'users';
@@ -104,23 +105,48 @@ module.exports = async ({ req, res, log, error }) => {
     return res.empty();
   }
 
-  // System-Nachrichten: keine Pushes/Alarme. Server-Hinweise (Schach usw.)
-  // tragen keinen `user:`-Eintrag in der ACL. Vom Client angelegte (`memberAdded`/
-  // `memberRemoved` aus Gruppen) werden geprüft — sonst umgeht eine als
-  // „system“ markierte Nachricht Keyword- und Guardian-Alarm oder fälscht
-  // Hinweise wie Schach-Ergebnisse (Release-Review 254).
+  const event = req.headers?.['x-appwrite-event'] || '';
+  const isUpdate = event.endsWith('.update');
+
+  // System-Nachrichten: keine Pushes/Alarme. Sie sind nur echt, wenn sie eine
+  // gültige Signatur tragen (functions/_shared/system-sig.js): Server-Hinweise
+  // (chess-action) signieren beim Anlegen, Gruppen-Hinweise der App
+  // (`memberAdded`/`memberRemoved`, mit `user:`-Eintrag) signiert diese
+  // Function nach der Prüfung. Alles andere wird gelöscht — sonst umgeht eine
+  // als „system“ markierte Nachricht Keyword- und Guardian-Alarm oder fälscht
+  // Hinweise wie Schach-Ergebnisse (Release-Review 254 und 338). Geprüft wird
+  // auch bei Änderungen: der Autor darf seine Nachricht per ACL ändern und
+  // könnte sie sonst nachträglich umschreiben.
   if (message.type === 'system' || message.senderUid === 'system') {
+    if (hasValidSystemSignature(message)) return res.empty();
     const author = clientAuthor(message);
-    if (author) {
-      const reason = await invalidClientSystemMessage(db, message, author);
-      if (reason) {
-        log(`Deleting client system message ${message.$id} by ${author}: ${reason}`);
-        await db.deleteRow(DB_ID, 'chat_messages', message.$id)
-          .catch((e) => error(`Delete ${message.$id} failed: ${e.message}`));
-      }
+    let reason;
+    if (!author) {
+      // Ohne `user:`-Eintrag kann nur der Server die Zeile ändern (z. B.
+      // Reaktionen auf alte, noch unsignierte Schach-Hinweise) → nur neu
+      // angelegte, unsignierte sind Fälschungen.
+      if (isUpdate) return res.empty();
+      reason = 'unsigned system message';
+    } else if (isUpdate && message.systemSig) {
+      reason = 'changed after check';
+    } else {
+      // Neu angelegt oder vor der Signatur angelegt (alter Bestand): prüfen.
+      reason = await invalidClientSystemMessage(db, message, author);
+    }
+    if (reason) {
+      log(`Deleting system message ${message.$id} by ${author ?? '?'}: ${reason}`);
+      await db.deleteRow(DB_ID, 'chat_messages', message.$id)
+        .catch((e) => error(`Delete ${message.$id} failed: ${e.message}`));
+    } else {
+      await db.updateRow(DB_ID, 'chat_messages', message.$id, {
+        systemSig: systemMessageSignature(message.$id, message),
+      }).catch((e) => error(`Sign ${message.$id} failed: ${e.message}`));
     }
     return res.empty();
   }
+
+  // Bearbeitete Nachrichten (Text, Reaktionen, Löschen): keine erneuten Pushes.
+  if (isUpdate) return res.empty();
 
   const { convId, senderUid } = message;
 

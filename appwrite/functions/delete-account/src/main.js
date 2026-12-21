@@ -54,6 +54,7 @@
 
 const { Client, TablesDB, Users, Storage, Functions, Query } = require('node-appwrite');
 const { sendToUsers } = require('./fcm');
+const { systemMessageSignature } = require('./system-sig');
 
 const FUNCTION_ID = 'delete-account';
 const DB_ID = 'guardian';
@@ -545,10 +546,16 @@ async function anonymizeOwnMessage(ctx, msg, uid) {
   const { db } = ctx;
   if (msg.type === 'system') {
     if (msg.senderName === DELETED_NAME) return;
-    await db.updateRow(DB_ID, COL.messages, msg.$id, {
+    const update = {
       senderName: DELETED_NAME,
       ...(msg.systemActorName ? { systemActorName: DELETED_NAME } : {}),
-    });
+    };
+    // (Neu) signieren, sonst löscht on-new-message den geänderten Hinweis als
+    // Fälschung — auch alte, noch unsignierte: der Akteur heißt jetzt
+    // „Gelöschter Nutzer“ und ist kein Mitglied mehr, die Prüfung dort würde
+    // ihn verwerfen (functions/_shared/system-sig.js, Release-Review 338).
+    update.systemSig = systemMessageSignature(msg.$id, { ...msg, ...update });
+    await db.updateRow(DB_ID, COL.messages, msg.$id, update);
     return;
   }
   if (msg.senderName === DELETED_NAME && msg.deletedAt && !msg.text) return;

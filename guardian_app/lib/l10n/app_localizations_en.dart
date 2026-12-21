@@ -1935,6 +1935,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'This person isn\'t one of your contacts. Please invite them by email.';
 
   @override
+  String get errorChildRoleBlocked =>
+      'This person cannot be invited as a child. Only the admin may invite adults as children, and never if the person has children of their own, is an admin or moderator anywhere, or is a guardian here.';
+
+  @override
   String get hideEmail => 'Hide email address';
 
   @override

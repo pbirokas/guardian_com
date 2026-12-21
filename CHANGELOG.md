@@ -4,6 +4,18 @@ Alle nennenswerten Änderungen an diesem Projekt werden hier dokumentiert.
 
 ---
 
+## 2026-12-21
+
+- **Sicherheit (Release-Review 338): Kinder nur mit Zustimmung der Eltern in fremde Organisationen.** Eine alte Server-Aktion zum direkten Hinzufügen von Mitgliedern prüfte weder, ob man die Person kennt, noch ob die Eltern eines Kindes zustimmen. Ein Fremder mit eigener Organisation hätte so ein Kind aufnehmen und ihm schreiben können. Die Aktion ist entfernt; die App nutzt sie seit Langem nicht mehr. Außerdem darf ein Erwachsener beim Einladen nur noch vom Admin und nur unter denselben Bedingungen wie beim Ändern der Rolle als Kind angelegt werden (nicht bei eigenen Kindern, Admin-/Moderator-Rolle oder Guardian-Rolle).
+- **Sicherheit: Gefälschte Systemhinweise werden gelöscht.** Systemhinweise im Chat (Schach-Ergebnisse, „X hat Y hinzugefügt“) tragen jetzt eine Server-Signatur. Ein Hinweis ohne gültige Signatur – auch einer, der nachträglich bearbeitet wurde – wird gelöscht. Bisher ließ sich so Text am Keyword- und Eltern-Alarm vorbeischleusen oder ein Schach-Ergebnis fälschen.
+- **Wieder aufgenommene Kinder sehen ihre alten Chats sofort.** Wurde ein Kind aus einer Organisation entfernt und später wieder eingeladen und bestätigt, blieben seine bisherigen Chats unlesbar, bis jemand darin schrieb.
+- **Keyword- und Mitglieder-Import mit Umlauten.** Importierte Keyword-Listen und CSV-Dateien wurden falsch gelesen („Schläge“ wurde zu „SchlÃ¤ge“), dadurch schlugen importierte Keywords nie an. Jetzt werden die Dateien als UTF-8 gelesen; CSV-Dateien aus Excel funktionieren weiterhin.
+- **E-Mail-Adressen als Namen auch auf der Pinnwand, in Umfragen und im Protokoll bereinigt** (`appwrite/fix-email-names.js`).
+- **Keyword-Alarm auch für bearbeitete Nachrichten.** Wer ein Keyword nachträglich in eine Nachricht schreibt, löst jetzt ebenfalls den Alarm für Admins und Moderatoren aus – einmal je Text, nicht bei jeder Reaktion.
+- **Schach: höchstens 5 Herausforderungen pro Tag und Spieler,** jetzt über alle Chats gezählt statt je Chat.
+- **Web: Rechtsklick → Einfügen im Chat-Eingabefeld** zeigt wieder das Menü des Browsers; über Nachrichten erscheint weiter das App-Menü.
+- **Kleinere Korrekturen:** Scheitert beim Herausfordern zum Schach das Anlegen des Chats, erscheint die echte Fehlermeldung statt „Partie nicht verfügbar“. Die Organisation öffnet nach Rollen- oder Schach-Änderungen den richtigen Tab. In der geteilten Ansicht bleiben Meldungen der linken Spalte beim Wechsel des Chats sichtbar. „Speichern unter“ erscheint beim Öffnen eines Anhangs nur noch, wenn keine App ihn öffnen kann.
+
 ## 2026-12-11
 
 - **Keyword-Export speichert wirklich (Android).** „Keywords als CSV exportieren“ zeigt jetzt den „Speichern unter“-Dialog. Bisher wurde die Datei nur an eine App zum Öffnen übergeben; gab es keine (z. B. keine Tabellen-App), lag sie unsichtbar im App-Speicher, und trotzdem erschien „Keywords als Datei gespeichert“. Auch Chat-Anhänge, für die keine App installiert ist, lassen sich jetzt speichern statt dass nichts passiert.

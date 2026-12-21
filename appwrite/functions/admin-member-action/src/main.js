@@ -2,7 +2,6 @@
  * admin-member-action — Cloud Function für alle privilegierten Mitglied-Operationen.
  *
  * Aktionen (body.action):
- *  - addMember      : Neues Mitglied direkt hinzufügen (Admin/Mod)
  *  - inviteByEmail  : Einladen per E-Mail inkl. Lookup (Admin/Mod) — Client liest keine fremden users-Docs
  *  - inviteByUid    : Einladen aus dem Adressbuch per uid (Admin/Mod) — nur sichtbare Kontakte
  *                     (gemeinsame aktive Org oder gegenseitig verifizierte Eltern/Kind-Verknüpfung)
@@ -94,13 +93,11 @@ module.exports = async ({ req, res, log, error }) => {
   const audit = (auditAction, details) => writeAudit(db, orgId, callerMember, auditAction, details, error);
 
   switch (action) {
-    // ── addMember ────────────────────────────────────────────────────────────
-    case 'addMember': {
-      if (!isAdminOrMod) return res.json({ error: 'Forbidden' }, 403);
-      const [result, status] = await addMemberCore(
-        db, { teams, orgId, targetUid, requested: payload.memberData ?? {}, isAdmin, log, error });
-      return res.json(result, status);
-    }
+    // addMember wurde entfernt (Release-Review 338): nahm jede uid ohne
+    // Kontaktprüfung und ohne Elternzustimmung an — ein Fremder konnte ein Kind
+    // in seine eigene Org holen, sich als Guardian eintragen und per
+    // approveChild freischalten. Die App nutzt seit Build 165 nur
+    // inviteByEmail/inviteByUid; unbekannte Aktionen → 400.
 
     // ── inviteByEmail ────────────────────────────────────────────────────────
     // Phase 3 der Collection-Härtung: der Client darf fremde users-Docs nicht
@@ -263,6 +260,7 @@ module.exports = async ({ req, res, log, error }) => {
 
       await db.updateRow(DB_ID, COL_MEMBERS, memberId, { status: 'active' });
       await addToOrgTeam(teams, orgId, targetUid, error);
+      await rejoinConversationTeams(db, teams, orgId, targetUid, log, error);
 
       const orgDoc = await db.getRow(DB_ID, COL_ORGS, orgId);
       const memberUids = [...(orgDoc.memberUids ?? [])];
@@ -516,7 +514,7 @@ module.exports = async ({ req, res, log, error }) => {
 
 // ── Hilfsfunktionen ────────────────────────────────────────────────────────────
 
-// ── addMember / inviteByEmail ───────────────────────────────────────────────
+// ── inviteByEmail / inviteByUid ───────────────────────────────────────────────
 
 /**
  * Mitglied direkt anlegen (Ziel ist registriert). Gibt [body, status] zurück.
@@ -557,6 +555,8 @@ async function addMemberCore(db, { teams, orgId, targetUid, requested, isAdmin, 
   if (targetUser.isChild && role !== 'child') {
     return [{ error: 'child_account_role_locked' }, 400];
   }
+  const childBlock = await adultChildRoleBlock(db, orgId, targetUid, targetUser, role, isAdmin);
+  if (childBlock) return childBlock;
   const isChild = role === 'child';
 
   let guardianUids = [];
@@ -619,7 +619,7 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
  * Einladen per E-Mail (Admin/Mod). Ergebnis `result`:
  *  - 'invited'          : nicht registriert → invitations-Doc (on-new-invitation mailt)
  *  - 'consentRequested' : registriert mit verifizierten Eltern → org_invite_consents-Doc
- *  - 'added'            : registriert → Member-Doc direkt (wie addMember)
+ *  - 'added'            : registriert → Member-Doc direkt
  * Der Client erfährt vom Ziel nur, was er bisher auch sah (Ergebnis + Name bei
  * 'added'); E-Mail-Lookup und users-Doc bleiben serverseitig.
  */
@@ -766,6 +766,8 @@ async function isVisibleContact(db, callerId, target) {
 async function inviteRegistered(db, { teams, orgId, org, callerId, inviterName, target, role, payload, isAdmin, now, log, error }) {
   const targetUid = target.$id;
   if (target.isChild && role !== 'child') return [{ error: 'child_account_role_locked' }, 400];
+  const childBlock = await adultChildRoleBlock(db, orgId, targetUid, target, role, isAdmin);
+  if (childBlock) return childBlock;
 
   try {
     await db.getRow(DB_ID, COL_MEMBERS, `${orgId}_${targetUid}`);
@@ -840,6 +842,20 @@ async function inviteRegistered(db, { teams, orgId, org, callerId, inviterName, 
  * self-service): eigene Kinder, aktive Admin/Mod-Rolle in irgendeiner Org;
  * zusätzlich Guardian eines Kindes in dieser Org.
  */
+/**
+ * Ein Erwachsenen-Konto beim Einladen/Hinzufügen gleich als `child` anlegen:
+ * gleiche Regeln wie `updateRole` — nur der Admin, und nie bei eigenen
+ * Kindern, Guardian-Rolle in der Org oder aktiver Admin/Mod-Rolle irgendwo
+ * (Release-Review 338; sonst liest der Einladende als Guardian alle Chats
+ * eines Erwachsenen mit). Liefert [body, status] oder null.
+ */
+async function adultChildRoleBlock(db, orgId, uid, user, role, isAdmin) {
+  if (role !== 'child' || user?.isChild) return null;
+  if (!isAdmin) return [{ error: 'Only admin can set child role for adult accounts' }, 403];
+  const blocked = await childRoleBlocker(db, orgId, uid, user);
+  return blocked ? [{ error: 'child_role_blocked', reason: blocked }, 400] : null;
+}
+
 async function childRoleBlocker(db, orgId, uid, user) {
   if ((user?.verifiedChildUids ?? []).length > 0) return 'has_children';
   const { rows: sup } = await db.listRows(DB_ID, COL_MEMBERS, [
@@ -939,6 +955,41 @@ function memberDocPerms(orgId, uid, guardianUids = []) {
     Permission.read(Role.user(uid)),
     ...[...new Set(guardianUids)].filter((g) => g && g !== uid).map((g) => Permission.read(Role.user(g))),
   ];
+}
+
+/**
+ * Kopie von `rejoinConversationTeams` aus sync-supervisor-team: ein Mitglied,
+ * das (wieder) aktiv wird, zurück in die Chat-Teams seiner bestehenden Chats
+ * der Org nehmen — als Teilnehmer nur bei genehmigten/archivierten, als
+ * Guardian immer. sync-supervisor-team macht das nur beim Anlegen eines
+ * Member-Docs; Kinder starten aber als `pending` und werden per Update aktiv
+ * (Release-Review 338, M2). Fehler werden geloggt, nicht geworfen.
+ */
+async function rejoinConversationTeams(db, teams, orgId, uid, log, error) {
+  if (!uid) return;
+  for (const field of ['participantUids', 'guardianUids']) {
+    let cursor = null;
+    try {
+      do {
+        const q = [Query.equal('orgId', orgId), Query.contains(field, [uid]), Query.limit(100)];
+        if (cursor) q.push(Query.cursorAfter(cursor));
+        const convs = await db.listRows(DB_ID, COL_CONVS, q);
+        for (const conv of convs.rows) {
+          const restricted = conv.status === 'pending' || conv.status === 'rejected';
+          if (field === 'participantUids' && restricted) continue;
+          try {
+            await teams.createMembership(conv.$id, ['member'], undefined, uid);
+            log(`Team ${conv.$id}: re-added ${uid}`);
+          } catch (e) {
+            if (e.code !== 409 && e.code !== 404) error(`Team ${conv.$id}: re-add ${uid} failed: ${e.message}`);
+          }
+        }
+        cursor = convs.rows.length === 100 ? convs.rows.at(-1).$id : null;
+      } while (cursor);
+    } catch (e) {
+      error(`rejoinConversationTeams ${orgId}_${uid} (${field}): ${e.message}`);
+    }
+  }
 }
 
 async function addToOrgTeam(teams, orgId, uid, error) {

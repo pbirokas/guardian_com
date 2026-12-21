@@ -201,12 +201,15 @@ const call = async (fn, caller, body, event) => {
   assert.ok(teamsStore.ap.has('F') && teamsStore.ap.has('C'));
   console.log('sync-supervisor-team H4 OK');
 
-  // admin-member-action addMember: Mod kann keinen Mod/Admin anlegen, Client-memberData ignoriert
+  // admin-member-action: addMember gibt es nicht mehr (Review 338: Kind ohne Elternzustimmung);
+  // inviteByEmail: Mod kann keinen Mod anlegen, Client-Felder werden ignoriert
   const ama = load('admin-member-action');
-  store.users.Q = { $id: 'Q', displayName: 'Q', email: 'q@x' };
-  assert.equal((await call(ama, 'M', { action: 'addMember', orgId: 'o1', targetUid: 'Q', payload: { memberData: { role: 'moderator' } } })).s, 403);
-  r = await call(ama, 'M', { action: 'addMember', orgId: 'o1', targetUid: 'Q', payload: { memberData: { role: 'member', status: 'active', guardianUids: ['X'], uid: 'evil' } } });
-  assert.equal(r.s, 200); assert.equal(store.members.o1_Q.uid, 'Q'); assert.deepEqual(store.members.o1_Q.$permissions, ['read("team:org_o1")', 'read("user:Q")']);
+  store.users.Q = { $id: 'Q', displayName: 'Q', email: 'q@x.de' };
+  assert.equal((await call(ama, 'A', { action: 'addMember', orgId: 'o1', targetUid: 'Q', payload: { memberData: { role: 'member' } } })).s, 400);
+  assert.equal(store.members.o1_Q, undefined);
+  assert.equal((await call(ama, 'M', { action: 'inviteByEmail', orgId: 'o1', payload: { email: 'q@x.de', role: 'moderator' } })).s, 403);
+  r = await call(ama, 'M', { action: 'inviteByEmail', orgId: 'o1', payload: { email: 'q@x.de', role: 'member', status: 'active', guardianUids: ['X'], uid: 'evil' } });
+  assert.equal(r.s, 200, JSON.stringify(r)); assert.equal(store.members.o1_Q.uid, 'Q'); assert.deepEqual(store.members.o1_Q.$permissions, ['read("team:org_o1")', 'read("user:Q")']);
   assert.equal((await call(ama, 'M', { action: 'updateRole', orgId: 'o1', targetUid: 'A', payload: { newRole: 'member' } })).s, 403);
   assert.equal((await call(ama, 'M', { action: 'updateGuardians', orgId: 'o1', targetUid: 'C', payload: { guardianUids: ['stranger'] } })).s, 400);
   // inviteByEmail (Phase 3): Lookup serverseitig
@@ -283,6 +286,19 @@ const call = async (fn, caller, body, event) => {
   r = await byUid('A', 'UA', { role: 'child', guardianUids: ['P'] });
   assert.equal(r.b.result, 'consentRequested', JSON.stringify(r));
   assert.equal((await byUid('A', 'UB', { role: 'child', guardianUids: ['P'] })).b.error, 'not_a_contact');
+  // Review 338: Erwachsene als Kind einladen nur durch den Admin und nie bei eigenen Kindern/Aufsicht
+  store.members.o5_UY = mem5('UY', 'member'); store.users.UY = { $id: 'UY', displayName: 'Yuri', email: 'y@x.de' };
+  r = await byUid('M', 'UY', { role: 'child', guardianUids: ['M'] });
+  assert.equal(r.s, 403, JSON.stringify(r)); assert.equal(store.members.o1_UY, undefined);
+  store.users.UV.verifiedChildUids = ['UK'];
+  r = await call(ama, 'A', { action: 'inviteByEmail', orgId: 'o1', payload: { email: 'vera@x.de', role: 'child', guardianUids: ['P'] } });
+  assert.equal(r.b.error, 'child_role_blocked'); assert.equal(r.b.reason, 'has_children'); assert.equal(store.members.o1_UV, undefined);
+  store.members.o9_US = { $id: 'o9_US', orgId: 'o9', uid: 'US', role: 'moderator', status: 'active' };
+  r = await call(ama, 'A', { action: 'inviteByEmail', orgId: 'o1', payload: { email: 'fremd@x.de', role: 'child', guardianUids: ['P'] } });
+  assert.equal(r.b.reason, 'is_supervisor'); delete store.members.o9_US;
+  r = await call(ama, 'A', { action: 'inviteByEmail', orgId: 'o1', payload: { email: 'fremd@x.de', role: 'child', guardianUids: ['P'] } });
+  assert.equal(r.b.result, 'added', JSON.stringify(r)); assert.equal(store.members.o1_US.status, 'pending');
+  delete store.members.o1_US; delete store.users.UY;
   // Aufräumen, damit spätere Abschnitte den alten Stand sehen
   for (const id of Object.keys(store.members)) if (id.startsWith('o5_') || /^o1_U/.test(id)) delete store.members[id];
   for (const u of ['UH', 'UK', 'UV', 'UP', 'US', 'UX', 'UA', 'UB']) delete store.users[u];
@@ -427,6 +443,7 @@ const call = async (fn, caller, body, event) => {
   assert.equal(store.chat_messages.gB1.replyToText, ''); assert.equal(store.chat_messages.gB1.replyToSenderName, DEL);
   assert.equal(store.chat_messages.gB1.reactionsJson, '{"A":"👍"}'); assert.equal(store.chat_messages.gB1.text, 'ok');
   assert.equal(store.chat_messages.sys.systemActorName, DEL); assert.equal(store.chat_messages.sys.systemTargetName, 'B');
+  assert.equal(store.chat_messages.sys.systemSig?.length, 64, 'anonymisierter Hinweis neu signiert (Review 338)');
   assert.equal(store.chat_messages.old.text, ''); assert.equal(store.chat_messages.old.senderName, DEL);
   assert.equal(store.polls.pD, undefined); assert.equal(store.polls.pB.votesJson, '{"x":["A"],"y":["B"]}');
   // Rest
@@ -755,9 +772,9 @@ const call = async (fn, caller, body, event) => {
   assert.deepEqual(store.organizations[nid].$permissions, [`read("team:org_${nid}")`]);
   assert.ok(teamsStore[`org_${nid}`].has('PN'));
   assert.deepEqual(store.members[`${nid}_PN`].$permissions, [`read("team:org_${nid}")`, 'read("user:PN")']);
-  store.users.PQ = { $id: 'PQ', displayName: 'PQ', email: 'pq@x' };
+  store.users.PQ = { $id: 'PQ', displayName: 'PQ', email: 'pq@x.de' };
   const amaP = load('admin-member-action');
-  r = await call(amaP, 'PA', { action: 'addMember', orgId: 'p2', targetUid: 'PQ', payload: { memberData: { role: 'member' } } });
+  r = await call(amaP, 'PA', { action: 'inviteByEmail', orgId: 'p2', payload: { email: 'pq@x.de', role: 'member' } });
   assert.equal(r.s, 200, JSON.stringify(r));
   assert.deepEqual(store.members.p2_PQ.$permissions, ['read("team:org_p2")', 'read("user:PQ")']);
   assert.ok(teamsStore.org_p2.has('PQ'));
@@ -1192,6 +1209,7 @@ const call = async (fn, caller, body, event) => {
     assert.deepEqual(store.chess_games[g1].$permissions, ['read("user:CA")', 'read("user:CB")']);
     const sys = Object.values(store.chat_messages).find((m) => m.chessGameId === g1);
     assert.equal(sys.systemEvent, 'chessChallenge'); assert.deepEqual(sys.$permissions, ['read("team:cc1")']);
+    assert.equal(sys.systemSig?.length, 64, 'Schach-Hinweis signiert (Review 338)');
     assert.deepEqual(pushes[0].uids, ['CB']); assert.equal(pushes[0].data.type, 'chess');
     // Fremde sehen die Partie nicht einmal (404), Herausforderer kann nicht selbst annehmen
     assert.equal((await call(chess, 'CAd', { action: 'accept', gameId: g1 })).s, 404);
@@ -1276,6 +1294,13 @@ const call = async (fn, caller, body, event) => {
       assert.equal((await call(chess, 'CA', { action: 'cancel', gameId: x.b.game.$id })).s, 200);
     }
     assert.equal((await call(chess, 'CA', { action: 'challenge', convId: 'cc1' })).b.error, 'too_many_challenges');
+    // Review 338: Limit je Spieler, nicht je Chat — ein zweiter Chat hilft nicht
+    store.members.oc_CC = memC('CC', 'member'); store.users.CC = { $id: 'CC' };
+    store.conversations.cc2 = { $id: 'cc2', orgId: 'oc', participantUids: ['CA', 'CC'], status: 'approved', isGroup: false };
+    assert.equal((await call(chess, 'CA', { action: 'challenge', convId: 'cc2' })).b.error, 'too_many_challenges');
+    assert.equal((await call(chess, 'CC', { action: 'challenge', convId: 'cc2' })).s, 200, 'Gegner hat eigenes Limit');
+    for (const [id, g] of Object.entries(store.chess_games)) if (g.convId === 'cc2') delete store.chess_games[id];
+    delete store.conversations.cc2; delete store.members.oc_CC; delete store.users.CC;
     ageGames();
     for (const g of Object.values(store.chess_games)) if (g.status === 'active') g.status = 'finished';
     for (let i = 0; i < 20; i++) {
@@ -1329,6 +1354,7 @@ const call = async (fn, caller, body, event) => {
     }
 
     // on-new-message: Systemnachrichten vom Client prüfen
+    process.env.APPWRITE_API_KEY ??= 'mock-api-key'; // Schlüssel der Signaturen (system-sig.js)
     const onm254 = load('on-new-message');
     store.conversations.sg1 = { $id: 'sg1', orgId: 'o9', isGroup: true, status: 'approved', participantUids: ['A', 'F'] };
     store.members.o9_A = { $id: 'o9_A', orgId: 'o9', uid: 'A', role: 'admin', status: 'active', displayName: 'Anna' };
@@ -1343,7 +1369,69 @@ const call = async (fn, caller, body, event) => {
     }
     assert.ok(store.chat_messages.sm1, 'gültiger Gruppen-Hinweis bleibt');
     for (const id of ['sm2', 'sm3', 'sm4', 'sm5', 'sm6']) assert.ok(!store.chat_messages[id], `${id} gelöscht`);
-    assert.ok(store.chat_messages.sm7, 'Server-Hinweis (ohne user:-ACL) bleibt');
+    // Review 338: ohne user:-Eintrag nur mit Server-Signatur (Client kann sich selbst weglassen)
+    assert.ok(!store.chat_messages.sm7, 'unsignierter „Server-Hinweis“ gelöscht');
+    const { systemMessageSignature } = require(path.join(FN, 'on-new-message', 'src', 'system-sig.js'));
+    assert.equal(store.chat_messages.sm1.systemSig, systemMessageSignature('sm1', store.chat_messages.sm1), 'geprüfter Hinweis signiert');
+    const srv = sysMsg('sm8', { $permissions: ['read("team:sg1")'], systemEvent: 'chessResult', systemActorName: 'Fritz', chessGameId: 'g1' });
+    srv.systemSig = systemMessageSignature('sm8', srv);
+    store.chat_messages.sm8 = srv;
+    await call(onm254, null, { ...srv }, 'x.create');
+    assert.ok(store.chat_messages.sm8, 'signierter Server-Hinweis bleibt');
+    // Nachträglich umgeschrieben (Autor hat update-Recht) → gelöscht
+    Object.assign(store.chat_messages.sm1, { systemTargetName: 'Treffen am Bahnhof?' });
+    await call(onm254, null, { ...store.chat_messages.sm1 }, 'x.update');
+    assert.ok(!store.chat_messages.sm1, 'umgeschriebener Gruppen-Hinweis gelöscht');
+    // Normale Nachricht nachträglich zur Systemnachricht gemacht → gelöscht
+    store.chat_messages.sm9 = sysMsg('sm9', { type: 'system', systemEvent: 'chessResult' });
+    await call(onm254, null, { ...store.chat_messages.sm9 }, 'x.update');
+    assert.ok(!store.chat_messages.sm9);
+    // Server-Änderung an altem, unsigniertem Server-Hinweis (Reaktion) → bleibt
+    store.chat_messages.sm10 = sysMsg('sm10', { $permissions: ['read("team:sg1")'], systemEvent: 'chessResult', reactionsJson: '{"A":"👍"}' });
+    await call(onm254, null, { ...store.chat_messages.sm10 }, 'x.update');
+    assert.ok(store.chat_messages.sm10);
+    // Gültiger, signierter Hinweis mit Reaktion → bleibt; Updates normaler Nachrichten → keine Pushes
+    const pushesBefore = pushes.length;
+    store.chat_messages.sm11 = { $id: 'sm11', convId: 'sg1', senderUid: 'A', senderName: 'Anna', text: 'hi', type: 'user', $permissions: cperms };
+    await call(onm254, null, { ...store.chat_messages.sm11 }, 'x.update');
+    assert.equal(pushes.length, pushesBefore, 'Bearbeiten löst keine Pushes aus');
+    await call(onm254, null, { ...store.chat_messages.sm8, reactionsJson: '{"A":"👍"}' }, 'x.update');
+    assert.ok(store.chat_messages.sm8);
+
+    // Review 338: Keyword-Alarm auch nach dem Bearbeiten — einmal je Text
+    store.organizations.o9 = { $id: 'o9', keywords: ['bombe'] };
+    const fperms = ['read("team:sg1")', 'read("user:F")', 'update("user:F")', 'delete("user:F")'];
+    const kwPushes = () => pushes.filter((p) => p.data?.keyword === 'bombe');
+    store.chat_messages.kw1 = { $id: 'kw1', convId: 'sg1', senderUid: 'F', senderName: 'Fritz', text: 'hallo', type: 'user', $permissions: fperms };
+    await call(onm254, null, { ...store.chat_messages.kw1 }, 'x.create');
+    assert.equal(kwPushes().length, 0);
+    store.chat_messages.kw1.text = 'eine Bombe'; store.chat_messages.kw1.editedAt = new Date().toISOString();
+    await call(onm254, null, { ...store.chat_messages.kw1 }, 'x.update');
+    assert.equal(kwPushes().length, 1, 'bearbeitete Nachricht mit Keyword alarmiert');
+    assert.ok(kwPushes()[0].uids.includes('A') && !kwPushes()[0].uids.includes('F'), 'Aufsicht ohne Absender');
+    assert.equal(store.chat_messages.kw1.keywordSig?.length, 64);
+    // Reaktion bzw. Signatur-Update → kein zweiter Alarm
+    await call(onm254, null, { ...store.chat_messages.kw1, reactionsJson: '{"A":"👍"}' }, 'x.update');
+    assert.equal(kwPushes().length, 1, 'kein zweiter Alarm für denselben Text');
+    // Client setzt eine falsche keywordSig → trotzdem Alarm
+    store.chat_messages.kw1.text = 'noch eine Bombe'; store.chat_messages.kw1.keywordSig = 'x'.repeat(64);
+    await call(onm254, null, { ...store.chat_messages.kw1 }, 'x.update');
+    assert.equal(kwPushes().length, 2);
+    // Neu angelegt mit Keyword: Alarm + Signatur, danach Reaktion ohne Alarm
+    store.chat_messages.kw2 = { $id: 'kw2', convId: 'sg1', senderUid: 'F', senderName: 'Fritz', text: 'Bombe!', type: 'user', $permissions: fperms };
+    await call(onm254, null, { ...store.chat_messages.kw2 }, 'x.create');
+    assert.equal(kwPushes().length, 3);
+    await call(onm254, null, { ...store.chat_messages.kw2, reactionsJson: '{"A":"👍"}' }, 'x.update');
+    assert.equal(kwPushes().length, 3);
+    // Fremde ACL (Absender nicht Autor) → keine Prüfung
+    store.chat_messages.kw3 = { $id: 'kw3', convId: 'sg1', senderUid: 'A', text: 'Bombe', type: 'user', editedAt: 'x', $permissions: fperms };
+    await call(onm254, null, { ...store.chat_messages.kw3 }, 'x.update');
+    assert.equal(kwPushes().length, 3);
+    // Alte, nie bearbeitete Nachricht mit Keyword: Reaktion alarmiert nicht
+    store.chat_messages.kw4 = { $id: 'kw4', convId: 'sg1', senderUid: 'F', text: 'Bombe', type: 'user', reactionsJson: '{"A":"👍"}', $permissions: fperms };
+    await call(onm254, null, { ...store.chat_messages.kw3 }, 'x.update');
+    assert.equal(kwPushes().length, 3);
+    console.log('on-new-message Keyword nach Bearbeiten (Review 338) OK');
 
     // sync-supervisor-team: Wiederbeitritt → zurück in bestehende Chat-Teams
     const sst254 = load('sync-supervisor-team');
@@ -1357,6 +1445,17 @@ const call = async (fn, caller, body, event) => {
     assert.ok(teamsStore.rj1.has('RJ'), 'genehmigter Chat');
     assert.ok(!teamsStore.rj2.has('RJ'), 'ausstehender Chat: Teilnehmer nicht ins Team');
     assert.ok(teamsStore.rj3.has('RJ'), 'Guardian auch bei ausstehendem Chat');
+    // Review 338: Kinder starten als pending und werden per Update aktiv → approveChild nimmt sie zurück
+    teamsStore.rj1.delete('RJ'); teamsStore.rj3.delete('RJ'); teamsStore.org_rj ??= new Set();
+    store.members.rj_RA = { $id: 'rj_RA', orgId: 'rj', uid: 'RA', role: 'admin', status: 'active' };
+    store.members.rj_RJ = { ...store.members.rj_RJ, role: 'child', status: 'pending', guardianUids: ['RA'] };
+    await call(sst254, null, { ...store.members.rj_RJ }, 'databases.guardian.collections.members.documents.rj_RJ.update');
+    assert.ok(!teamsStore.rj1.has('RJ'), 'pending: noch nicht im Chat-Team');
+    r = await call(load('admin-member-action'), 'RA', { action: 'approveChild', orgId: 'rj', targetUid: 'RJ' });
+    assert.equal(r.s, 200, JSON.stringify(r));
+    assert.ok(teamsStore.rj1.has('RJ'), 'nach approveChild zurück im genehmigten Chat');
+    assert.ok(!teamsStore.rj2.has('RJ'), 'ausstehender Chat weiter ohne Teilnehmer');
+    assert.ok(teamsStore.rj3.has('RJ'), 'Guardian-Chat zurück');
     console.log('Release-Review 254 (Name, Einstellungen, Claim-E-Mail, Systemnachrichten, Wiederbeitritt) OK');
   }
 
@@ -1406,8 +1505,11 @@ function tablesDbGuard() {
       assert.ok(!hit, hit && `${fn} ist als TablesDB markiert, nutzt aber noch ${hit[0]}`);
     }
   }
+  // Auch Functions außerhalb der Liste (neue, oder ohne Datenbank wie daily-error-report)
+  // dürfen die alte Schnittstelle nicht nutzen (Release-Review 338).
   const legacy = all.filter((fn) => !TABLESDB_FUNCTIONS.includes(fn) && LEGACY.some((re) => re.test(code(fn))));
-  console.log(`TablesDB: ${TABLESDB_FUNCTIONS.length} Functions umgestellt, ${legacy.length} noch mit Databases`);
+  assert.deepEqual(legacy, [], `Functions mit Databases statt TablesDB: ${legacy.join(', ')}`);
+  console.log(`TablesDB: ${TABLESDB_FUNCTIONS.length} Functions umgestellt, ${all.length - TABLESDB_FUNCTIONS.length} ohne Datenbank, 0 mit Databases`);
 }
 
 // SDK-Vertrag: Das ECHTE node-appwrite (appwrite/node_modules, gleiche Version wie in

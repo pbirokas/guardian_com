@@ -346,6 +346,9 @@ class OrganizationService {
         throw Exception('child_account_role_locked');
       case 'not_a_contact':
         throw Exception('not_a_contact');
+      case 'child_role_blocked':
+      case 'Only admin can set child role for adult accounts':
+        throw Exception('child_role_blocked');
       default:
         throw Exception(result['error'] as String);
     }

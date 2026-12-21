@@ -10,8 +10,19 @@
  *
  * Geändert werden (nur wenn der Name wie eine E-Mail aussieht):
  *   users.displayName, members.displayName, chess_games.whiteName/blackName
- * Alte Nachrichten (`senderName`) bleiben; sie verschwinden mit der
- * Aufbewahrungsfrist.
+ * Seit Release-Review 338 außerdem die kopierten Namen in org-weit bzw. im
+ * Chat sichtbaren Daten ohne Ablauf:
+ *   announcements.authorName (Pinnwand), polls.createdByName,
+ *   scheduled_messages.senderName, invitations.inviterName,
+ *   audit_log.actorName, chat_messages.senderName/replyToSenderName/
+ *   archivedByName (nur normale Nachrichten)
+ * Bewusst nicht:
+ *   - Systemnachrichten (`type: 'system'`): ihre Namen sind signiert
+ *     (functions/_shared/system-sig.js) — eine Änderung ließe on-new-message
+ *     sie als Fälschung löschen. Sie verschwinden mit der Aufbewahrungsfrist.
+ *   - claim_requests / org_invite_consents: kurzlebig, nur für die Beteiligten
+ *     sichtbar, und ihre update-Events lösen on-claim-confirmed bzw.
+ *     on-parent-consent aus.
  *
  * Idempotent & wiederholbar. Standardmäßig Dry-Run.
  *
@@ -72,6 +83,16 @@ const FIELDS = {
   users: ['displayName'],
   members: ['displayName'],
   chess_games: ['whiteName', 'blackName'],
+  announcements: ['authorName'],
+  polls: ['createdByName'],
+  scheduled_messages: ['senderName'],
+  invitations: ['inviterName'],
+  audit_log: ['actorName'],
+  chat_messages: ['senderName', 'replyToSenderName', 'archivedByName'],
+};
+/** Zeilen, die nicht angefasst werden dürfen (siehe Kopf). */
+const SKIP = {
+  chat_messages: (d) => d.type === 'system' || d.senderUid === 'system',
 };
 
 async function main() {
@@ -92,6 +113,7 @@ async function main() {
     let total = 0;
     await eachDocument(col, [], async (d) => {
       total++;
+      if (SKIP[col]?.(d)) return;
       const from = {};
       const to = {};
       for (const f of fields) {

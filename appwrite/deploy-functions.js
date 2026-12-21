@@ -115,6 +115,7 @@ async function main() {
       if (sorted(live.events) !== sorted(want.events)) diffs.push(`events live [${live.events}] ≠ config [${want.events}]`);
       if (sorted(live.execute) !== sorted(want.execute)) diffs.push(`execute live [${live.execute}] ≠ config [${want.execute}]`);
       if (live.timeout !== want.timeout) diffs.push(`timeout live ${live.timeout} ≠ config ${want.timeout}`);
+      if ((live.schedule || '') !== (want.schedule || '')) diffs.push(`schedule live '${live.schedule ?? ''}' ≠ config '${want.schedule ?? ''}'`);
       console.log(`~ ${id}: neues Deployment (aktiv jetzt: ${live.deploymentId ?? live.deployment ?? '–'})`);
       for (const d of diffs) console.log(`    ! ${d} (wird NICHT geändert)`);
       const vars = await functions.listVariables(id);

@@ -139,8 +139,18 @@ class _OrganizationDetailScreenState
         final isGuardian = !isAdmin && !isModerator && !isChild;
 
         final showChess = org.chessEnabled;
-        final tabCount =
-            3 + (showChess ? 1 : 0) + ((isAdmin || isModerator) ? 1 : 0);
+        // Reihenfolge wie in TabBar/TabBarView. Gemerkt wird die Kennung,
+        // nicht die Position: kommt gleichzeitig Schach dazu und fällt die
+        // Mod-Rolle weg, bleibt die Anzahl gleich, die Positionen nicht
+        // (Release-Review 338).
+        final tabIds = [
+          'members',
+          'chats',
+          'pinnwand',
+          if (showChess) 'chess',
+          if (isAdmin || isModerator) 'reports',
+        ];
+        final tabCount = tabIds.length;
         return ShowCaseWidget(
           builder: (innerCtx) {
             void startTour() {
@@ -160,8 +170,10 @@ class _OrganizationDetailScreenState
             final storage = PageStorage.maybeOf(context);
             final tabKey = 'orgTab_$orgId';
             final savedTab =
-                storage?.readState(context, identifier: tabKey) as int?;
-            // Key = Tab-Anzahl: ändert sie sich (Rolle, Schach an/aus), wird
+                storage?.readState(context, identifier: tabKey);
+            final savedIndex =
+                savedTab is String ? tabIds.indexOf(savedTab) : -1;
+            // Key = Tab-Satz: ändert er sich (Rolle, Schach an/aus), wird
             // der Controller samt Tab-Leiste neu gebaut. Ohne Key übergibt
             // DefaultTabController seine Animation an einen neuen Controller,
             // und eine dabei abgebaute TabBar (AppTabBar wechselt ab 5 Tabs
@@ -170,12 +182,13 @@ class _OrganizationDetailScreenState
             // `_TabBarState._handleTabControllerAnimationTick` (Crashlytics,
             // Build 268). Den Tab stellt `savedTab` wieder her.
             return DefaultTabController(
-              key: ValueKey(tabCount),
+              key: ValueKey(tabIds.join(',')),
               length: tabCount,
-              initialIndex: (savedTab ?? 1).clamp(0, tabCount - 1),
+              initialIndex: savedIndex >= 0 ? savedIndex : 1,
               child: _TabIndexKeeper(
-                onChanged: (i) =>
-                    storage?.writeState(context, i, identifier: tabKey),
+                onChanged: (i) => storage?.writeState(
+                    context, tabIds[i.clamp(0, tabCount - 1)],
+                    identifier: tabKey),
                 child: Scaffold(
                 appBar: AppBar(
                   leading: ChatSplitScope.maybeOf(context) == null

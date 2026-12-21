@@ -260,6 +260,7 @@ module.exports = async ({ req, res, log, error }) => {
 
       await db.updateRow(DB_ID, COL_MEMBERS, memberId, { status: 'active' });
       await addToOrgTeam(teams, orgId, targetUid, error);
+      await rejoinConversationTeams(db, teams, orgId, targetUid, log, error);
 
       const orgDoc = await db.getRow(DB_ID, COL_ORGS, orgId);
       const memberUids = [...(orgDoc.memberUids ?? [])];
@@ -954,6 +955,41 @@ function memberDocPerms(orgId, uid, guardianUids = []) {
     Permission.read(Role.user(uid)),
     ...[...new Set(guardianUids)].filter((g) => g && g !== uid).map((g) => Permission.read(Role.user(g))),
   ];
+}
+
+/**
+ * Kopie von `rejoinConversationTeams` aus sync-supervisor-team: ein Mitglied,
+ * das (wieder) aktiv wird, zurück in die Chat-Teams seiner bestehenden Chats
+ * der Org nehmen — als Teilnehmer nur bei genehmigten/archivierten, als
+ * Guardian immer. sync-supervisor-team macht das nur beim Anlegen eines
+ * Member-Docs; Kinder starten aber als `pending` und werden per Update aktiv
+ * (Release-Review 338, M2). Fehler werden geloggt, nicht geworfen.
+ */
+async function rejoinConversationTeams(db, teams, orgId, uid, log, error) {
+  if (!uid) return;
+  for (const field of ['participantUids', 'guardianUids']) {
+    let cursor = null;
+    try {
+      do {
+        const q = [Query.equal('orgId', orgId), Query.contains(field, [uid]), Query.limit(100)];
+        if (cursor) q.push(Query.cursorAfter(cursor));
+        const convs = await db.listRows(DB_ID, COL_CONVS, q);
+        for (const conv of convs.rows) {
+          const restricted = conv.status === 'pending' || conv.status === 'rejected';
+          if (field === 'participantUids' && restricted) continue;
+          try {
+            await teams.createMembership(conv.$id, ['member'], undefined, uid);
+            log(`Team ${conv.$id}: re-added ${uid}`);
+          } catch (e) {
+            if (e.code !== 409 && e.code !== 404) error(`Team ${conv.$id}: re-add ${uid} failed: ${e.message}`);
+          }
+        }
+        cursor = convs.rows.length === 100 ? convs.rows.at(-1).$id : null;
+      } while (cursor);
+    } catch (e) {
+      error(`rejoinConversationTeams ${orgId}_${uid} (${field}): ${e.message}`);
+    }
+  }
 }
 
 async function addToOrgTeam(teams, orgId, uid, error) {

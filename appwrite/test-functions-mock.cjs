@@ -1403,6 +1403,17 @@ const call = async (fn, caller, body, event) => {
     assert.ok(teamsStore.rj1.has('RJ'), 'genehmigter Chat');
     assert.ok(!teamsStore.rj2.has('RJ'), 'ausstehender Chat: Teilnehmer nicht ins Team');
     assert.ok(teamsStore.rj3.has('RJ'), 'Guardian auch bei ausstehendem Chat');
+    // Review 338: Kinder starten als pending und werden per Update aktiv → approveChild nimmt sie zurück
+    teamsStore.rj1.delete('RJ'); teamsStore.rj3.delete('RJ'); teamsStore.org_rj ??= new Set();
+    store.members.rj_RA = { $id: 'rj_RA', orgId: 'rj', uid: 'RA', role: 'admin', status: 'active' };
+    store.members.rj_RJ = { ...store.members.rj_RJ, role: 'child', status: 'pending', guardianUids: ['RA'] };
+    await call(sst254, null, { ...store.members.rj_RJ }, 'databases.guardian.collections.members.documents.rj_RJ.update');
+    assert.ok(!teamsStore.rj1.has('RJ'), 'pending: noch nicht im Chat-Team');
+    r = await call(load('admin-member-action'), 'RA', { action: 'approveChild', orgId: 'rj', targetUid: 'RJ' });
+    assert.equal(r.s, 200, JSON.stringify(r));
+    assert.ok(teamsStore.rj1.has('RJ'), 'nach approveChild zurück im genehmigten Chat');
+    assert.ok(!teamsStore.rj2.has('RJ'), 'ausstehender Chat weiter ohne Teilnehmer');
+    assert.ok(teamsStore.rj3.has('RJ'), 'Guardian-Chat zurück');
     console.log('Release-Review 254 (Name, Einstellungen, Claim-E-Mail, Systemnachrichten, Wiederbeitritt) OK');
   }
 

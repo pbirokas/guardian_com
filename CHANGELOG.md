@@ -11,6 +11,10 @@ Alle nennenswerten Änderungen an diesem Projekt werden hier dokumentiert.
 - **Wieder aufgenommene Kinder sehen ihre alten Chats sofort.** Wurde ein Kind aus einer Organisation entfernt und später wieder eingeladen und bestätigt, blieben seine bisherigen Chats unlesbar, bis jemand darin schrieb.
 - **Keyword- und Mitglieder-Import mit Umlauten.** Importierte Keyword-Listen und CSV-Dateien wurden falsch gelesen („Schläge“ wurde zu „SchlÃ¤ge“), dadurch schlugen importierte Keywords nie an. Jetzt werden die Dateien als UTF-8 gelesen; CSV-Dateien aus Excel funktionieren weiterhin.
 - **E-Mail-Adressen als Namen auch auf der Pinnwand, in Umfragen und im Protokoll bereinigt** (`appwrite/fix-email-names.js`).
+- **Keyword-Alarm auch für bearbeitete Nachrichten.** Wer ein Keyword nachträglich in eine Nachricht schreibt, löst jetzt ebenfalls den Alarm für Admins und Moderatoren aus – einmal je Text, nicht bei jeder Reaktion.
+- **Schach: höchstens 5 Herausforderungen pro Tag und Spieler,** jetzt über alle Chats gezählt statt je Chat.
+- **Web: Rechtsklick → Einfügen im Chat-Eingabefeld** zeigt wieder das Menü des Browsers; über Nachrichten erscheint weiter das App-Menü.
+- **Kleinere Korrekturen:** Scheitert beim Herausfordern zum Schach das Anlegen des Chats, erscheint die echte Fehlermeldung statt „Partie nicht verfügbar“. Die Organisation öffnet nach Rollen- oder Schach-Änderungen den richtigen Tab. In der geteilten Ansicht bleiben Meldungen der linken Spalte beim Wechsel des Chats sichtbar. „Speichern unter“ erscheint beim Öffnen eines Anhangs nur noch, wenn keine App ihn öffnen kann.
 
 ## 2026-12-11
 

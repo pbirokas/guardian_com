@@ -3,7 +3,7 @@
 Stand 2026-12-21. Geprüft: `5b4b916` (Build 255, zuletzt geprüfter Stand aus Review 254; der Tag `reviewed-255` wurde nie gesetzt) bis `origin/main` `f0ce5d1` (Build 338).
 Gemergt dazwischen: PR #28–#50 (u. a. node-appwrite 26.1, App und Functions auf TablesDB, Wartungsskripte auf TablesDB, Fixes aus Review 254, geplante Nachrichten serverseitig, `inviteByUid`, Schach ohne Chat, PWA, Flutter 3.47/AGP 9).
 
-Ergebnis: **1 kritisch, 1 hoch, 4 mittel, 9 niedrig** (kritisch, hoch und mittel im Ziel-Stand nachvollzogen). Behoben werden kritisch, hoch und mittel auf `fix/release-review-338`.
+Ergebnis: **1 kritisch, 1 hoch, 4 mittel, 9 niedrig** (kritisch, hoch und mittel im Ziel-Stand nachvollzogen). Alle Befunde werden auf `fix/release-review-338` behoben.
 
 ## Befunde und Fix
 
@@ -18,24 +18,26 @@ Ergebnis: **1 kritisch, 1 hoch, 4 mittel, 9 niedrig** (kritisch, hoch und mittel
 
 Nebenbei: `deploy-functions.js` meldet jetzt auch abweichende Zeitpläne (⚪ N5).
 
-### Nicht behoben (⚪ niedrig, offen)
+### ⚪ Niedrig
 
-1. Mock-Wächter gegen `Databases` meldet Funktionen außerhalb der Liste nur, statt fehlzuschlagen (`test-functions-mock.cjs`).
-2. Altskripte `migrate-to-chat-messages.js`, `migrate-read-receipts.js`, `rekey-read-receipts.js`: laufen ohne Dry-Run, setzen zu breite Rechte — löschen.
-3. Schach-Tageslimit zählt je Chat, CLAUDE.md sagt je Spieler.
-4. Web: Rechtsklick → Einfügen im Chat-Eingabefeld unzuverlässig (`_BrowserMenuGuard`).
-5. Fehler beim Anlegen des Chats für eine Schach-Herausforderung erscheint als „Partie nicht verfügbar“.
-6. Gemerkter Org-Tab ist ein Index (falscher Tab nach gleichzeitigem Wechsel von Schach und Mod-Rolle).
-7. Geteilte Ansicht: SnackBar der linken Spalte kann beim Seitenwechsel verloren gehen.
-8. `openBytesFile` bietet bei jedem Öffnen-Fehler „Speichern unter“ an.
-9. Bearbeiten einer normalen Nachricht löst keinen Keyword-Alarm aus (Design, bestand schon immer; `on-new-message` schickt bei update bewusst keine Pushes).
+| Befund | Fix | Ort |
+|---|---|---|
+| N1 Mock-Wächter gegen `Databases` zählte Functions außerhalb der Liste nur. | Schlägt jetzt auch für sie fehl. | Test |
+| N2 Altskripte `migrate-to-chat-messages.js`, `migrate-read-receipts.js`, `rekey-read-receipts.js` liefen ohne Dry-Run und setzten zu breite Rechte. | Gelöscht (Migrationen erledigt). | Skripte |
+| N3 Schach-Tageslimit zählte je Chat — mit N Chats N × 5 Herausforderungen samt Pushes. | Je Spieler über alle Chats (`whiteUid`/`blackUid`, indexiert). | Function |
+| N4 Web: Browser-Kontextmenü im ganzen Chat aus → kein „Einfügen“ im Eingabefeld. | Nur über der Nachrichtenliste aus. | App |
+| N5 Scheiterte beim Herausfordern ohne Chat das Anlegen des Chats, hieß es „Partie nicht verfügbar“. | Eigentliche Fehlermeldung. | App |
+| N6 Gemerkter Org-Tab war ein Index: bei gleichzeitigem Wechsel von Schach und Mod-Rolle falscher Tab. | Tab-Kennung gemerkt, Key = Tab-Satz. | App |
+| N7 Geteilte Ansicht: SnackBar der Org-Spalte verschwand mit dem Seitenwechsel (eigener Messenger je Seite). | Org-Spalte nutzt den App-Messenger, der Chat rechts einen eigenen. Meldungen aus Sheets des Chats erscheinen dadurch unter der Org-Spalte. | App |
+| N8 `openBytesFile` bot bei jedem Öffnen-Fehler „Speichern unter“ an. | Nur bei `noAppToOpen`, sonst Fehlermeldung. | App |
+| N9 Bearbeiten einer Nachricht löste keinen Keyword-Alarm aus. | `on-new-message` prüft auch Updates mit `editedAt`; `keywordSig` (HMAC) verhindert Doppel-Alarme (Reaktionen). Rest: ein manipulierter Client, der beim Bearbeiten `editedAt` weglässt, bleibt unerkannt. | Function, Schema |
 
 ## Rollout (Reihenfolge wichtig)
 
 Alles aus `appwrite/`, jeweils erst ohne `--confirm` (Dry-Run).
 
-1. **Schema:** `node setup.js` → Spalte `chat_messages.systemSig` (64) anlegen; Status „available“ prüfen.
-2. **Signierende Functions zuerst:** `node deploy-functions.js --only=chess-action,delete-account --confirm=<projectId>`. Alle drei Functions mit Signatur müssen denselben Schlüssel haben (`SYSTEM_MESSAGE_SIGNING_KEY`, sonst `APPWRITE_API_KEY`) — sonst löscht `on-new-message` echte Schach-Hinweise.
+1. **Schema:** `node setup.js` → Spalten `chat_messages.systemSig` und `chat_messages.keywordSig` (je 64) anlegen; Status „available“ prüfen.
+2. **Signierende Functions zuerst:** `node deploy-functions.js --only=chess-action,delete-account --confirm=<projectId>` (chess-action bringt auch das Limit je Spieler). Alle drei Functions mit Signatur müssen denselben Schlüssel haben (`SYSTEM_MESSAGE_SIGNING_KEY`, sonst `APPWRITE_API_KEY`) — sonst löscht `on-new-message` echte Schach-Hinweise.
 3. **`on-new-message`:** deployen (`--only=on-new-message`), **danach** in der Console das Event `databases.guardian.collections.chat_messages.documents.*.update` ergänzen (`deploy-functions.js` ändert Events nicht, es meldet nur die Abweichung).
 4. **Übrige Functions:** `--only=admin-member-action,on-parent-consent`.
 5. **Bestand:** `node fix-email-names.js` (Dry-Run), dann `--confirm=<projectId>` (Backup in `backups/`).
@@ -50,4 +52,6 @@ Rollback: vorige Deployment-ID der jeweiligen Function aktivieren; das update-Ev
 - L3: `admin-member-action` mit `action: 'addMember'` → 400.
 - L4: Moderator lädt Erwachsenen per Adressbuch als Kind ein → Fehlermeldung; Admin lädt Erwachsenen mit eigenen Kindern als Kind ein → Fehlermeldung.
 - L5: Kind entfernen, erneut einladen, bestätigen → alte Chats sofort lesbar.
+- L7: Nachricht ohne Keyword senden, dann ein Keyword hineinbearbeiten → Admin bekommt „Keyword erkannt“; Reaktion darauf → kein zweiter Alarm.
+- L8: Sechs Herausforderungen an verschiedene Partner innerhalb von 24 h → die sechste wird abgelehnt.
 - L6: Function-Fehlerbericht am Folgetag ohne neue Fehler in `on-new-message`.

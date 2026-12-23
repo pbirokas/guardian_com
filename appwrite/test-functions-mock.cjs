@@ -57,7 +57,7 @@ const pushes = [];
 class Functions { async createExecution(id, body, async) { executions.push({ id, body: JSON.parse(body), async }); return {}; } }
 const fake = { Functions, Storage, Client, Databases, TablesDB, Teams, Users, Query, Role, Permission, ID };
 const origLoad = Module._load;
-Module._load = function (req, ...rest) { if (req === 'node-appwrite') return fake; if (req === './fcm') return { sendToUsers: async (_db, uids, title, body, data) => { pushes.push({ uids, title, body, data }); } }; return origLoad.call(this, req, ...rest); };
+Module._load = function (req, ...rest) { if (req === 'node-appwrite') return fake; if (req === 'nodemailer') return {}; if (req === './fcm') return { sendToUsers: async (_db, uids, title, body, data) => { pushes.push({ uids, title, body, data }); } }; return origLoad.call(this, req, ...rest); };
 
 const load = (n) => require(path.join(FN, n, 'src', 'main.js'));
 const call = async (fn, caller, body, event) => {
@@ -1457,6 +1457,80 @@ const call = async (fn, caller, body, event) => {
     assert.ok(!teamsStore.rj2.has('RJ'), 'ausstehender Chat weiter ohne Teilnehmer');
     assert.ok(teamsStore.rj3.has('RJ'), 'Guardian-Chat zurück');
     console.log('Release-Review 254 (Name, Einstellungen, Claim-E-Mail, Systemnachrichten, Wiederbeitritt) OK');
+  }
+
+  // Globale Benachrichtigungs-Schalter (notificationSettingsJson) wirken serverseitig
+  {
+    const fs = require('fs');
+    const helper = fs.readFileSync(path.join(FN, '_shared', 'notification-settings.js'), 'utf8');
+    for (const fn of ['on-new-message', 'on-new-conversation-request', 'on-new-invitation', 'on-child-org-invite', 'on-parent-consent']) {
+      assert.equal(fs.readFileSync(path.join(FN, fn, 'src', 'notification-settings.js'), 'utf8'), helper, `${fn}: Kopie weicht von _shared ab`);
+    }
+
+    const settings = (uid, s) => { store.users[uid] = { $id: uid, displayName: uid, email: `${uid}@x.de`, fcmToken: `t-${uid}`, notificationSettingsJson: typeof s === 'string' ? s : s && JSON.stringify(s) }; };
+    const notified = () => pushes.flatMap((p) => p.uids).sort();
+
+    // Neue Nachrichten: [global, Org-Intervall, erwartet]
+    const cases = {
+      nsDefault: [undefined, 'always', true],
+      nsBroken: ['{kaputt', 'always', true],
+      nsNever: [{ newMessagesInterval: 'never' }, 'always', false], // der gemeldete Fehler
+      nsLegacyOff: [{ newMessages: false }, 'always', false],
+      nsOrgNever: [{ newMessagesInterval: 'always' }, 'never', false],
+      nsHourly: [{ newMessagesInterval: 'hourly' }, 'always', true],
+      nsOrgWins: [{ newMessagesInterval: 'never' }, 'hourly', true],
+    };
+    const uids = Object.keys(cases);
+    store.organizations.ns = { $id: 'ns', name: 'NS' };
+    for (const [uid, [global, own]] of Object.entries(cases)) {
+      settings(uid, global);
+      store.members[`ns_${uid}`] = { $id: `ns_${uid}`, orgId: 'ns', uid, role: 'member', status: 'active', messageAlertInterval: own };
+    }
+    settings('nsSender');
+    store.members.ns_nsSender = { $id: 'ns_nsSender', orgId: 'ns', uid: 'nsSender', role: 'member', status: 'active' };
+    store.conversations.nsc = { $id: 'nsc', orgId: 'ns', status: 'approved', isGroup: true, name: 'G', participantUids: ['nsSender', ...uids] };
+    const send = async (id) => {
+      pushes.length = 0;
+      store.chat_messages[id] = { $id: id, convId: 'nsc', senderUid: 'nsSender', text: 'hi', type: 'user',
+        $permissions: ['read("team:nsc")', 'read("user:nsSender")', 'update("user:nsSender")', 'delete("user:nsSender")'] };
+      await call(load('on-new-message'), null, { ...store.chat_messages[id] }, 'x.create');
+    };
+    await send('nsm1');
+    assert.deepEqual(notified(), uids.filter((u) => cases[u][2]).sort());
+    // Zweite Nachricht: stündlich (global wie Org) ist in der Abkühlzeit
+    await send('nsm2');
+    assert.deepEqual(notified(), ['nsBroken', 'nsDefault']);
+
+    // Chat-Anfragen: Angefragter, Aufsicht und Guardian je nach Schalter
+    settings('nsOff', { chatRequests: false, memberInvites: false });
+    settings('nsOn', { chatRequests: true, memberInvites: true });
+    const request = async (extra) => {
+      pushes.length = 0;
+      await call(load('on-new-conversation-request'), null, { $id: 'nsr', orgId: 'ns', status: 'pending', requestedBy: 'nsSender', ...extra });
+    };
+    await request({ participantUids: ['nsSender', 'nsOff'], canApproveUids: ['nsOn'], guardianUids: ['nsDefault', 'nsUnbekannt'] });
+    assert.deepEqual(notified(), ['nsDefault', 'nsOn', 'nsUnbekannt'], 'unlesbares users-Doc zählt als an');
+    await request({ participantUids: ['nsSender', 'nsOff'], canApproveUids: [], guardianUids: [] });
+    assert.deepEqual(notified(), []);
+
+    // Einladungen: Eltern-Zustimmung, Guardian-Hinweis, Ergebnis an den Einladenden
+    pushes.length = 0;
+    await call(load('on-child-org-invite'), null, { $id: 'nsi', parentUids: ['nsOff', 'nsOn'], childName: 'K', orgName: 'NS' });
+    assert.deepEqual(notified(), ['nsOn']);
+    pushes.length = 0;
+    await call(load('on-new-invitation'), null, { $id: 'nsj', email: 'nsOn@x.de', role: 'child', orgName: 'NS', guardianUids: ['nsOff', 'nsOn'] });
+    assert.deepEqual(notified(), ['nsOn']);
+    for (const [inviter, want] of [['nsOff', []], ['nsOn', ['nsOn']]]) {
+      pushes.length = 0;
+      const c = { $id: `nsv_${inviter}`, childUid: 'K9', orgId: 'ns', invitedByUid: inviter, parentUids: ['P9'], proposedGuardianUids: ['P9'], status: 'vetoed',
+        $permissions: [`read("user:${inviter}")`, `delete("user:${inviter}")`, 'read("user:P9")', 'update("user:P9")'] };
+      c.sig = require('node:crypto').createHmac('sha256', process.env.CONSENT_SIGNING_KEY || process.env.APPWRITE_API_KEY || '')
+        .update(JSON.stringify([c.childUid, c.orgId, c.invitedByUid, c.proposedGuardianUids, c.parentUids, null])).digest('hex');
+      store.org_invite_consents[c.$id] = c;
+      await call(load('on-parent-consent'), null, { ...c });
+      assert.deepEqual(notified(), want, `Veto an ${inviter}`);
+    }
+    console.log('Globale Benachrichtigungs-Schalter OK');
   }
 
   tablesDbGuard();

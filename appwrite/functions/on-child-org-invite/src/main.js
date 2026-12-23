@@ -1,5 +1,6 @@
 ﻿const { Client, TablesDB } = require('node-appwrite');
 const { sendToUsers } = require('./fcm');
+const { withSettingOn } = require('./notification-settings');
 
 const DB_ID = 'guardian';
 
@@ -23,9 +24,10 @@ module.exports = async ({ req, res, log, error }) => {
     return res.empty();
   }
 
+  const notifyUids = await withSettingOn(db, parentUids, 'memberInvites');
   await sendToUsers(
     db,
-    parentUids,
+    notifyUids,
     'Einwilligung erforderlich',
     `${orgName ?? 'Eine Organisation'} möchte ${childName ?? 'dein Kind'} einladen. Tippe um zu entscheiden.`,
     { type: 'org_invite_consent', consentId: consent.$id },
@@ -33,6 +35,6 @@ module.exports = async ({ req, res, log, error }) => {
     error,
   );
 
-  log(`on-child-org-invite: notified ${parentUids.length} parent(s) for consent ${consent.$id}`);
+  log(`on-child-org-invite: notified ${notifyUids.length} parent(s) for consent ${consent.$id}`);
   return res.empty();
 };

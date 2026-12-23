@@ -8,7 +8,9 @@ Alle nennenswerten Änderungen an diesem Projekt werden hier dokumentiert.
 
 - **Benachrichtigungs-Einstellungen wirken jetzt wirklich.** „Neue Nachrichten“ (Jede/stündlich/täglich/nie), „Chat-Anfragen“ und „Einladungen“ unter Profil → Benachrichtigungen wurden gespeichert, vom Server aber ignoriert. Jetzt gelten sie für alle Pushes dieser Art. Ein strengeres Intervall über die Glocke einer Organisation geht weiterhin vor; steht sie auf „Jede Nachricht“, gilt die globale Einstellung. Keyword-Alarme, Meldungen und der Eltern-Alarm sind davon nicht betroffen. Nur Server, kein App-Update nötig.
 - **Keyword-Alarme werden nicht mehr verdeckt.** Kam nach einem Keyword-Alarm eine weitere Nachricht im selben Chat, ersetzte deren Benachrichtigung den Alarm auf dem Gerät. Jetzt bleibt jeder Alarm als eigene Benachrichtigung stehen.
-- **Technik: Server für Benachrichtigungen in der Web-App vorbereitet.** Pushes können künftig zusätzlich an Browser gehen (Standard-Web-Push ohne Firebase, `docs/features/web-push.md`). Für Nutzer ändert sich noch nichts; die Web-App bekommt den Schalter dafür in einem späteren Update.
+- **Benachrichtigungen in der Web-App.** Die Web-App meldet neue Nachrichten, Anfragen, Einladungen, Alarme und Schachzüge jetzt auch, wenn sie geschlossen ist. Einschalten über die Karte in der Übersicht oder unter Profil → Benachrichtigungen, getrennt je Gerät. Antippen öffnet den richtigen Chat. Auf iPhone und iPad geht das ab iOS 16.4 und nur mit der App auf dem Home-Bildschirm. Technisch Standard-Web-Push ohne Firebase, Inhalt Ende-zu-Ende verschlüsselt (`docs/features/web-push.md`).
+- **Abmelden gilt nur noch für dieses Gerät.** Bisher beendete jedes Abmelden und jede neue Anmeldung die Sitzungen auf allen Geräten. Neu unter Profil → Datenschutz: „Auf allen Geräten abmelden“, zum Beispiel nach dem Verlust eines Geräts. Das stoppt auch alle Benachrichtigungen.
+- **Schalter „Org-Änderungen“ entfernt.** Dazu gab es nie eine Benachrichtigung.
 
 ## 2026-12-21
 

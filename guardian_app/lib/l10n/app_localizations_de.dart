@@ -443,12 +443,6 @@ class AppLocalizationsDe extends AppLocalizations {
   String get invitationsSubtitle => 'Bei Einladungen in Organisationen';
 
   @override
-  String get orgChanges => 'Org-Änderungen';
-
-  @override
-  String get orgChangesSubtitle => 'Bei Änderungen in meinen Organisationen';
-
-  @override
   String get intervalAlways => 'Jede Nachricht';
 
   @override
@@ -1962,10 +1956,61 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get webInstallHintBody =>
-      'Tippe in Safari auf „Teilen“ (Quadrat mit Pfeil) und dann auf „Zum Home-Bildschirm“. Danach startet Guardian Com wie eine App – im Vollbild und mit eigenem Symbol.';
+      'Tippe in Safari auf „Teilen“ (Quadrat mit Pfeil) und dann auf „Zum Home-Bildschirm“. Danach startet Guardian Com wie eine App – im Vollbild und mit eigenem Symbol. Nur so sind auf iPhone und iPad auch Benachrichtigungen möglich.';
 
   @override
   String get webInstallHintDismiss => 'Verstanden';
+
+  @override
+  String get webPushTitle => 'Benachrichtigungen auf diesem Gerät';
+
+  @override
+  String get webPushOn =>
+      'Eingeschaltet, auch wenn Guardian Com nicht geöffnet ist.';
+
+  @override
+  String get webPushOff =>
+      'Ausgeschaltet. Du siehst Neues erst, wenn du Guardian Com öffnest.';
+
+  @override
+  String get webPushBlocked =>
+      'Benachrichtigungen sind für Guardian Com blockiert. Erlaube sie in den Einstellungen deines Browsers oder Geräts.';
+
+  @override
+  String get webPushNeedsInstall =>
+      'Auf iPhone und iPad geht das nur mit der installierten App: Tippe in Safari auf „Teilen“ (Quadrat mit Pfeil), dann auf „Zum Home-Bildschirm“ und starte Guardian Com von dort.';
+
+  @override
+  String get webPushUnsupported =>
+      'Dieser Browser kann keine Benachrichtigungen anzeigen. iPhone und iPad brauchen mindestens iOS 16.4.';
+
+  @override
+  String get webPushFailed =>
+      'Benachrichtigungen ließen sich nicht einschalten. Prüfe deine Internetverbindung und versuche es noch einmal. Manche Netze, zum Beispiel in Schulen, sperren sie.';
+
+  @override
+  String get webPushHintTitle => 'Keine Nachricht verpassen';
+
+  @override
+  String get webPushHintBody =>
+      'Guardian Com kann dich auf diesem Gerät über neue Nachrichten und Anfragen informieren. Den Text einer Nachricht zeigen wir dabei nicht an.';
+
+  @override
+  String get webPushHintEnable => 'Einschalten';
+
+  @override
+  String get webPushHintLater => 'Später';
+
+  @override
+  String get signOutEverywhere => 'Auf allen Geräten abmelden';
+
+  @override
+  String get signOutEverywhereSubtitle =>
+      'Zum Beispiel, wenn du ein Gerät verloren hast';
+
+  @override
+  String get signOutEverywhereContent =>
+      'Du wirst überall abgemeldet, auch hier. Bis zur nächsten Anmeldung bekommt kein Gerät mehr Benachrichtigungen.';
 
   @override
   String get webInstallPromptBody =>

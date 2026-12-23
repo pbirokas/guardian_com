@@ -7,6 +7,7 @@ import 'package:guardian_app/l10n/app_localizations.dart';
 import '../../../core/appwrite_client.dart';
 import '../../../core/services/auth_service.dart';
 import '../../../core/utils/launch_url.dart';
+import '../../../core/utils/report_errors.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../../organizations/providers/organizations_provider.dart';
 import '../../../core/theme/app_theme.dart';
@@ -81,6 +82,19 @@ class _PrivacyScreenState extends ConsumerState<PrivacyScreen> {
           const Divider(),
           _SectionHeader(l.data),
           ListTile(
+            leading: const Icon(Icons.logout),
+            title: Text(l.signOutEverywhere),
+            subtitle: Text(l.signOutEverywhereSubtitle),
+            trailing: _signOutBusy
+                ? const SizedBox(
+                    width: 20,
+                    height: 20,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : null,
+            onTap: _signOutBusy ? null : () => _signOutEverywhere(l),
+          ),
+          ListTile(
             leading: Icon(Icons.delete_outline, color: context.colors.error),
             title: Text(
               l.deleteAccount,
@@ -99,6 +113,33 @@ class _PrivacyScreenState extends ConsumerState<PrivacyScreen> {
         ],
       ),
     );
+  }
+
+  bool _signOutBusy = false;
+
+  Future<void> _signOutEverywhere(AppLocalizations l) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(l.signOutEverywhere),
+        content: Text(l.signOutEverywhereContent),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text(l.cancel),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(l.signOut),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    setState(() => _signOutBusy = true);
+    await runReportingErrors(
+        context, ref.read(authStateProvider.notifier).signOutEverywhere);
+    if (mounted) setState(() => _signOutBusy = false);
   }
 
   bool _deleteBusy = false;

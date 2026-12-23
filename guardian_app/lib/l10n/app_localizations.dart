@@ -878,18 +878,6 @@ abstract class AppLocalizations {
   /// **'Bei Einladungen in Organisationen'**
   String get invitationsSubtitle;
 
-  /// No description provided for @orgChanges.
-  ///
-  /// In de, this message translates to:
-  /// **'Org-Änderungen'**
-  String get orgChanges;
-
-  /// No description provided for @orgChangesSubtitle.
-  ///
-  /// In de, this message translates to:
-  /// **'Bei Änderungen in meinen Organisationen'**
-  String get orgChangesSubtitle;
-
   /// No description provided for @intervalAlways.
   ///
   /// In de, this message translates to:
@@ -3539,7 +3527,7 @@ abstract class AppLocalizations {
   /// No description provided for @webInstallHintBody.
   ///
   /// In de, this message translates to:
-  /// **'Tippe in Safari auf „Teilen“ (Quadrat mit Pfeil) und dann auf „Zum Home-Bildschirm“. Danach startet Guardian Com wie eine App – im Vollbild und mit eigenem Symbol.'**
+  /// **'Tippe in Safari auf „Teilen“ (Quadrat mit Pfeil) und dann auf „Zum Home-Bildschirm“. Danach startet Guardian Com wie eine App – im Vollbild und mit eigenem Symbol. Nur so sind auf iPhone und iPad auch Benachrichtigungen möglich.'**
   String get webInstallHintBody;
 
   /// No description provided for @webInstallHintDismiss.
@@ -3547,6 +3535,90 @@ abstract class AppLocalizations {
   /// In de, this message translates to:
   /// **'Verstanden'**
   String get webInstallHintDismiss;
+
+  /// No description provided for @webPushTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Benachrichtigungen auf diesem Gerät'**
+  String get webPushTitle;
+
+  /// No description provided for @webPushOn.
+  ///
+  /// In de, this message translates to:
+  /// **'Eingeschaltet, auch wenn Guardian Com nicht geöffnet ist.'**
+  String get webPushOn;
+
+  /// No description provided for @webPushOff.
+  ///
+  /// In de, this message translates to:
+  /// **'Ausgeschaltet. Du siehst Neues erst, wenn du Guardian Com öffnest.'**
+  String get webPushOff;
+
+  /// No description provided for @webPushBlocked.
+  ///
+  /// In de, this message translates to:
+  /// **'Benachrichtigungen sind für Guardian Com blockiert. Erlaube sie in den Einstellungen deines Browsers oder Geräts.'**
+  String get webPushBlocked;
+
+  /// No description provided for @webPushNeedsInstall.
+  ///
+  /// In de, this message translates to:
+  /// **'Auf iPhone und iPad geht das nur mit der installierten App: Tippe in Safari auf „Teilen“ (Quadrat mit Pfeil), dann auf „Zum Home-Bildschirm“ und starte Guardian Com von dort.'**
+  String get webPushNeedsInstall;
+
+  /// No description provided for @webPushUnsupported.
+  ///
+  /// In de, this message translates to:
+  /// **'Dieser Browser kann keine Benachrichtigungen anzeigen. iPhone und iPad brauchen mindestens iOS 16.4.'**
+  String get webPushUnsupported;
+
+  /// No description provided for @webPushFailed.
+  ///
+  /// In de, this message translates to:
+  /// **'Benachrichtigungen ließen sich nicht einschalten. Prüfe deine Internetverbindung und versuche es noch einmal. Manche Netze, zum Beispiel in Schulen, sperren sie.'**
+  String get webPushFailed;
+
+  /// No description provided for @webPushHintTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Keine Nachricht verpassen'**
+  String get webPushHintTitle;
+
+  /// No description provided for @webPushHintBody.
+  ///
+  /// In de, this message translates to:
+  /// **'Guardian Com kann dich auf diesem Gerät über neue Nachrichten und Anfragen informieren. Den Text einer Nachricht zeigen wir dabei nicht an.'**
+  String get webPushHintBody;
+
+  /// No description provided for @webPushHintEnable.
+  ///
+  /// In de, this message translates to:
+  /// **'Einschalten'**
+  String get webPushHintEnable;
+
+  /// No description provided for @webPushHintLater.
+  ///
+  /// In de, this message translates to:
+  /// **'Später'**
+  String get webPushHintLater;
+
+  /// No description provided for @signOutEverywhere.
+  ///
+  /// In de, this message translates to:
+  /// **'Auf allen Geräten abmelden'**
+  String get signOutEverywhere;
+
+  /// No description provided for @signOutEverywhereSubtitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Zum Beispiel, wenn du ein Gerät verloren hast'**
+  String get signOutEverywhereSubtitle;
+
+  /// No description provided for @signOutEverywhereContent.
+  ///
+  /// In de, this message translates to:
+  /// **'Du wirst überall abgemeldet, auch hier. Bis zur nächsten Anmeldung bekommt kein Gerät mehr Benachrichtigungen.'**
+  String get signOutEverywhereContent;
 
   /// No description provided for @webInstallPromptBody.
   ///

@@ -441,12 +441,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get invitationsSubtitle => 'When invited to organizations';
 
   @override
-  String get orgChanges => 'Org changes';
-
-  @override
-  String get orgChangesSubtitle => 'When changes occur in my organizations';
-
-  @override
   String get intervalAlways => 'Every message';
 
   @override
@@ -1953,10 +1947,60 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get webInstallHintBody =>
-      'In Safari, tap “Share” (the square with an arrow), then “Add to Home Screen”. Guardian Com will then open like an app – full screen and with its own icon.';
+      'In Safari, tap “Share” (the square with an arrow), then “Add to Home Screen”. Guardian Com will then open like an app – full screen and with its own icon. On iPhone and iPad, this is also the only way to get notifications.';
 
   @override
   String get webInstallHintDismiss => 'Got it';
+
+  @override
+  String get webPushTitle => 'Notifications on this device';
+
+  @override
+  String get webPushOn => 'On, even when Guardian Com is not open.';
+
+  @override
+  String get webPushOff =>
+      'Off. You will only see what is new when you open Guardian Com.';
+
+  @override
+  String get webPushBlocked =>
+      'Notifications are blocked for Guardian Com. Allow them in your browser or device settings.';
+
+  @override
+  String get webPushNeedsInstall =>
+      'On iPhone and iPad, this only works with the installed app: in Safari, tap “Share” (the square with an arrow), then “Add to Home Screen”, and open Guardian Com from there.';
+
+  @override
+  String get webPushUnsupported =>
+      'This browser cannot show notifications. iPhone and iPad need iOS 16.4 or later.';
+
+  @override
+  String get webPushFailed =>
+      'Notifications could not be turned on. Check your internet connection and try again. Some networks, for example at schools, block them.';
+
+  @override
+  String get webPushHintTitle => 'Don\'t miss a message';
+
+  @override
+  String get webPushHintBody =>
+      'Guardian Com can notify you on this device about new messages and requests. The text of a message is never shown.';
+
+  @override
+  String get webPushHintEnable => 'Turn on';
+
+  @override
+  String get webPushHintLater => 'Later';
+
+  @override
+  String get signOutEverywhere => 'Sign out on all devices';
+
+  @override
+  String get signOutEverywhereSubtitle =>
+      'For example, if you have lost a device';
+
+  @override
+  String get signOutEverywhereContent =>
+      'You will be signed out everywhere, including here. No device will get notifications until you sign in again.';
 
   @override
   String get webInstallPromptBody =>

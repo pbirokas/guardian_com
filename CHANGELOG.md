@@ -7,6 +7,8 @@ Alle nennenswerten Änderungen an diesem Projekt werden hier dokumentiert.
 ## 2026-12-23
 
 - **Benachrichtigungs-Einstellungen wirken jetzt wirklich.** „Neue Nachrichten“ (Jede/stündlich/täglich/nie), „Chat-Anfragen“ und „Einladungen“ unter Profil → Benachrichtigungen wurden gespeichert, vom Server aber ignoriert. Jetzt gelten sie für alle Pushes dieser Art. Ein strengeres Intervall über die Glocke einer Organisation geht weiterhin vor; steht sie auf „Jede Nachricht“, gilt die globale Einstellung. Keyword-Alarme, Meldungen und der Eltern-Alarm sind davon nicht betroffen. Nur Server, kein App-Update nötig.
+- **Keyword-Alarme werden nicht mehr verdeckt.** Kam nach einem Keyword-Alarm eine weitere Nachricht im selben Chat, ersetzte deren Benachrichtigung den Alarm auf dem Gerät. Jetzt bleibt jeder Alarm als eigene Benachrichtigung stehen.
+- **Technik: Server für Benachrichtigungen in der Web-App vorbereitet.** Pushes können künftig zusätzlich an Browser gehen (Standard-Web-Push ohne Firebase, `docs/features/web-push.md`). Für Nutzer ändert sich noch nichts; die Web-App bekommt den Schalter dafür in einem späteren Update.
 
 ## 2026-12-21
 

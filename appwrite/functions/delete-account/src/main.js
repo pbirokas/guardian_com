@@ -46,7 +46,7 @@
  *  - Audit-Log, Meldungen, Einladungen, Pinnwand: Name → „Gelöschter Nutzer“,
  *    gemeldeter Nachrichtentext geleert.
  *  - Schachpartien (nur 1:1-Chats): mit dem Chat gelöscht, Reste per Spieler-UID.
- *  - read_receipts, scheduled_messages, claim_requests, offene Einladungen an
+ *  - read_receipts, push_subscriptions (Web-Push-Abos), scheduled_messages, claim_requests, offene Einladungen an
  *    die eigene E-Mail, Eltern-Zustimmungen: gelöscht bzw. UID entfernt.
  *  - Eltern-Kind-Verknüpfungen: UID aus verifiedChildUids der Eltern bzw.
  *    verifiedParentUids der Kinder entfernt (relevant beim Löschen durch Eltern).
@@ -75,6 +75,7 @@ const COL = {
   reports: 'reports',
   claims: 'claim_requests',
   chess: 'chess_games',
+  push: 'push_subscriptions',
 };
 
 /** Muss zu `kDeletedUserName` in guardian_app/lib/core/models/message.dart passen. */
@@ -340,6 +341,7 @@ async function deleteEverything(ctx, uid, user) {
   });
   await deleteAll(ctx, COL.polls, [Query.equal('createdBy', uid)]);
   await deleteAll(ctx, COL.receipts, [Query.equal('uid', uid)]);
+  await deleteAll(ctx, COL.push, [Query.equal('uid', uid)]);
   await deleteAll(ctx, COL.scheduled, [Query.equal('senderUid', uid)]);
   await deleteAll(ctx, COL.chess, [Query.equal('whiteUid', uid)]);
   await deleteAll(ctx, COL.chess, [Query.equal('blackUid', uid)]);

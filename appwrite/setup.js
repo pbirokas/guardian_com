@@ -501,6 +501,21 @@ async function setupChessGames() {
   await idx('chess_games', 'lastMoveAt_idx',  'key', ['lastMoveAt'], ['DESC']);
 }
 
+async function setupPushSubscriptions() {
+  // Web Push: ein Doc je Browser (docs/features/web-push.md). Bewusst ohne
+  // Collection- und Doc-Rechte — Endpunkt und Schlüssel erlauben, das Gerät zu
+  // adressieren. Angelegt/gelöscht nur über self-service (add/removeWebPush),
+  // gelesen von sendToUsers. Doc-ID = Hash des Endpunkts → ein Browser gehört
+  // immer nur zu einem Konto.
+  await createCollection('push_subscriptions', 'PushSubscriptions', []);
+  await str('push_subscriptions', 'uid',      36,   true);
+  await str('push_subscriptions', 'endpoint', 1024, true);
+  await str('push_subscriptions', 'p256dh',   128,  true);
+  await str('push_subscriptions', 'auth',     64,   true);
+  await dt('push_subscriptions',  'lastSeenAt', true); // letzter App-Start in diesem Browser
+  await idx('push_subscriptions', 'uid_idx', 'key', ['uid']);
+}
+
 async function setupAppConfig() {
   // Versions-Manifest für die In-App-Update-Prüfung. Öffentlich lesbar (Role.any),
   // damit die Prüfung schon vor dem Login/am Login-Screen greift. Enthält nur
@@ -588,6 +603,7 @@ async function main() {
   await setupAuditLog();
   await setupReadReceipts();
   await setupChessGames();
+  await setupPushSubscriptions();
   await setupAppConfig();
   await setupMediaBucket();
 

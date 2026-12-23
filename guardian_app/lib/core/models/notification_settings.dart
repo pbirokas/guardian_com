@@ -16,6 +16,8 @@ class NotificationSettings {
   final MessageAlertInterval newMessagesInterval;
   final bool chatRequests;
   final bool memberInvites;
+  /// Ohne Schalter in der App: Es gibt keinen Push dazu. Bleibt im Modell,
+  /// damit ein gespeicherter Wert beim Speichern nicht verloren geht.
   final bool orgUpdates;
 
   /// Push bei gegnerischen Schachzügen (liest `chess-action`).

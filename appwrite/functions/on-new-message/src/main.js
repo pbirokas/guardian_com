@@ -1,6 +1,7 @@
 ﻿const crypto = require('crypto');
 const { Client, TablesDB, Storage, Query } = require('node-appwrite');
 const { sendToUsers } = require('./fcm');
+const { messageInterval } = require('./notification-settings');
 const { systemMessageSignature, hasValidSystemSignature } = require('./system-sig');
 
 const DB_ID = 'guardian';
@@ -72,6 +73,9 @@ async function sendKeywordAlert(db, { message, convId, chatTitle, keyword, alert
       { convId, chatTitle, keyword },
       log,
       error,
+      // Eigenes Tag je Nachricht, nicht die convId: sonst ersetzt der nächste
+      // Push aus demselben Chat den Alarm auf dem Gerät.
+      { tag: `keyword_${message.$id}` },
     );
   }
   await db.updateRow(DB_ID, 'chat_messages', message.$id, {
@@ -330,19 +334,16 @@ module.exports = async ({ req, res, log, error }) => {
   const notifBody = buildNotifBody(message, senderName);
 
   // ── Block 1: Standard-Nachrichten-Benachrichtigungen ─────────────────────────
-  const tokensToNotify = [];
+  const uidsToNotify = [];
   const cooldownUpdateUids = [];
 
   for (const uid of recipientUids) {
     const memberData = memberMap[uid];
     const userData = userMap[uid];
-    if (!userData?.fcmToken) continue;
+    if (!userData) continue;
     if (memberData?.notificationsEnabled === false) continue;
 
-    const interval =
-      memberData?.messageAlertInterval ??
-      userData?.notificationSettings?.newMessagesInterval ??
-      'always';
+    const interval = messageInterval(memberData, userData);
     if (interval === 'never') continue;
 
     if (interval !== 'always' && memberData) {
@@ -355,19 +356,23 @@ module.exports = async ({ req, res, log, error }) => {
       }
     }
 
-    tokensToNotify.push(uid);
+    uidsToNotify.push(uid);
     if (interval !== 'always' && orgId && memberData) cooldownUpdateUids.push(uid);
   }
 
-  if (tokensToNotify.length > 0) {
-    await sendToUsers(db, tokensToNotify, notifTitle, notifBody, { convId, chatTitle }, log, error);
-    log(`Block1: sent ${tokensToNotify.length} message notification(s)`);
+  // Ob jemand überhaupt ein Gerät hat (App oder Web-App), weiß erst sendToUsers.
+  let reached = new Set();
+  if (uidsToNotify.length > 0) {
+    reached = await sendToUsers(db, uidsToNotify, notifTitle, notifBody, { convId, chatTitle }, log, error, { tag: convId });
+    log(`Block1: reached ${reached.size} of ${uidsToNotify.length} recipient(s)`);
   }
 
-  // Cooldown-Timestamps persistieren
-  if (cooldownUpdateUids.length > 0) {
+  // Cooldown-Timestamps persistieren — nur wo ein Push ankam: Ohne Gerät ist
+  // nichts „verbraucht“, und es spart Schreibzugriffe.
+  const cooldownReached = cooldownUpdateUids.filter((uid) => reached.has(uid));
+  if (cooldownReached.length > 0) {
     await Promise.all(
-      cooldownUpdateUids.map(async (uid) => {
+      cooldownReached.map(async (uid) => {
         const memberId = `${orgId}_${uid}`;
         const memberData = memberMap[uid];
         const lastAlertMap = memberData?.lastMessageAlertAtJson
@@ -439,6 +444,7 @@ module.exports = async ({ req, res, log, error }) => {
             { convId, chatTitle },
             log,
             error,
+            { tag: convId },
           );
           const guardianMemberId = `${orgId}_${guardianUid}`;
           lastAlertMap[childUid] = new Date().toISOString();

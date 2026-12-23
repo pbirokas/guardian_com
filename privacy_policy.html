@@ -122,11 +122,15 @@
 
 <h3>3.6 Technische Daten</h3>
 <ul>
-  <li>FCM-Token (für Push-Benachrichtigungen)</li>
+  <li>FCM-Token (für Push-Benachrichtigungen der Android-App)</li>
+  <li>Nur wenn du in der Web-App Benachrichtigungen einschaltest: die Push-Adresse
+      deines Browsers mit den zugehörigen Schlüsseln und der Zeitpunkt der letzten
+      Nutzung, je Gerät (höchstens 10 Geräte)</li>
   <li>Absturzberichte inkl. anonymisierter Gerätedaten (via Firebase Crashlytics, nur Android-App)</li>
   <li>Bei Nutzung im Browser (Web-App unter app.guardian-com.de): ein Sitzungs-Cookie
       für die Anmeldung sowie lokal im Browser gespeicherte Einstellungen
-      (z. B. ob der Installationshinweis ausgeblendet wurde)</li>
+      (z. B. ob der Installationshinweis ausgeblendet wurde oder welches Konto
+      hier Benachrichtigungen eingeschaltet hat)</li>
   <li>Zeitstempel (Nachrichtenversand, Beitritt zu Organisationen)</li>
 </ul>
 
@@ -227,6 +231,15 @@
     <td>policies.google.com/privacy</td>
   </tr>
   <tr>
+    <td>Push-Dienst deines Browsers: Google (Chrome u. a.), Apple (Safari, iPhone/iPad),
+        Mozilla (Firefox) oder Microsoft (Edge)</td>
+    <td>Benachrichtigungen der Web-App, nur wenn du sie einschaltest. Welcher Dienst
+        genutzt wird, legt dein Browser fest. Der Inhalt ist Ende-zu-Ende verschlüsselt:
+        Der Dienst sieht Push-Adresse, Zeitpunkt und Größe, nicht aber Absender und Text.
+        Die Anbieter können Daten in den USA verarbeiten.</td>
+    <td>policies.google.com/privacy, apple.com/privacy, mozilla.org/privacy, privacy.microsoft.com</td>
+  </tr>
+  <tr>
     <td>Firebase Crashlytics (Google)</td>
     <td>Absturz- und Fehlerberichte (nur Android)</td>
     <td>policies.google.com/privacy</td>
@@ -258,6 +271,11 @@
     Gruppenbild (mehr) gehören, löschen wir ebenfalls.
   </li>
   <li>
+    <strong>Push-Adressen der Web-App</strong> löschen wir, wenn du Benachrichtigungen
+    ausschaltest, dich abmeldest oder dein Konto löschst, sowie sobald der Push-Dienst
+    die Adresse als ungültig meldet.
+  </li>
+  <li>
     <strong>Absturzberichte (Crashlytics)</strong> werden von Google für
     90 Tage gespeichert.
   </li>
@@ -278,7 +296,7 @@
   <li><strong>Einschränkung</strong> (Art. 18) – Verarbeitung einschränken</li>
   <li><strong>Datenübertragbarkeit</strong> (Art. 20) – Daten in maschinenlesbarem Format erhalten</li>
   <li><strong>Widerspruch</strong> (Art. 21) – Gegen Verarbeitung auf Basis berechtigter Interessen</li>
-  <li><strong>Widerruf der Einwilligung</strong> – Z. B. Push-Benachrichtigungen jederzeit über die Geräteeinstellungen deaktivieren</li>
+  <li><strong>Widerruf der Einwilligung</strong> – Z. B. Push-Benachrichtigungen jederzeit über die Geräteeinstellungen deaktivieren, in der Web-App unter Profil → Benachrichtigungen</li>
 </ul>
 <p>
   Zur Ausübung dieser Rechte wende dich an:
@@ -322,7 +340,7 @@
 <ul>
   <li><strong>Gelöscht:</strong> dein Profil (Name, E-Mail-Adresse, Profilbild),
       Anmeldekonto und Sitzungen, Mitgliedschaften und Rollen, Einstellungen und
-      Geräte-Token für Push-Benachrichtigungen, Lesebestätigungen, geplante
+      Geräte-Token und Push-Adressen für Benachrichtigungen, Lesebestätigungen, geplante
       Nachrichten, Eltern-Kind-Verknüpfungen und -anfragen und offene
       Einladungen an deine E-Mail-Adresse.</li>
   <li><strong>1:1-Chats</strong> werden vollständig gelöscht, einschließlich

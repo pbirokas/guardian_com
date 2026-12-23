@@ -57,7 +57,7 @@ const pushes = [];
 class Functions { async createExecution(id, body, async) { executions.push({ id, body: JSON.parse(body), async }); return {}; } }
 const fake = { Functions, Storage, Client, Databases, TablesDB, Teams, Users, Query, Role, Permission, ID };
 const origLoad = Module._load;
-Module._load = function (req, ...rest) { if (req === 'node-appwrite') return fake; if (req === 'nodemailer') return {}; if (req === './fcm') return { sendToUsers: async (_db, uids, title, body, data) => { pushes.push({ uids, title, body, data }); } }; return origLoad.call(this, req, ...rest); };
+Module._load = function (req, ...rest) { if (req === 'node-appwrite') return fake; if (req === 'nodemailer') return {}; if (req === './fcm') return { sendToUsers: async (_db, uids, title, body, data, _log, _error, { tag } = {}) => { pushes.push({ uids, title, body, data, tag }); return new Set(uids); } }; return origLoad.call(this, req, ...rest); };
 
 const load = (n) => require(path.join(FN, n, 'src', 'main.js'));
 const call = async (fn, caller, body, event) => {
@@ -1408,6 +1408,7 @@ const call = async (fn, caller, body, event) => {
     store.chat_messages.kw1.text = 'eine Bombe'; store.chat_messages.kw1.editedAt = new Date().toISOString();
     await call(onm254, null, { ...store.chat_messages.kw1 }, 'x.update');
     assert.equal(kwPushes().length, 1, 'bearbeitete Nachricht mit Keyword alarmiert');
+    assert.equal(kwPushes()[0].tag, 'keyword_kw1', 'Alarm wird nicht vom nächsten Chat-Push ersetzt');
     assert.ok(kwPushes()[0].uids.includes('A') && !kwPushes()[0].uids.includes('F'), 'Aufsicht ohne Absender');
     assert.equal(store.chat_messages.kw1.keywordSig?.length, 64);
     // Reaktion bzw. Signatur-Update → kein zweiter Alarm
@@ -1462,9 +1463,19 @@ const call = async (fn, caller, body, event) => {
   // Globale Benachrichtigungs-Schalter (notificationSettingsJson) wirken serverseitig
   {
     const fs = require('fs');
-    const helper = fs.readFileSync(path.join(FN, '_shared', 'notification-settings.js'), 'utf8');
-    for (const fn of ['on-new-message', 'on-new-conversation-request', 'on-new-invitation', 'on-child-org-invite', 'on-parent-consent']) {
-      assert.equal(fs.readFileSync(path.join(FN, fn, 'src', 'notification-settings.js'), 'utf8'), helper, `${fn}: Kopie weicht von _shared ab`);
+    // Kopien aus _shared (fcm, web-push, notification-settings, system-sig) müssen gleich sein
+    const read = (...p) => fs.readFileSync(path.join(FN, ...p), 'utf8').replace(/\r\n/g, '\n');
+    const functionIds = fs.readdirSync(FN).filter((fn) => fn !== '_shared' && fs.existsSync(path.join(FN, fn, 'src')));
+    for (const file of fs.readdirSync(path.join(FN, '_shared'))) {
+      const users = functionIds.filter((fn) => fs.existsSync(path.join(FN, fn, 'src', file)));
+      assert.ok(users.length > 0, `_shared/${file} wird nicht benutzt`);
+      for (const fn of users) assert.ok(read(fn, 'src', file) === read('_shared', file), `${fn}/src/${file} weicht von _shared ab`);
+    }
+    // fcm.js lädt web-push.js; beide Pakete müssen in der package.json stehen
+    for (const fn of functionIds.filter((f) => fs.existsSync(path.join(FN, f, 'src', 'fcm.js')))) {
+      assert.ok(fs.existsSync(path.join(FN, fn, 'src', 'web-push.js')), `${fn}: web-push.js fehlt`);
+      // 4.x zieht Pakete für Node ≥ 20 nach, die Functions laufen auf Node 16
+      assert.equal(JSON.parse(read(fn, 'package.json')).dependencies['web-push'], '3.6.7', `${fn}: web-push-Version`);
     }
 
     const settings = (uid, s) => { store.users[uid] = { $id: uid, displayName: uid, email: `${uid}@x.de`, fcmToken: `t-${uid}`, notificationSettingsJson: typeof s === 'string' ? s : s && JSON.stringify(s) }; };
@@ -1533,6 +1544,8 @@ const call = async (fn, caller, body, event) => {
     console.log('Globale Benachrichtigungs-Schalter OK');
   }
 
+  await webPushTests();
+
   tablesDbGuard();
   await sdkContract();
 })().catch((e) => { console.error('FAIL', e); process.exit(1); });
@@ -1554,6 +1567,158 @@ const TABLESDB_FUNCTIONS = [
   // Welle 5
   'admin-member-action', 'delete-account',
 ];
+
+// Web Push (docs/features/web-push.md): An-/Abmelden, Versand, Kontolöschung.
+// `web-push`, `google-auth-library` und die FCM-Verbindung sind ersetzt.
+async function webPushTests() {
+  const crypto = require('crypto');
+  const https = require('https');
+  const { EventEmitter } = require('events');
+  const ss = load('self-service');
+  const browser = (endpoint) => {
+    const ecdh = crypto.createECDH('prime256v1'); ecdh.generateKeys();
+    return { endpoint, keys: { p256dh: ecdh.getPublicKey().toString('base64url'), auth: crypto.randomBytes(16).toString('base64url') } };
+  };
+  const rows = () => Object.values(store.push_subscriptions ?? {});
+  const add = (uid, subscription, vapidKey = 'pub') => call(ss, uid, { action: 'addWebPush', subscription, vapidKey });
+  const APPLE = 'https://web.push.apple.com/';
+  store.push_subscriptions = {};
+
+  // Schlüssel fehlt auf dem Server bzw. passt nicht → ablehnen
+  delete process.env.VAPID_PUBLIC_KEY; delete process.env.VAPID_PRIVATE_KEY;
+  assert.equal((await add('W1', browser(`${APPLE}a`), undefined)).s, 409);
+  process.env.VAPID_PUBLIC_KEY = 'pub';
+  assert.equal((await add('W1', browser(`${APPLE}a`), 'alt')).s, 409);
+
+  // Nur echte Push-Dienste, gültige Schlüssel
+  for (const endpoint of ['http://web.push.apple.com/a', 'https://evil.example/a', 'https://web.push.apple.com.evil.example/a',
+    'https://evilpush.apple.com/a', 'https://localhost/a', 'https://169.254.169.254/latest', 'https://fcm.googleapis.com:8443/a',
+    'https://user:pw@fcm.googleapis.com/a', 'https://notify.windows.com.evil.example/', `${APPLE}${'x'.repeat(1100)}`, 'kein url', '', null, 5, {}]) {
+    assert.equal((await add('W1', browser(endpoint))).s, 400, String(endpoint));
+  }
+  const ok = browser(`${APPLE}a`);
+  for (const keys of [undefined, {}, { ...ok.keys, auth: 'AAAA' }, { ...ok.keys, p256dh: ok.keys.auth }, { ...ok.keys, p256dh: Buffer.alloc(65, 4).toString('base64url') }]) {
+    assert.equal((await add('W1', { endpoint: ok.endpoint, keys })).s, 400);
+  }
+  for (const s of [undefined, null, 'x', 5]) assert.equal((await add('W1', s)).s, 400);
+  assert.equal(rows().length, 0);
+
+  // Anmelden, wiederholt anmelden, Browser wechselt das Konto
+  for (const e of [`${APPLE}a`, 'https://fcm.googleapis.com/fcm/send/x', 'https://updates.push.services.mozilla.com/wpush/v2/x', 'https://wns2-db5p.notify.windows.com/w/?token=x']) {
+    assert.equal((await add('W1', browser(e))).s, 200, e);
+  }
+  assert.equal((await add('W1', ok)).s, 200);
+  assert.equal(rows().length, 4, 'gleicher Browser → keine zweite Zeile');
+  assert.ok(rows().every((r) => r.$permissions.length === 0 && r.$id.length === 36));
+  assert.equal((await add('W2', ok)).s, 200);
+  assert.deepEqual(rows().filter((r) => r.endpoint === ok.endpoint).map((r) => r.uid), ['W2']);
+  // Abmelden: nur eigene, unbekannte sind kein Fehler
+  assert.equal((await call(ss, 'W1', { action: 'removeWebPush', endpoint: ok.endpoint })).s, 200);
+  assert.equal(rows().length, 4, 'fremdes Abo bleibt');
+  assert.equal((await call(ss, 'W2', { action: 'removeWebPush', endpoint: ok.endpoint })).s, 200);
+  assert.equal((await call(ss, 'W2', { action: 'removeWebPush', endpoint: ok.endpoint })).s, 200);
+  assert.equal((await call(ss, 'W2', { action: 'removeWebPush' })).s, 400);
+  assert.equal(rows().length, 3);
+  // Höchstens 10 Geräte: das am längsten unbenutzte fällt weg
+  for (let i = 0; i < 10; i++) {
+    await add('W3', browser(`${APPLE}w3-${i}`));
+    rows().find((r) => r.endpoint.endsWith(`w3-${i}`)).lastSeenAt = new Date(2026, 0, i === 4 ? 1 : i + 2).toISOString();
+  }
+  await add('W3', browser(`${APPLE}w3-neu`));
+  const w3 = rows().filter((r) => r.uid === 'W3').map((r) => r.endpoint);
+  assert.equal(w3.length, 10); assert.ok(!w3.includes(`${APPLE}w3-4`) && w3.includes(`${APPLE}w3-neu`));
+
+  // ── Versand über das echte sendToUsers ──
+  const sent = []; const fcmSent = []; const errors = [];
+  let answer = () => ({ statusCode: 201 });
+  const prevLoad = Module._load;
+  Module._load = function (req, ...rest) {
+    if (req === 'web-push') return { sendNotification: async (s, payload, options) => {
+      sent.push({ s, payload: JSON.parse(payload), options });
+      const r = answer(s); if (r.statusCode >= 300) throw Object.assign(new Error('x'), r); return r; } };
+    if (req === 'google-auth-library') return { GoogleAuth: class { async getAccessToken() { return 'at'; } } };
+    return prevLoad.call(this, req, ...rest);
+  };
+  const realRequest = https.request;
+  https.request = (_o, cb) => {
+    const rq = new EventEmitter();
+    rq.write = (p) => fcmSent.push(JSON.parse(p).message);
+    rq.end = () => { const rs = new EventEmitter(); rs.statusCode = 200; cb(rs); rs.emit('data', '{}'); rs.emit('end'); };
+    return rq;
+  };
+  try {
+    process.env.FCM_SERVICE_ACCOUNT_B64 = Buffer.from('{}').toString('base64'); process.env.FCM_PROJECT_ID = 'p';
+    const { sendToUsers } = require(path.join(FN, 'on-new-message', 'src', 'fcm.js'));
+    const { targetPath, buildPayload } = require(path.join(FN, 'on-new-message', 'src', 'web-push.js'));
+    const db = new TablesDB();
+    const push = async (uids, data = {}, opts) => { sent.length = 0; fcmSent.length = 0; errors.length = 0; return sendToUsers(db, uids, 'T', 'B', data, () => {}, (m) => errors.push(m), opts); };
+    store.push_subscriptions = {};
+    store.users.V1 = { $id: 'V1', fcmToken: 'tok1' }; store.users.V2 = { $id: 'V2' }; store.users.V3 = { $id: 'V3' };
+    await add('V1', browser(`${APPLE}v1`)); await add('V2', browser(`${APPLE}v2a`)); await add('V2', browser(`${APPLE}v2b`));
+
+    // Ohne privaten Schlüssel: nur Android, kein Fehler
+    assert.deepEqual([...await push(['V1', 'V2'])], ['V1']);
+    assert.equal(sent.length, 0); assert.equal(fcmSent.length, 1); assert.deepEqual(errors, []);
+    process.env.VAPID_PRIVATE_KEY = 'priv';
+
+    // Alle Geräte aller Nutzer, ohne Gerät nicht „erreicht“
+    let reached = await push(['V1', 'V2', 'V3'], { convId: 'c1', chatTitle: 'x' }, { tag: 'c1' });
+    assert.deepEqual([...reached].sort(), ['V1', 'V2']);
+    assert.equal(sent.length, 3); assert.equal(fcmSent.length, 1);
+    assert.deepEqual(fcmSent[0].android.notification, { channel_id: 'guardian_messages', tag: 'c1' });
+    const { payload, options, s } = sent[0];
+    assert.equal(payload.web_push, 8030);
+    assert.equal(payload.notification.navigate, 'https://app.guardian-com.de/?open=%2Fchat%2Fc1');
+    assert.equal(payload.notification.tag, 'c1'); assert.equal(payload.notification.data.path, '/chat/c1');
+    assert.ok(s.keys.p256dh && s.keys.auth); assert.match(options.topic, /^[A-Za-z0-9_-]{32}$/);
+    assert.equal(options.vapidDetails.subject, 'https://app.guardian-com.de'); assert.ok(options.timeout > 0);
+    // Ohne Tag: Android-Nutzlast wie bisher, kein Topic
+    await push(['V1']);
+    assert.deepEqual(fcmSent[0].android.notification, { channel_id: 'guardian_messages' });
+    assert.ok(!('topic' in sent[0].options) && !('tag' in sent[0].payload.notification));
+
+    // Abgelaufen (404/410) → Zeile weg; andere Fehler → Zeile bleibt, Endpunkt nie im Log
+    answer = (x) => ({ statusCode: x.endpoint.endsWith('v2a') ? 410 : x.endpoint.endsWith('v2b') ? 500 : 201 });
+    reached = await push(['V1', 'V2']);
+    assert.deepEqual([...reached], ['V1']);
+    assert.deepEqual(rows().map((r) => r.endpoint).sort(), [`${APPLE}v1`, `${APPLE}v2b`]);
+    assert.equal(errors.length, 1); assert.ok(!errors[0].includes('apple.com'));
+    // Datenbankfehler (z. B. Tabelle fehlt noch) stört Android nicht
+    const broken = Object.create(db); broken.listRows = async () => { throw new Error('table_not_found'); };
+    fcmSent.length = 0;
+    assert.deepEqual([...await sendToUsers(broken, ['V1'], 'T', 'B', {}, () => {}, () => {})], ['V1']);
+    assert.equal(fcmSent.length, 1);
+    assert.equal((await sendToUsers(db, [], 'T', 'B', {})).size, 0);
+
+    // Ziele beim Tippen
+    for (const [data, want] of [[{ type: 'new_announcement', orgId: 'o' }, '/org/o'], [{ type: 'chess', gameId: 'g', convId: 'c' }, '/chess/g'],
+      [{ type: 'claim_request' }, '/relationships'], [{ type: 'org_invite_consent' }, '/relationships'], [{ convId: 'c' }, '/chat/c'],
+      [{ convId: '' }, '/organizations'], [undefined, '/organizations'], [{ convId: '../x?y' }, '/chat/..%2Fx%3Fy']]) assert.equal(targetPath(data), want);
+    // Push-Dienste nehmen höchstens 4096 Byte an
+    assert.ok(Buffer.byteLength(buildPayload('👶'.repeat(500), '👶'.repeat(2000), { convId: 'c'.repeat(36) }, 'c'.repeat(36))) < 3000);
+  } finally {
+    Module._load = prevLoad; https.request = realRequest;
+    for (const k of ['VAPID_PUBLIC_KEY', 'VAPID_PRIVATE_KEY', 'FCM_SERVICE_ACCOUNT_B64', 'FCM_PROJECT_ID']) delete process.env[k];
+  }
+
+  // on-new-message: Nutzer ohne fcmToken (reine Web-Nutzer) sind Empfänger
+  store.users.V2.displayName = 'V2'; store.users.V3.displayName = 'V3';
+  for (const u of ['V2', 'V3']) store.members[`ns_${u}`] = { $id: `ns_${u}`, orgId: 'ns', uid: u, role: 'member', status: 'active', messageAlertInterval: 'hourly' };
+  store.conversations.wpc = { $id: 'wpc', orgId: 'ns', status: 'approved', participantUids: ['nsSender', 'V2'] };
+  pushes.length = 0;
+  await call(load('on-new-message'), null, { $id: 'wpm', convId: 'wpc', senderUid: 'nsSender', text: 'hi', type: 'user',
+    $permissions: ['read("team:wpc")', 'update("user:nsSender")'] }, 'x.create');
+  assert.deepEqual(pushes[0]?.uids, ['V2']);
+  assert.equal(pushes[0].tag, 'wpc', 'Pushes eines Chats ersetzen sich');
+  assert.ok(JSON.parse(store.members.ns_V2.lastMessageAlertAtJson).wpc, 'Abkühlzeit gemerkt');
+
+  // Kontolöschung entfernt die Abos des Nutzers, nicht die anderer
+  store.push_subscriptions = { p1: { $id: 'p1', uid: 'WD' }, p2: { $id: 'p2', uid: 'V1' } };
+  store.users.WD = { $id: 'WD', displayName: 'WD', email: 'wd@x.de', deletionStatus: 'deleting' };
+  await call(load('delete-account'), undefined, { action: 'run', uid: 'WD' });
+  assert.equal(store.users.WD, undefined); assert.deepEqual(Object.keys(store.push_subscriptions), ['p2']);
+  console.log('Web Push (Anmelden, Versand, Kontolöschung) OK');
+}
 
 function tablesDbGuard() {
   const fs = require('fs');

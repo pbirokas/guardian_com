@@ -100,6 +100,8 @@ const TARGET = {
   read_receipts: { name: 'ReadReceipts', permissions: [] },
   // Schach: Doc-ACL read user(white/black), geschrieben nur von chess-action.
   chess_games: { name: 'ChessGames', permissions: [] },
+  // Web Push: weder Collection- noch Doc-Rechte, nur self-service schreibt.
+  push_subscriptions: { name: 'PushSubscriptions', permissions: [] },
   // ── Phase 2a (Notfall, Release-Review 182) ──────────────────────────────
   // Einladungen legt nur noch admin-member-action/inviteByEmail an (App ≥ 167
   // = minVersionCode); lesen: Einladender + Guardians per Doc-ACL
@@ -193,6 +195,7 @@ const LEGACY_BEFORE = {
   audit_log:           [R, C, D],
   read_receipts:       [R],
   chess_games:         [], // neu angelegt ohne Collection-Rechte — kein Rollback-Ziel
+  push_subscriptions:  [], // dito
 };
 
 function samePerms(a, b) {

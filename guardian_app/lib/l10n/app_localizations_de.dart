@@ -514,14 +514,14 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get keywordsHelpBody =>
-      'Wozu dienen Schlüsselwörter?\nGuardians und Moderatoren werden benachrichtigt, sobald eines dieser Wörter in einem Chat-Nachricht erscheint. So lassen sich sensible Themen oder Risikobegriffe frühzeitig erkennen.\n\nWörter hinzufügen\nGib ein Wort in das Textfeld ein und tippe auf \'+\' oder drücke Enter. Gross-/Kleinschreibung wird ignoriert – alles wird in Kleinbuchstaben gespeichert.\n\nWörter entfernen\nTippe auf das \'×\'-Symbol auf einem Chip.\n\nCSV-Import / Export\n• Import (Pfeil nach oben): Lade eine Textdatei mit einem Wort pro Zeile oder kommagetrennt.\n• Export (Pfeil nach unten): Speichere alle Wörter als CSV-Datei.\n\nÄnderungen werden erst nach \'Speichern\' übernommen.';
+      'Wozu dienen Schlüsselwörter?\nAdmins und Moderatoren werden benachrichtigt, sobald eines dieser Wörter in einer Chat-Nachricht erscheint. So lassen sich sensible Themen oder Risikobegriffe frühzeitig erkennen.\n\nWörter hinzufügen\nGib ein Wort in das Textfeld ein und tippe auf \'+\' oder drücke Enter. Gross-/Kleinschreibung wird ignoriert – alles wird in Kleinbuchstaben gespeichert.\n\nWörter entfernen\nTippe auf das \'×\'-Symbol auf einem Chip.\n\nCSV-Import / Export\n• Import (Pfeil nach oben): Lade eine Textdatei mit einem Wort pro Zeile oder kommagetrennt.\n• Export (Pfeil nach unten): Speichere alle Wörter als CSV-Datei.\n\nÄnderungen werden erst nach \'Speichern\' übernommen.';
 
   @override
   String get keywordsTitle => 'Schlüsselwörter';
 
   @override
   String get keywordsDescription =>
-      'Guardians und Moderatoren werden benachrichtigt, wenn eines dieser Wörter in einem Chat auftaucht.';
+      'Admins und Moderatoren werden benachrichtigt, wenn eines dieser Wörter in einem Chat auftaucht.';
 
   @override
   String get addKeywordHint => 'Neues Wort hinzufügen';
@@ -2021,6 +2021,15 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get webInstallPromptLater => 'Später';
+
+  @override
+  String get parentGuidesTitle => 'Kurzanleitungen für Eltern (PDF)';
+
+  @override
+  String get parentGuideAndroid => 'Android';
+
+  @override
+  String get parentGuideApple => 'iPhone und iPad';
 
   @override
   String get relationsLoadError => 'Konnte nicht geladen werden.';

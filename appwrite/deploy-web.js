@@ -117,9 +117,11 @@ const builtVersion = JSON.parse(readFileSync(join(BUILD_DIR, 'version.json'), 'u
 if (String(builtVersion.build_number) !== buildNumber && !SKIP_BUILD) {
   fail(`build/web/version.json meldet Build ${builtVersion.build_number}, erwartet ${buildNumber}.`);
 }
-// Keine Google-Ressourcen: CanvasKit und die Standardschrift müssen im Build liegen.
+// Pflichtdateien — u. a. CanvasKit und die Standardschrift (keine Google-Ressourcen).
 for (const required of ['index.html', 'main.dart.js', 'pica.min.js', 'manifest.json',
-  'canvaskit/canvaskit.wasm', 'fonts/roboto']) {
+  'canvaskit/canvaskit.wasm', 'fonts/roboto',
+  // Auf der Anmeldeseite verlinkt.
+  'anleitungen/eltern-android.pdf', 'anleitungen/eltern-iphone-ipad.pdf']) {
   if (!existsSync(join(BUILD_DIR, required))) fail(`build/web/${required} fehlt.`);
 }
 

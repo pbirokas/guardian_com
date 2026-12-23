@@ -2,7 +2,7 @@ Guardian Com ist eine Kommunikations-App für Organisationen, die eine sichere u
 
 🛡️ SICHERHEIT AN ERSTER STELLE
 
-Jede Kommunikation wird von Administratoren und Moderatoren überwacht. Kinder können nur mit ausdrücklicher Zustimmung ihres Erziehungsberechtigten (Guardian) beitreten. Guardians haben jederzeit Einblick in die Chats ihres Kindes und erhalten eine Aktivitätszusammenfassung über Nachrichten ihres Kindes.
+Jede Kommunikation wird von Administratoren und Moderatoren überwacht. Ist ein Kind mit seinen Eltern verknüpft, kann es einer Organisation nur mit deren Zustimmung beitreten. Guardians (Aufsichtspersonen) haben jederzeit Einblick in die Chats ihres Kindes. Verknüpfte Eltern sehen außerdem eine Zusammenfassung seiner Aktivität.
 
 💬 ZWEI CHAT-MODI
 
@@ -22,9 +22,9 @@ Jede Kommunikation wird von Administratoren und Moderatoren überwacht. Kinder k
 • Geplante Gruppen-Events mit RSVP-Funktion
 • Mitglieder per E-Mail einladen mit Rollenzuweisung
 • Neue Mitglieder vorschlagen (durch reguläre Mitglieder)
-• Eltern-Kind-Verknüpfung: Erziehungsberechtigte können ihr Kind-Konto über einen QR-Code oder einen direkten Verknüpfungslink verbinden – nach Bestätigung durch das Kind erhält der Guardian automatisch Aufsicht in allen Organisationen, in denen das Kind Mitglied ist
+• Eltern-Kind-Verknüpfung: Eltern verknüpfen das Konto ihres Kindes über dessen E-Mail-Adresse, das Kind bestätigt die Anfrage. Danach entscheiden die Eltern über Einladungen in Organisationen und sehen eine Aktivitätszusammenfassung. Zum Mitlesen der Chats trägt der Admin sie in der Organisation als Guardian ein
 • Nachrichten melden – Admins und Moderatoren werden sofort benachrichtigt
-• Keyword-Monitoring: Bei bestimmten Begriffen erhalten Admins und Guardians automatisch eine Benachrichtigung
+• Keyword-Monitoring: Bei bestimmten Begriffen erhalten Admins und Moderatoren automatisch eine Benachrichtigung
 • Automatischer Nachrichten-Löschzeitraum pro Organisation (30–365 Tage)
 
 🔔 BENACHRICHTIGUNGEN
@@ -37,12 +37,12 @@ Jede Kommunikation wird von Administratoren und Moderatoren überwacht. Kinder k
 
 • Admin: Volle Kontrolle über die Organisation
 • Moderator: Chats einsehen, genehmigen und Nachrichten moderieren
-• Guardian: Beaufsichtig innerhalb der Organisation Kinder
+• Guardian: Beaufsichtigt Kinder innerhalb der Organisation
 • Mitglied: Kann Chats anfordern und an freigegebenen Gesprächen teilnehmen
 • Kind: Eingeschränktes Mitglied mit Guardian-Aufsicht
 
 🔒 DATENSCHUTZ
 
-Anmeldung per Google Sign-In oder E-Mail-Link — kein Passwort nötig. Alle Daten werden sicher verarbeitet und ausschließlich für die App-Funktionen verwendet. Es findet keine Weitergabe an Werbetreibende oder Dritte statt. Konten können jederzeit vollständig gelöscht werden.
+Anmeldung mit einem 6-stelligen Code per E-Mail — kein Passwort nötig. Alle Daten werden sicher verarbeitet und ausschließlich für die App-Funktionen verwendet. Es findet keine Weitergabe an Werbetreibende oder Dritte statt. Konten können jederzeit vollständig gelöscht werden.
 
 Guardian Com ist kostenlos und werbefrei.

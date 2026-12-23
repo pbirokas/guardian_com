@@ -1,6 +1,7 @@
 ﻿const crypto = require('crypto');
 const { Client, TablesDB, Storage, Query } = require('node-appwrite');
 const { sendToUsers } = require('./fcm');
+const { messageInterval } = require('./notification-settings');
 const { systemMessageSignature, hasValidSystemSignature } = require('./system-sig');
 
 const DB_ID = 'guardian';
@@ -339,10 +340,7 @@ module.exports = async ({ req, res, log, error }) => {
     if (!userData?.fcmToken) continue;
     if (memberData?.notificationsEnabled === false) continue;
 
-    const interval =
-      memberData?.messageAlertInterval ??
-      userData?.notificationSettings?.newMessagesInterval ??
-      'always';
+    const interval = messageInterval(memberData, userData);
     if (interval === 'never') continue;
 
     if (interval !== 'always' && memberData) {

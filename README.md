@@ -204,6 +204,8 @@ Erreichbar über **Profil → Meine Verknüpfungen**. Der Screen vereint alle As
   - Max. 1x pro Stunde
   - Max. 1x pro Tag
   - Nie
+- Steht die Glocke einer Organisation auf „Jede Nachricht“, gilt die globale Einstellung; ein strengeres Intervall der Organisation geht vor
+- Schalter für Chat-Anfragen und Einladungen (nur Pushes — in der App bleiben sie sichtbar)
 
 #### Windows (Appwrite-Realtime)
 - Echtzeit-Listener auf alle genehmigten Chats

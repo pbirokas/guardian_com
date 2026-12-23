@@ -1,6 +1,7 @@
 ﻿const crypto = require('node:crypto');
 const { Client, TablesDB, Teams, Query, Permission, Role } = require('node-appwrite');
 const { sendToUsers } = require('./fcm');
+const { withSettingOn } = require('./notification-settings');
 
 const DB_ID = 'guardian';
 const COL_USERS = 'users';
@@ -232,7 +233,7 @@ module.exports = async ({ req, res, log, error }) => {
     const { childName, orgName } = await liveNames();
     await sendToUsers(
       db,
-      [invitedByUid],
+      await withSettingOn(db, [invitedByUid], 'memberInvites'),
       'Einladung genehmigt',
       `Die Eltern von ${childName} haben der Einladung in ${orgName || 'der Organisation'} zugestimmt.`,
       { type: 'consent_approved', orgId },
@@ -251,7 +252,7 @@ module.exports = async ({ req, res, log, error }) => {
     const { childName, orgName } = await liveNames();
     await sendToUsers(
       db,
-      [invitedByUid],
+      await withSettingOn(db, [invitedByUid], 'memberInvites'),
       'Einladung abgelehnt',
       `Die Eltern von ${childName} haben die Einladung in ${orgName || 'der Organisation'} abgelehnt.`,
       { type: 'consent_vetoed', orgId },

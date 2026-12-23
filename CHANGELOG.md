@@ -4,6 +4,10 @@ Alle nennenswerten Änderungen an diesem Projekt werden hier dokumentiert.
 
 ---
 
+## 2026-12-23
+
+- **Benachrichtigungs-Einstellungen wirken jetzt wirklich.** „Neue Nachrichten“ (Jede/stündlich/täglich/nie), „Chat-Anfragen“ und „Einladungen“ unter Profil → Benachrichtigungen wurden gespeichert, vom Server aber ignoriert. Jetzt gelten sie für alle Pushes dieser Art. Ein strengeres Intervall über die Glocke einer Organisation geht weiterhin vor; steht sie auf „Jede Nachricht“, gilt die globale Einstellung. Keyword-Alarme, Meldungen und der Eltern-Alarm sind davon nicht betroffen. Nur Server, kein App-Update nötig.
+
 ## 2026-12-21
 
 - **Sicherheit (Release-Review 338): Kinder nur mit Zustimmung der Eltern in fremde Organisationen.** Eine alte Server-Aktion zum direkten Hinzufügen von Mitgliedern prüfte weder, ob man die Person kennt, noch ob die Eltern eines Kindes zustimmen. Ein Fremder mit eigener Organisation hätte so ein Kind aufnehmen und ihm schreiben können. Die Aktion ist entfernt; die App nutzt sie seit Langem nicht mehr. Außerdem darf ein Erwachsener beim Einladen nur noch vom Admin und nur unter denselben Bedingungen wie beim Ändern der Rolle als Kind angelegt werden (nicht bei eigenen Kindern, Admin-/Moderator-Rolle oder Guardian-Rolle).

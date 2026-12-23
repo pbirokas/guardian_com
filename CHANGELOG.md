@@ -7,6 +7,7 @@ Alle nennenswerten Änderungen an diesem Projekt werden hier dokumentiert.
 ## 2026-12-23
 
 - **Web-App: Kurzanleitungen für Eltern auf der Anmeldeseite.** Zwei PDFs (je eine A4-Seite, Deutsch) für Android und für iPhone/iPad erklären, wie man die App einrichtet, ein Kind verknüpft und es im Alltag begleitet. Sie liegen unter `guardian_app/web/anleitungen/`, die HTML-Quellen unter `docs/anleitungen/`.
+- **Hilfe zu Schlüsselwörtern korrigiert.** Benachrichtigt werden Admins und Moderatoren, nicht Guardians.
 - **Play-Store-Text korrigiert.** Beschrieben waren noch die Anmeldung mit Google, die Verknüpfung per QR-Code und eine automatische Aufsicht in allen Organisationen. Der Text nennt jetzt den E-Mail-Code, die Verknüpfung über die E-Mail-Adresse des Kindes, dass der Admin Eltern als Guardian einträgt und dass Keyword-Alarme an Admins und Moderatoren gehen.
 
 ## 2026-12-21

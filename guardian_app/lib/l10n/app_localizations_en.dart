@@ -518,14 +518,14 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get keywordsHelpBody =>
-      'What are keywords for?\nGuardians and moderators are notified whenever one of these words appears in a chat message. This helps detect sensitive topics or risk terms early.\n\nAdding words\nType a word in the text field and tap \'+\' or press Enter. Case is ignored – everything is stored in lowercase.\n\nRemoving words\nTap the \'×\' on a chip.\n\nCSV import / export\n• Import (upload arrow): Load a text file with one word per line or comma-separated.\n• Export (download arrow): Save all words as a CSV file.\n\nChanges only take effect after tapping \'Save\'.';
+      'What are keywords for?\nAdmins and moderators are notified whenever one of these words appears in a chat message. This helps detect sensitive topics or risk terms early.\n\nAdding words\nType a word in the text field and tap \'+\' or press Enter. Case is ignored – everything is stored in lowercase.\n\nRemoving words\nTap the \'×\' on a chip.\n\nCSV import / export\n• Import (upload arrow): Load a text file with one word per line or comma-separated.\n• Export (download arrow): Save all words as a CSV file.\n\nChanges only take effect after tapping \'Save\'.';
 
   @override
   String get keywordsTitle => 'Keywords';
 
   @override
   String get keywordsDescription =>
-      'Guardians and moderators will be notified when one of these words appears in a chat.';
+      'Admins and moderators will be notified when one of these words appears in a chat.';
 
   @override
   String get addKeywordHint => 'Add new word';

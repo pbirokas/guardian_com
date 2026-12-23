@@ -1025,7 +1025,7 @@ abstract class AppLocalizations {
   /// No description provided for @keywordsHelpBody.
   ///
   /// In de, this message translates to:
-  /// **'Wozu dienen Schlüsselwörter?\nGuardians und Moderatoren werden benachrichtigt, sobald eines dieser Wörter in einem Chat-Nachricht erscheint. So lassen sich sensible Themen oder Risikobegriffe frühzeitig erkennen.\n\nWörter hinzufügen\nGib ein Wort in das Textfeld ein und tippe auf \'+\' oder drücke Enter. Gross-/Kleinschreibung wird ignoriert – alles wird in Kleinbuchstaben gespeichert.\n\nWörter entfernen\nTippe auf das \'×\'-Symbol auf einem Chip.\n\nCSV-Import / Export\n• Import (Pfeil nach oben): Lade eine Textdatei mit einem Wort pro Zeile oder kommagetrennt.\n• Export (Pfeil nach unten): Speichere alle Wörter als CSV-Datei.\n\nÄnderungen werden erst nach \'Speichern\' übernommen.'**
+  /// **'Wozu dienen Schlüsselwörter?\nAdmins und Moderatoren werden benachrichtigt, sobald eines dieser Wörter in einer Chat-Nachricht erscheint. So lassen sich sensible Themen oder Risikobegriffe frühzeitig erkennen.\n\nWörter hinzufügen\nGib ein Wort in das Textfeld ein und tippe auf \'+\' oder drücke Enter. Gross-/Kleinschreibung wird ignoriert – alles wird in Kleinbuchstaben gespeichert.\n\nWörter entfernen\nTippe auf das \'×\'-Symbol auf einem Chip.\n\nCSV-Import / Export\n• Import (Pfeil nach oben): Lade eine Textdatei mit einem Wort pro Zeile oder kommagetrennt.\n• Export (Pfeil nach unten): Speichere alle Wörter als CSV-Datei.\n\nÄnderungen werden erst nach \'Speichern\' übernommen.'**
   String get keywordsHelpBody;
 
   /// No description provided for @keywordsTitle.
@@ -1037,7 +1037,7 @@ abstract class AppLocalizations {
   /// No description provided for @keywordsDescription.
   ///
   /// In de, this message translates to:
-  /// **'Guardians und Moderatoren werden benachrichtigt, wenn eines dieser Wörter in einem Chat auftaucht.'**
+  /// **'Admins und Moderatoren werden benachrichtigt, wenn eines dieser Wörter in einem Chat auftaucht.'**
   String get keywordsDescription;
 
   /// No description provided for @addKeywordHint.

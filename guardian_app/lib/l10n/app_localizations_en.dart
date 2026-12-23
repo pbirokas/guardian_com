@@ -1969,6 +1969,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get webInstallPromptLater => 'Later';
 
   @override
+  String get parentGuidesTitle => 'Quick guides for parents (PDF, in German)';
+
+  @override
+  String get parentGuideAndroid => 'Android';
+
+  @override
+  String get parentGuideApple => 'iPhone and iPad';
+
+  @override
   String get relationsLoadError => 'Could not be loaded.';
 
   @override

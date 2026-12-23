@@ -130,7 +130,7 @@ Sobald ein Kind verifizierte Eltern hat, wird eine direkte Org-Einladung **block
 3. **Alle** verifizierten Eltern erhalten eine Push-Benachrichtigung
 4. Eltern sehen die ausstehende Einwilligung unter *Meine Verknüpfungen*
 
-**Genehmigung:** Ein einziges Elternteil genügt → Kind wird mit Status `pending` hinzugefügt (Guardian muss danach noch separat bestätigen)  
+**Genehmigung:** Ein einziges Elternteil genügt → Kind ist sofort aktives Mitglied  
 **Veto:** Jedes Elternteil kann alleine ablehnen → Einladung wird verworfen, Admin erhält Benachrichtigung
 
 #### Rollenschutz für Kind-Konten
@@ -223,7 +223,7 @@ Erreichbar über **Profil → Meine Verknüpfungen**. Der Screen vereint alle As
 
 ### Keyword-Monitoring
 - Admin kann pro Organisation eine Liste von Schlüsselwörtern pflegen
-- Bei Auftreten eines Keywords werden Guardians, Moderatoren und der Admin per Push-Benachrichtigung informiert
+- Bei Auftreten eines Keywords werden Moderatoren und der Admin per Push-Benachrichtigung informiert
 - Verwaltung über das 🔍-Icon in der AppBar der Organisation
 
 ### Automatischer Löschzeitraum
@@ -262,6 +262,8 @@ Jeder Screen der App enthält einen kontextsensitiven **`?`-Hilfe-Button**, der 
 | **Massenimport** | CSV-Format, Rollen, Kinder importieren, Validierung, Import starten | – |
 | **Profil** | Profilbild, Anzeigename, Design & Sprache, Verknüpfungen | – |
 | **Schlüsselwörter-Dialog** | Zweck, Hinzufügen, Löschen, CSV-Import/Export | Inline-Hilfe-Dialog (kein eigener Screen) |
+
+**Kurzanleitungen für Eltern:** Die Anmeldeseite der Web-App verlinkt zwei PDFs (je eine A4-Seite) für [Android](guardian_app/web/anleitungen/eltern-android.pdf) und [iPhone/iPad](guardian_app/web/anleitungen/eltern-iphone-ipad.pdf). Quellen: `docs/anleitungen/*.html`; nach Änderungen in Chrome als PDF drucken (A4, ohne Ränder, mit Hintergrundgrafiken) und die PDFs in `guardian_app/web/anleitungen/` ersetzen.
 
 Die Schritt-für-Schritt-Tour auf der Organisations-Übersicht hebt die wichtigsten UI-Elemente mit dem `showcaseview`-Package hervor und passt sich dynamisch an (aktive Orgs und Kind-Konten werden berücksichtigt).
 

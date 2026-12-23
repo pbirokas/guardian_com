@@ -1978,6 +1978,15 @@ class AppLocalizationsDe extends AppLocalizations {
   String get webInstallPromptLater => 'Später';
 
   @override
+  String get parentGuidesTitle => 'Kurzanleitungen für Eltern (PDF)';
+
+  @override
+  String get parentGuideAndroid => 'Android';
+
+  @override
+  String get parentGuideApple => 'iPhone und iPad';
+
+  @override
   String get relationsLoadError => 'Konnte nicht geladen werden.';
 
   @override

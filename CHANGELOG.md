@@ -4,6 +4,11 @@ Alle nennenswerten Änderungen an diesem Projekt werden hier dokumentiert.
 
 ---
 
+## 2026-12-23
+
+- **Web-App: Kurzanleitungen für Eltern auf der Anmeldeseite.** Zwei PDFs (je eine A4-Seite, Deutsch) für Android und für iPhone/iPad erklären, wie man die App einrichtet, ein Kind verknüpft und es im Alltag begleitet. Sie liegen unter `guardian_app/web/anleitungen/`, die HTML-Quellen unter `docs/anleitungen/`.
+- **Play-Store-Text korrigiert.** Beschrieben waren noch die Anmeldung mit Google, die Verknüpfung per QR-Code und eine automatische Aufsicht in allen Organisationen. Der Text nennt jetzt den E-Mail-Code, die Verknüpfung über die E-Mail-Adresse des Kindes, dass der Admin Eltern als Guardian einträgt und dass Keyword-Alarme an Admins und Moderatoren gehen.
+
 ## 2026-12-21
 
 - **Sicherheit (Release-Review 338): Kinder nur mit Zustimmung der Eltern in fremde Organisationen.** Eine alte Server-Aktion zum direkten Hinzufügen von Mitgliedern prüfte weder, ob man die Person kennt, noch ob die Eltern eines Kindes zustimmen. Ein Fremder mit eigener Organisation hätte so ein Kind aufnehmen und ihm schreiben können. Die Aktion ist entfernt; die App nutzt sie seit Langem nicht mehr. Außerdem darf ein Erwachsener beim Einladen nur noch vom Admin und nur unter denselben Bedingungen wie beim Ändern der Rolle als Kind angelegt werden (nicht bei eigenen Kindern, Admin-/Moderator-Rolle oder Guardian-Rolle).

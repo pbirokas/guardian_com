@@ -3566,6 +3566,24 @@ abstract class AppLocalizations {
   /// **'Später'**
   String get webInstallPromptLater;
 
+  /// No description provided for @parentGuidesTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Kurzanleitungen für Eltern (PDF)'**
+  String get parentGuidesTitle;
+
+  /// No description provided for @parentGuideAndroid.
+  ///
+  /// In de, this message translates to:
+  /// **'Android'**
+  String get parentGuideAndroid;
+
+  /// No description provided for @parentGuideApple.
+  ///
+  /// In de, this message translates to:
+  /// **'iPhone und iPad'**
+  String get parentGuideApple;
+
   /// No description provided for @relationsLoadError.
   ///
   /// In de, this message translates to:

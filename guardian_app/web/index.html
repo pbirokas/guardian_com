@@ -44,7 +44,31 @@
     window.addEventListener('appinstalled', function () {
       window.__gcInstallPrompt = null;
     });
-    // Service Worker nur für die Offline-Seite (sw.js cacht keinen App-Code).
+    // Web Push: Ziel einer angetippten Benachrichtigung merken, bis Flutter
+    // läuft (lib/core/utils/web_push_web.dart holt es ab). Neues Fenster:
+    // „?open=<Pfad>“ — gleich aus der Adresse nehmen, sonst öffnet jedes
+    // Neuladen den Chat wieder. Offenes Fenster: Nachricht aus sw.js.
+    (function () {
+      var params = new URLSearchParams(location.search);
+      if (params.has('open')) {
+        window.__gcOpenPath = params.get('open');
+        params.delete('open');
+        var rest = params.toString();
+        history.replaceState(null, '', location.pathname + (rest ? '?' + rest : '') + location.hash);
+      }
+      if (!('serviceWorker' in navigator)) return;
+      navigator.serviceWorker.addEventListener('message', function (e) {
+        var msg = e.data || {};
+        if (msg.type === 'gc-open') {
+          window.__gcOpenPath = msg.path;
+          window.dispatchEvent(new Event('gc-open'));
+        } else if (msg.type === 'gc-current-path' && e.ports[0]) {
+          e.ports[0].postMessage(window.__gcCurrentPath || '');
+        }
+      });
+      navigator.serviceWorker.startMessages();
+    })();
+    // Service Worker: Offline-Seite und Web Push (sw.js cacht keinen App-Code).
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', function () {
         navigator.serviceWorker.register('sw.js').catch(function () {});

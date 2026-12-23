@@ -191,6 +191,11 @@ Erreichbar über **Profil → Meine Verknüpfungen**. Der Screen vereint alle As
 
 ### Push-Benachrichtigungen
 
+#### Web-App (Web Push)
+- Benachrichtigungen im Browser ohne Firebase, je Gerät einschaltbar (Karte in der Übersicht oder Profil → Benachrichtigungen)
+- iPhone/iPad ab iOS 16.4 und nur mit der App auf dem Home-Bildschirm
+- Tippen öffnet direkt den Chat, auch wenn die App geschlossen war
+
 #### Android (FCM)
 - Benachrichtigung bei neuer Nachricht in genehmigten Chats
 - Benachrichtigung bei neuer Chat-Anfrage (Guardian-Modus) — für Approver, Guardian und Angefragten

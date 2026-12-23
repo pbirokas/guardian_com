@@ -34,6 +34,12 @@ class AuthNotifier extends AsyncNotifier<AppUser?> {
     await ref.read(authServiceProvider).signOut();
     state = const AsyncValue.data(null);
   }
+
+  /// Wirft bei Fehlern; dann bleibt der Nutzer hier angemeldet.
+  Future<void> signOutEverywhere() async {
+    await ref.read(authServiceProvider).signOutEverywhere();
+    state = const AsyncValue.data(null);
+  }
 }
 
 final authStateProvider = AsyncNotifierProvider<AuthNotifier, AppUser?>(

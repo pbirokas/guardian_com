@@ -1,6 +1,6 @@
 # Appwrite-Server 1.9 → 2.x (Fahrplan Schritt 6)
 
-**Stand 2026-12-11: Plan, noch nichts am Server geändert. Upgrade direkt auf der Produktion mit Snapshot, in rund zwei Wochen.**
+**Stand 2026-12-30: Zielversion 2.8.2. Voraussetzungen im Repo und an den Functions geprüft (Abschnitt „Prüfung 2026-12-30“), am Server noch nichts geändert. Offen: Phase A.**
 
 Ausgangslage:
 
@@ -21,14 +21,16 @@ Die Schritte 1 bis 5 sind erledigt. App, Functions und Skripte nutzen kein `Data
 | 1.9.11 | 2026-12-02 | nur Executor 0.25.5 |
 | 2.0.0 | 2026-09-07 | erste 2.x |
 | 2.7.5 | 2026-12-02 | letzter Patch der 2.7-Reihe |
-| **2.8.0** | 2026-12-08 | aktuell; Upgrade direkt **von 1.9.6 oder 2.7.5** dokumentiert |
+| 2.8.0 | 2026-12-08 | Upgrade direkt **von 1.9.6 oder 2.7.5** dokumentiert |
+| 2.8.1 | 2026-12-18 | Sicherheit: PHP 8.5.14, Executor 1.3.12; keine API- oder Schemaänderung |
+| **2.8.2** | 2026-12-23 | **Ziel.** Sicherheit: Upsert (nur MariaDB), Cursor-Prüfung, Build-Logs; keine Schemaänderung |
 
 **Entscheidung (2026-12-11): 2.8.x, Upgrade in rund zwei Wochen direkt auf der Produktion**, abgesichert durch einen Hetzner-Snapshot (kein zweiter Server, bei etwa 15 aktiven Nutzern vertretbar). Bis dahin hat 2.8 idealerweise einen ersten Patch. Gründe für 2.8:
 
 - 2.8 ist der einzige Release, der den direkten Weg von 1.9 dokumentiert. Für 2.1 bis 2.7 heißt es „erst 2.0.0, dann …“, das wären mehrere Upgrades hintereinander.
 - 2.8.0 ist drei Tage alt und das erste Release mit Rust-Teilen (Mails, Execution-Logs, Bildverarbeitung).
 - **MongoDB 8.2 → 8.3:** Nach dem Upgrade hebt MongoDB seine Feature-Compatibility-Version selbst an. Zurück auf 1.9.10 geht es danach nur noch über das Backup (Snapshot).
-- Ob „von 1.9.6“ auch für 1.9.10 gilt, ist nicht ausdrücklich dokumentiert. Zeigt sich beim Upgrade; scheitert es, Snapshot zurück.
+- Von 1.9.10 geht es ebenfalls direkt: `migrate` wählt die Migration nach der **Ziel**version (2.8.2 → `V25`, dieselbe Klasse wie ab 1.9.6), die Ausgangsversion wird nicht geprüft. `upgrade` übernimmt MongoDB aus `_APP_DB_ADAPTER`. (Im Quellcode von 2.8.2 nachgesehen, nicht ausprobiert.)
 
 ## Befunde: Was ändert sich für uns?
 
@@ -65,30 +67,76 @@ Vor dem Upgrade ansehen, nichts davon im Repo:
 - `_APP_CONSOLE_URL` (ab 2.3 die eine Quelle für Console-Links).
 - Entfallen: `_APP_LOGGING_PROVIDER`, `_APP_LOGGING_CONFIG_REALTIME`, `_APP_EXECUTIONS_DUAL_WRITE`, `_APP_CONNECTIONS_DB_LOGS`, `_APP_MAINTENANCE_RETENTION_USAGE_HOURLY`, `_APP_CONSOLE_URL_SCHEME`, `_APP_ASSISTANT_OPENAI_API_KEY`. Ein `_APP_LOGGING_CONFIG` mit LogOwl-, Raygun- oder AppSignal-DSN bricht ab 2.1 den Start ab (nur noch Sentry).
 - `_APP_FUNCTIONS_RUNTIMES` muss `node-16.0` enthalten (Upgrades behalten den Wert).
-- Override-Datei: Der Installer behält sie seit 2.5. Traefik 3.6 → 3.8: Die `Cache-Control`-Labels für `app.guardian-com.de` nach dem Upgrade prüfen (`web-cache-headers.md`).
+- **Override-Datei vor dem Upgrade kürzen:** Sie führt alle Services von 1.9 mit `restart:` auf. `appwrite-worker-audits` und `appwrite-assistant` gibt es in 2.8.2 nicht mehr. Ein Service, der nur in der Override-Datei steht, hat kein Image, und `docker compose` bricht für das ganze Projekt ab. Der Installer behält die Datei seit 2.5, bereinigt sie aber nicht.
+- **Topologie:** `upgrade` erkennt bei uns „separate“ (einzelne Worker) und behält das bei. `--topology=combined` spart Container und RAM.
+- **Neue Ports:** Traefik veröffentlicht in 2.8.2 zusätzlich 8883 und 8084 (MQTT). Wir nutzen sie nicht; die Hetzner-Firewall (nur 22/80/443) muss sie blocken.
+- Override-Datei, Labels: Traefik 3.6 → 3.8: Die `Cache-Control`-Labels für `app.guardian-com.de` nach dem Upgrade prüfen (`web-cache-headers.md`).
 - Neue Container: ClickHouse, `appwrite-worker-mails`, `appwrite-worker-executions`; „combined topology“ hat weniger Container als 1.9. Der Embedding-Container ist in 2.x standardmäßig aus. RAM vorher und nachher messen (`docker stats --no-stream`).
+
+## Prüfung 2026-12-30
+
+| Voraussetzung | Ergebnis |
+|---|---|
+| 2.8 hat einen Patch | ja, 2.8.1 und 2.8.2, ohne neue Breaking Changes |
+| Bekannte Upgrade-Fehler | in den Issues seit 2026-12-01 nichts gefunden, das uns trifft |
+| Server | 1.9.10; Zertifikate gültig bis 2027-03-09 (API) und 2027-02-12 (Web) |
+| Functions | 33, alle `node-16.0`; 6520 Executions in 7 Tagen, 0 Fehler; Trigger und Zeitpläne wie in `appwrite.config.json` |
+| `node-16.0` in 2.8.2 | in der Runtime-Liste (deprecated), Images auf Docker Hub vorhanden |
+| Android | `minVersionCode` 368 = aktuelle Version, ältere Apps müssen nicht getestet werden |
+| Web | Build 361, sieben Commits hinter Android → vor dem Upgrade ausliefern |
+| Seit dem Plan neu | Web Push, signierte Systemhinweise, `on-new-message` auch bei Updates → in die Tests aufgenommen |
 
 ## Ablauf
 
 ### Phase A: Vorbereitung (Produktion unverändert)
 
-1. **Konfiguration ansehen:** die Werte oben per SSH lesen und im Protokoll notieren (ohne Geheimnisse).
+1. **Konfiguration ansehen** (auf dem Server, nur lesend, gibt keine Geheimnisse aus):
+
+   ```bash
+   cd ~/appwrite
+   grep -E '^(_APP_VERSION|_APP_DB_ADAPTER|_APP_DOMAIN|_APP_OPTIONS_FORCE_HTTPS|_APP_FUNCTIONS_RUNTIMES|_APP_CONSOLE_URL|_APP_TRUSTED_PROXIES|_APP_STORAGE_DEVICE|COMPOSE_PROFILES)=' .env
+   awk '/^_APP_OPENSSL_KEY_V1=/{v=substr($0,index($0,"=")+1); print "OPENSSL_KEY_V1:", (v==""?"LEER":(v ~ /your-secret-key/?"PLATZHALTER":"gesetzt"))}' .env
+   grep -oE '^_APP_(LOGGING_[A-Z_]+|EXECUTIONS_DUAL_WRITE|CONSOLE_URL_SCHEME|ASSISTANT_OPENAI_API_KEY)=.?' .env | sed 's/=.$/= (gesetzt)/'
+   echo '--- Services in der Override-Datei:'; grep -E '^  [a-z]' docker-compose.override.yml
+   free -h; df -h /; docker system df
+   docker stats --no-stream --format 'table {{.Name}}\t{{.MemUsage}}'
+   ```
+
+   Steht bei `OPENSSL_KEY_V1` „LEER“ oder „PLATZHALTER“: nicht ändern und nicht upgraden, erst klären.
 2. **Plattformen** des Projekts in der Console ansehen: Web `app.guardian-com.de` vorhanden? Wildcard `*`?
-3. **Termin** festlegen (2–3 Stunden, ruhige Zeit), Nutzer vorher informieren. Bereitlegen: ein Gerät mit der aktuellen App (`main`) und eines mit der ältesten noch zugelassenen Release-App (Build = `minVersionCode` aus `app_config/android`).
-4. Prüfen, ob 2.8 inzwischen einen Patch hat; die Release-Notes seit 2.8.0 auf neue Breaking Changes lesen.
+3. **Termin** festlegen (2–3 Stunden, ruhige Zeit), Nutzer vorher informieren. Bereitlegen: ein Android-Gerät und ein Browser mit eingeschalteten Benachrichtigungen, beide mit der aktuellen App.
+4. **Web-App** auf den Stand der Android-App bringen (`npm run deploy-web`).
+5. Direkt vor dem Termin noch einmal auf neue 2.8-Releases und offene Upgrade-Issues sehen.
 
 ### Phase B: Upgrade auf der Produktion (ohne zweiten Server)
 
 Warum ohne Staging: wenige Nutzer, kurze Wartung vertretbar, Rollback per Snapshot. Der Preis: Alles, was zwischen Snapshot und Rollback geschrieben wird, geht beim Zurückspielen verloren. Deshalb wird **im Wartungsfenster** vollständig getestet und dort über „bleibt“ oder „zurück“ entschieden. Fällt ein Fehler erst Tage später auf, wird vorwärts repariert statt zurückgespielt.
 
 1. Wartung ankündigen; Function-Executions der letzten Tage als Vergleich notieren (gehen beim Upgrade verloren).
-2. `docker compose stop`, dann `mongodump` (Befehl in den Lessons der früheren Upgrades) und **Hetzner-Snapshot bei gestoppten Containern**. Snapshot-Name und Zeit ins Protokoll.
-3. Upgrade 1.9.10 → 2.8.x (Web-Installer mit `--publish 127.0.0.1:20080:20080`, SSH-Tunnel), danach `docker compose exec appwrite migrate`.
-4. Nacharbeiten: Restart-Policies (`docker inspect … RestartPolicy`), Override-Datei aktiv, nur 22/80/443 nach außen (`ss -tlnp`), RAM (`docker stats --no-stream`), `Cache-Control` der Web-App (`web-cache-headers.md`).
-5. **Tests im Fenster**, mit beiden App-Versionen:
+2. Sichern, in dieser Reihenfolge (`mongodump` braucht den laufenden MongoDB-Container):
+   1. Alles außer MongoDB stoppen: `docker compose stop $(docker compose ps --services | grep -vx mongodb)`
+   2. `mongodump` in eine Datei, Größe prüfen (nicht 0), Datei auf den eigenen Rechner kopieren; ebenso `.env`, `docker-compose.yml` und `docker-compose.override.yml`.
+   3. `docker compose stop`, dann **Hetzner-Snapshot**. Erst weitermachen, wenn er fertig ist. Name und Zeit ins Protokoll.
+   4. Override-Datei kürzen (siehe Server-Konfiguration), Prüfung `docker compose config --quiet`.
+3. Upgrade 1.9.10 → 2.8.2 aus dem Ordner **über** `appwrite`, Web-Installer per SSH-Tunnel (`ssh -L 20080:localhost:20080 …`):
+
+   ```bash
+   cd ~
+   docker run -it --rm \
+     --publish 127.0.0.1:20080:20080 \
+     --volume /var/run/docker.sock:/var/run/docker.sock \
+     --volume "$(pwd)"/appwrite:/usr/src/code/appwrite:rw \
+     --entrypoint="upgrade" \
+     appwrite/appwrite:2.8.2 --topology=combined
+   cd ~/appwrite && docker compose exec appwrite migrate
+   ```
+4. Nacharbeiten: Restart-Policies (`docker inspect … RestartPolicy`), Override-Datei aktiv, von außen nur 22/80/443 erreichbar (auch 8883, 8084 und 27017 testen), RAM (`docker stats --no-stream`), `Cache-Control` der Web-App (`web-cache-headers.md`).
+5. **Tests im Fenster**, auf Android und im Browser:
    - Anmeldung per E-Mail-OTP (bestehendes Konto; neues Konto mit einer Test-Adresse), Abmelden, Konto wechseln
    - Org-Liste, Chat senden/empfangen in Echtzeit, App aus dem Hintergrund, **Push** auf Android
+   - **Web Push** im Browser bei geschlossener App; „Auf allen Geräten abmelden“
    - Bild, Mehrfachbild, Sprachnachricht, Datei (Upload und Anzeige)
+   - **Systemhinweise** bleiben stehen (Mitglied zu Gruppe hinzufügen, Schach-Ergebnis); Keyword in eine Nachricht hineinbearbeiten → genau ein Alarm
    - Callables (z. B. `conversation-action`, `self-service`, `get-child-summary`), Schach-Zug, geplante Nachricht
    - `daily-error-report` per Hand ausführen, Executions aller Functions ansehen
    - Web-App laden (bestehendes Site-Deployment), danach einmal `deploy-web.js`
@@ -110,7 +158,7 @@ Warum ohne Staging: wenige Nutzer, kurze Wartung vertretbar, Rollback per Snapsh
 
 ## Offene Entscheidungen
 
-- Genauer Termin (rund zwei Wochen nach 2026-12-11).
+- Genauer Termin.
 
 ## Rollout-Protokoll
 
@@ -118,3 +166,4 @@ Warum ohne Staging: wenige Nutzer, kurze Wartung vertretbar, Rollback per Snapsh
 |---|---|---|
 | 2026-12-11 | Plan erstellt | — |
 | 2026-12-11 | Entscheidung: kein Staging-Server, Upgrade direkt mit Snapshot in ca. 2 Wochen | — |
+| 2026-12-30 | Voraussetzungen geprüft, Ziel 2.8.2, Ablauf korrigiert (Backup-Reihenfolge, Override-Datei, Ports) | Phase A offen |

@@ -87,7 +87,8 @@ class AuthService {
   }
 
   Future<String> sendEmailOtp(String email) async {
-    await _resetSession();
+    // Nur eine Rest-Session dieses Geräts, nicht die der anderen Geräte.
+    await _endThisSession();
     final token = await _account.createEmailToken(
       userId: ID.unique(),
       email: email.toLowerCase().trim(),
@@ -105,11 +106,26 @@ class AuthService {
     return _finalizeSession();
   }
 
+  /// Meldet nur dieses Gerät ab; andere bleiben angemeldet.
   Future<void> signOut() async {
-    // Zuerst den Push-Token abmelden — braucht noch die Session.
+    // Zuerst Push abmelden — braucht noch die Session.
     await NotificationService().unregisterDevice(_functions);
     clearRealtimeSessionCookie();
-    await _resetSession();
+    await _endThisSession();
+  }
+
+  /// Meldet alle Geräte ab und stoppt Pushes auf allen. Wirft, wenn das nicht
+  /// sicher geklappt hat: „abgemeldet“ darf hier nicht nur so aussehen.
+  Future<void> signOutEverywhere() async {
+    // Ein verlorenes Gerät bekäme sonst auch ohne Session weiter Pushes.
+    await _functions.callJson(
+        _selfServiceId, {'action': 'removeWebPush', 'all': true});
+    await _functions
+        .callJson(_selfServiceId, {'action': 'setFcmToken', 'token': null});
+    await _account.deleteSessions();
+    await NotificationService().unregisterDevice(_functions);
+    clearRealtimeSessionCookie();
+    await _clearCookieJar();
   }
 
   static const _deleteAccountId = 'delete-account';
@@ -141,9 +157,9 @@ class AuthService {
     }
   }
 
-  /// Löscht alle Sessions server-seitig und leert den lokalen CookieJar.
-  Future<void> _resetSession() async {
-    try { await _account.deleteSessions(); } catch (_) {}
+  /// Beendet die Session dieses Geräts und leert den lokalen CookieJar.
+  Future<void> _endThisSession() async {
+    try { await _account.deleteSession(sessionId: 'current'); } catch (_) {}
     await _clearCookieJar();
   }
 
@@ -155,7 +171,7 @@ class AuthService {
   }
 
   /// Löscht alle lokal gespeicherten Session-Cookies aus dem CookieJar.
-  /// Nötig weil deleteSessions() nur den Server-Stand bereinigt, aber den
+  /// Nötig weil deleteSession(s) nur den Server-Stand bereinigt, aber den
   /// lokalen CookieJar nicht leert — veraltete Cookies würden sonst mit
   /// dem nächsten Request mitgesendet und Appwrite zum 400/401 verleiten.
   /// Nutzt dynamischen Cast auf das interne `cookieJar`-Feld von ClientIO

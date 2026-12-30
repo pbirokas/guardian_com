@@ -57,7 +57,7 @@ const pushes = [];
 class Functions { async createExecution(id, body, async) { executions.push({ id, body: JSON.parse(body), async }); return {}; } }
 const fake = { Functions, Storage, Client, Databases, TablesDB, Teams, Users, Query, Role, Permission, ID };
 const origLoad = Module._load;
-Module._load = function (req, ...rest) { if (req === 'node-appwrite') return fake; if (req === './fcm') return { sendToUsers: async (_db, uids, title, body, data) => { pushes.push({ uids, title, body, data }); } }; return origLoad.call(this, req, ...rest); };
+Module._load = function (req, ...rest) { if (req === 'node-appwrite') return fake; if (req === 'nodemailer') return {}; if (req === './fcm') return { sendToUsers: async (_db, uids, title, body, data, _log, _error, { tag } = {}) => { pushes.push({ uids, title, body, data, tag }); return new Set(uids); } }; return origLoad.call(this, req, ...rest); };
 
 const load = (n) => require(path.join(FN, n, 'src', 'main.js'));
 const call = async (fn, caller, body, event) => {
@@ -201,12 +201,15 @@ const call = async (fn, caller, body, event) => {
   assert.ok(teamsStore.ap.has('F') && teamsStore.ap.has('C'));
   console.log('sync-supervisor-team H4 OK');
 
-  // admin-member-action addMember: Mod kann keinen Mod/Admin anlegen, Client-memberData ignoriert
+  // admin-member-action: addMember gibt es nicht mehr (Review 338: Kind ohne Elternzustimmung);
+  // inviteByEmail: Mod kann keinen Mod anlegen, Client-Felder werden ignoriert
   const ama = load('admin-member-action');
-  store.users.Q = { $id: 'Q', displayName: 'Q', email: 'q@x' };
-  assert.equal((await call(ama, 'M', { action: 'addMember', orgId: 'o1', targetUid: 'Q', payload: { memberData: { role: 'moderator' } } })).s, 403);
-  r = await call(ama, 'M', { action: 'addMember', orgId: 'o1', targetUid: 'Q', payload: { memberData: { role: 'member', status: 'active', guardianUids: ['X'], uid: 'evil' } } });
-  assert.equal(r.s, 200); assert.equal(store.members.o1_Q.uid, 'Q'); assert.deepEqual(store.members.o1_Q.$permissions, ['read("team:org_o1")', 'read("user:Q")']);
+  store.users.Q = { $id: 'Q', displayName: 'Q', email: 'q@x.de' };
+  assert.equal((await call(ama, 'A', { action: 'addMember', orgId: 'o1', targetUid: 'Q', payload: { memberData: { role: 'member' } } })).s, 400);
+  assert.equal(store.members.o1_Q, undefined);
+  assert.equal((await call(ama, 'M', { action: 'inviteByEmail', orgId: 'o1', payload: { email: 'q@x.de', role: 'moderator' } })).s, 403);
+  r = await call(ama, 'M', { action: 'inviteByEmail', orgId: 'o1', payload: { email: 'q@x.de', role: 'member', status: 'active', guardianUids: ['X'], uid: 'evil' } });
+  assert.equal(r.s, 200, JSON.stringify(r)); assert.equal(store.members.o1_Q.uid, 'Q'); assert.deepEqual(store.members.o1_Q.$permissions, ['read("team:org_o1")', 'read("user:Q")']);
   assert.equal((await call(ama, 'M', { action: 'updateRole', orgId: 'o1', targetUid: 'A', payload: { newRole: 'member' } })).s, 403);
   assert.equal((await call(ama, 'M', { action: 'updateGuardians', orgId: 'o1', targetUid: 'C', payload: { guardianUids: ['stranger'] } })).s, 400);
   // inviteByEmail (Phase 3): Lookup serverseitig
@@ -283,6 +286,19 @@ const call = async (fn, caller, body, event) => {
   r = await byUid('A', 'UA', { role: 'child', guardianUids: ['P'] });
   assert.equal(r.b.result, 'consentRequested', JSON.stringify(r));
   assert.equal((await byUid('A', 'UB', { role: 'child', guardianUids: ['P'] })).b.error, 'not_a_contact');
+  // Review 338: Erwachsene als Kind einladen nur durch den Admin und nie bei eigenen Kindern/Aufsicht
+  store.members.o5_UY = mem5('UY', 'member'); store.users.UY = { $id: 'UY', displayName: 'Yuri', email: 'y@x.de' };
+  r = await byUid('M', 'UY', { role: 'child', guardianUids: ['M'] });
+  assert.equal(r.s, 403, JSON.stringify(r)); assert.equal(store.members.o1_UY, undefined);
+  store.users.UV.verifiedChildUids = ['UK'];
+  r = await call(ama, 'A', { action: 'inviteByEmail', orgId: 'o1', payload: { email: 'vera@x.de', role: 'child', guardianUids: ['P'] } });
+  assert.equal(r.b.error, 'child_role_blocked'); assert.equal(r.b.reason, 'has_children'); assert.equal(store.members.o1_UV, undefined);
+  store.members.o9_US = { $id: 'o9_US', orgId: 'o9', uid: 'US', role: 'moderator', status: 'active' };
+  r = await call(ama, 'A', { action: 'inviteByEmail', orgId: 'o1', payload: { email: 'fremd@x.de', role: 'child', guardianUids: ['P'] } });
+  assert.equal(r.b.reason, 'is_supervisor'); delete store.members.o9_US;
+  r = await call(ama, 'A', { action: 'inviteByEmail', orgId: 'o1', payload: { email: 'fremd@x.de', role: 'child', guardianUids: ['P'] } });
+  assert.equal(r.b.result, 'added', JSON.stringify(r)); assert.equal(store.members.o1_US.status, 'pending');
+  delete store.members.o1_US; delete store.users.UY;
   // Aufräumen, damit spätere Abschnitte den alten Stand sehen
   for (const id of Object.keys(store.members)) if (id.startsWith('o5_') || /^o1_U/.test(id)) delete store.members[id];
   for (const u of ['UH', 'UK', 'UV', 'UP', 'US', 'UX', 'UA', 'UB']) delete store.users[u];
@@ -427,6 +443,7 @@ const call = async (fn, caller, body, event) => {
   assert.equal(store.chat_messages.gB1.replyToText, ''); assert.equal(store.chat_messages.gB1.replyToSenderName, DEL);
   assert.equal(store.chat_messages.gB1.reactionsJson, '{"A":"👍"}'); assert.equal(store.chat_messages.gB1.text, 'ok');
   assert.equal(store.chat_messages.sys.systemActorName, DEL); assert.equal(store.chat_messages.sys.systemTargetName, 'B');
+  assert.equal(store.chat_messages.sys.systemSig?.length, 64, 'anonymisierter Hinweis neu signiert (Review 338)');
   assert.equal(store.chat_messages.old.text, ''); assert.equal(store.chat_messages.old.senderName, DEL);
   assert.equal(store.polls.pD, undefined); assert.equal(store.polls.pB.votesJson, '{"x":["A"],"y":["B"]}');
   // Rest
@@ -755,9 +772,9 @@ const call = async (fn, caller, body, event) => {
   assert.deepEqual(store.organizations[nid].$permissions, [`read("team:org_${nid}")`]);
   assert.ok(teamsStore[`org_${nid}`].has('PN'));
   assert.deepEqual(store.members[`${nid}_PN`].$permissions, [`read("team:org_${nid}")`, 'read("user:PN")']);
-  store.users.PQ = { $id: 'PQ', displayName: 'PQ', email: 'pq@x' };
+  store.users.PQ = { $id: 'PQ', displayName: 'PQ', email: 'pq@x.de' };
   const amaP = load('admin-member-action');
-  r = await call(amaP, 'PA', { action: 'addMember', orgId: 'p2', targetUid: 'PQ', payload: { memberData: { role: 'member' } } });
+  r = await call(amaP, 'PA', { action: 'inviteByEmail', orgId: 'p2', payload: { email: 'pq@x.de', role: 'member' } });
   assert.equal(r.s, 200, JSON.stringify(r));
   assert.deepEqual(store.members.p2_PQ.$permissions, ['read("team:org_p2")', 'read("user:PQ")']);
   assert.ok(teamsStore.org_p2.has('PQ'));
@@ -1192,6 +1209,7 @@ const call = async (fn, caller, body, event) => {
     assert.deepEqual(store.chess_games[g1].$permissions, ['read("user:CA")', 'read("user:CB")']);
     const sys = Object.values(store.chat_messages).find((m) => m.chessGameId === g1);
     assert.equal(sys.systemEvent, 'chessChallenge'); assert.deepEqual(sys.$permissions, ['read("team:cc1")']);
+    assert.equal(sys.systemSig?.length, 64, 'Schach-Hinweis signiert (Review 338)');
     assert.deepEqual(pushes[0].uids, ['CB']); assert.equal(pushes[0].data.type, 'chess');
     // Fremde sehen die Partie nicht einmal (404), Herausforderer kann nicht selbst annehmen
     assert.equal((await call(chess, 'CAd', { action: 'accept', gameId: g1 })).s, 404);
@@ -1276,6 +1294,13 @@ const call = async (fn, caller, body, event) => {
       assert.equal((await call(chess, 'CA', { action: 'cancel', gameId: x.b.game.$id })).s, 200);
     }
     assert.equal((await call(chess, 'CA', { action: 'challenge', convId: 'cc1' })).b.error, 'too_many_challenges');
+    // Review 338: Limit je Spieler, nicht je Chat — ein zweiter Chat hilft nicht
+    store.members.oc_CC = memC('CC', 'member'); store.users.CC = { $id: 'CC' };
+    store.conversations.cc2 = { $id: 'cc2', orgId: 'oc', participantUids: ['CA', 'CC'], status: 'approved', isGroup: false };
+    assert.equal((await call(chess, 'CA', { action: 'challenge', convId: 'cc2' })).b.error, 'too_many_challenges');
+    assert.equal((await call(chess, 'CC', { action: 'challenge', convId: 'cc2' })).s, 200, 'Gegner hat eigenes Limit');
+    for (const [id, g] of Object.entries(store.chess_games)) if (g.convId === 'cc2') delete store.chess_games[id];
+    delete store.conversations.cc2; delete store.members.oc_CC; delete store.users.CC;
     ageGames();
     for (const g of Object.values(store.chess_games)) if (g.status === 'active') g.status = 'finished';
     for (let i = 0; i < 20; i++) {
@@ -1329,6 +1354,7 @@ const call = async (fn, caller, body, event) => {
     }
 
     // on-new-message: Systemnachrichten vom Client prüfen
+    process.env.APPWRITE_API_KEY ??= 'mock-api-key'; // Schlüssel der Signaturen (system-sig.js)
     const onm254 = load('on-new-message');
     store.conversations.sg1 = { $id: 'sg1', orgId: 'o9', isGroup: true, status: 'approved', participantUids: ['A', 'F'] };
     store.members.o9_A = { $id: 'o9_A', orgId: 'o9', uid: 'A', role: 'admin', status: 'active', displayName: 'Anna' };
@@ -1343,7 +1369,70 @@ const call = async (fn, caller, body, event) => {
     }
     assert.ok(store.chat_messages.sm1, 'gültiger Gruppen-Hinweis bleibt');
     for (const id of ['sm2', 'sm3', 'sm4', 'sm5', 'sm6']) assert.ok(!store.chat_messages[id], `${id} gelöscht`);
-    assert.ok(store.chat_messages.sm7, 'Server-Hinweis (ohne user:-ACL) bleibt');
+    // Review 338: ohne user:-Eintrag nur mit Server-Signatur (Client kann sich selbst weglassen)
+    assert.ok(!store.chat_messages.sm7, 'unsignierter „Server-Hinweis“ gelöscht');
+    const { systemMessageSignature } = require(path.join(FN, 'on-new-message', 'src', 'system-sig.js'));
+    assert.equal(store.chat_messages.sm1.systemSig, systemMessageSignature('sm1', store.chat_messages.sm1), 'geprüfter Hinweis signiert');
+    const srv = sysMsg('sm8', { $permissions: ['read("team:sg1")'], systemEvent: 'chessResult', systemActorName: 'Fritz', chessGameId: 'g1' });
+    srv.systemSig = systemMessageSignature('sm8', srv);
+    store.chat_messages.sm8 = srv;
+    await call(onm254, null, { ...srv }, 'x.create');
+    assert.ok(store.chat_messages.sm8, 'signierter Server-Hinweis bleibt');
+    // Nachträglich umgeschrieben (Autor hat update-Recht) → gelöscht
+    Object.assign(store.chat_messages.sm1, { systemTargetName: 'Treffen am Bahnhof?' });
+    await call(onm254, null, { ...store.chat_messages.sm1 }, 'x.update');
+    assert.ok(!store.chat_messages.sm1, 'umgeschriebener Gruppen-Hinweis gelöscht');
+    // Normale Nachricht nachträglich zur Systemnachricht gemacht → gelöscht
+    store.chat_messages.sm9 = sysMsg('sm9', { type: 'system', systemEvent: 'chessResult' });
+    await call(onm254, null, { ...store.chat_messages.sm9 }, 'x.update');
+    assert.ok(!store.chat_messages.sm9);
+    // Server-Änderung an altem, unsigniertem Server-Hinweis (Reaktion) → bleibt
+    store.chat_messages.sm10 = sysMsg('sm10', { $permissions: ['read("team:sg1")'], systemEvent: 'chessResult', reactionsJson: '{"A":"👍"}' });
+    await call(onm254, null, { ...store.chat_messages.sm10 }, 'x.update');
+    assert.ok(store.chat_messages.sm10);
+    // Gültiger, signierter Hinweis mit Reaktion → bleibt; Updates normaler Nachrichten → keine Pushes
+    const pushesBefore = pushes.length;
+    store.chat_messages.sm11 = { $id: 'sm11', convId: 'sg1', senderUid: 'A', senderName: 'Anna', text: 'hi', type: 'user', $permissions: cperms };
+    await call(onm254, null, { ...store.chat_messages.sm11 }, 'x.update');
+    assert.equal(pushes.length, pushesBefore, 'Bearbeiten löst keine Pushes aus');
+    await call(onm254, null, { ...store.chat_messages.sm8, reactionsJson: '{"A":"👍"}' }, 'x.update');
+    assert.ok(store.chat_messages.sm8);
+
+    // Review 338: Keyword-Alarm auch nach dem Bearbeiten — einmal je Text
+    store.organizations.o9 = { $id: 'o9', keywords: ['bombe'] };
+    const fperms = ['read("team:sg1")', 'read("user:F")', 'update("user:F")', 'delete("user:F")'];
+    const kwPushes = () => pushes.filter((p) => p.data?.keyword === 'bombe');
+    store.chat_messages.kw1 = { $id: 'kw1', convId: 'sg1', senderUid: 'F', senderName: 'Fritz', text: 'hallo', type: 'user', $permissions: fperms };
+    await call(onm254, null, { ...store.chat_messages.kw1 }, 'x.create');
+    assert.equal(kwPushes().length, 0);
+    store.chat_messages.kw1.text = 'eine Bombe'; store.chat_messages.kw1.editedAt = new Date().toISOString();
+    await call(onm254, null, { ...store.chat_messages.kw1 }, 'x.update');
+    assert.equal(kwPushes().length, 1, 'bearbeitete Nachricht mit Keyword alarmiert');
+    assert.equal(kwPushes()[0].tag, 'keyword_kw1', 'Alarm wird nicht vom nächsten Chat-Push ersetzt');
+    assert.ok(kwPushes()[0].uids.includes('A') && !kwPushes()[0].uids.includes('F'), 'Aufsicht ohne Absender');
+    assert.equal(store.chat_messages.kw1.keywordSig?.length, 64);
+    // Reaktion bzw. Signatur-Update → kein zweiter Alarm
+    await call(onm254, null, { ...store.chat_messages.kw1, reactionsJson: '{"A":"👍"}' }, 'x.update');
+    assert.equal(kwPushes().length, 1, 'kein zweiter Alarm für denselben Text');
+    // Client setzt eine falsche keywordSig → trotzdem Alarm
+    store.chat_messages.kw1.text = 'noch eine Bombe'; store.chat_messages.kw1.keywordSig = 'x'.repeat(64);
+    await call(onm254, null, { ...store.chat_messages.kw1 }, 'x.update');
+    assert.equal(kwPushes().length, 2);
+    // Neu angelegt mit Keyword: Alarm + Signatur, danach Reaktion ohne Alarm
+    store.chat_messages.kw2 = { $id: 'kw2', convId: 'sg1', senderUid: 'F', senderName: 'Fritz', text: 'Bombe!', type: 'user', $permissions: fperms };
+    await call(onm254, null, { ...store.chat_messages.kw2 }, 'x.create');
+    assert.equal(kwPushes().length, 3);
+    await call(onm254, null, { ...store.chat_messages.kw2, reactionsJson: '{"A":"👍"}' }, 'x.update');
+    assert.equal(kwPushes().length, 3);
+    // Fremde ACL (Absender nicht Autor) → keine Prüfung
+    store.chat_messages.kw3 = { $id: 'kw3', convId: 'sg1', senderUid: 'A', text: 'Bombe', type: 'user', editedAt: 'x', $permissions: fperms };
+    await call(onm254, null, { ...store.chat_messages.kw3 }, 'x.update');
+    assert.equal(kwPushes().length, 3);
+    // Alte, nie bearbeitete Nachricht mit Keyword: Reaktion alarmiert nicht
+    store.chat_messages.kw4 = { $id: 'kw4', convId: 'sg1', senderUid: 'F', text: 'Bombe', type: 'user', reactionsJson: '{"A":"👍"}', $permissions: fperms };
+    await call(onm254, null, { ...store.chat_messages.kw3 }, 'x.update');
+    assert.equal(kwPushes().length, 3);
+    console.log('on-new-message Keyword nach Bearbeiten (Review 338) OK');
 
     // sync-supervisor-team: Wiederbeitritt → zurück in bestehende Chat-Teams
     const sst254 = load('sync-supervisor-team');
@@ -1357,8 +1446,105 @@ const call = async (fn, caller, body, event) => {
     assert.ok(teamsStore.rj1.has('RJ'), 'genehmigter Chat');
     assert.ok(!teamsStore.rj2.has('RJ'), 'ausstehender Chat: Teilnehmer nicht ins Team');
     assert.ok(teamsStore.rj3.has('RJ'), 'Guardian auch bei ausstehendem Chat');
+    // Review 338: Kinder starten als pending und werden per Update aktiv → approveChild nimmt sie zurück
+    teamsStore.rj1.delete('RJ'); teamsStore.rj3.delete('RJ'); teamsStore.org_rj ??= new Set();
+    store.members.rj_RA = { $id: 'rj_RA', orgId: 'rj', uid: 'RA', role: 'admin', status: 'active' };
+    store.members.rj_RJ = { ...store.members.rj_RJ, role: 'child', status: 'pending', guardianUids: ['RA'] };
+    await call(sst254, null, { ...store.members.rj_RJ }, 'databases.guardian.collections.members.documents.rj_RJ.update');
+    assert.ok(!teamsStore.rj1.has('RJ'), 'pending: noch nicht im Chat-Team');
+    r = await call(load('admin-member-action'), 'RA', { action: 'approveChild', orgId: 'rj', targetUid: 'RJ' });
+    assert.equal(r.s, 200, JSON.stringify(r));
+    assert.ok(teamsStore.rj1.has('RJ'), 'nach approveChild zurück im genehmigten Chat');
+    assert.ok(!teamsStore.rj2.has('RJ'), 'ausstehender Chat weiter ohne Teilnehmer');
+    assert.ok(teamsStore.rj3.has('RJ'), 'Guardian-Chat zurück');
     console.log('Release-Review 254 (Name, Einstellungen, Claim-E-Mail, Systemnachrichten, Wiederbeitritt) OK');
   }
+
+  // Globale Benachrichtigungs-Schalter (notificationSettingsJson) wirken serverseitig
+  {
+    const fs = require('fs');
+    // Kopien aus _shared (fcm, web-push, notification-settings, system-sig) müssen gleich sein
+    const read = (...p) => fs.readFileSync(path.join(FN, ...p), 'utf8').replace(/\r\n/g, '\n');
+    const functionIds = fs.readdirSync(FN).filter((fn) => fn !== '_shared' && fs.existsSync(path.join(FN, fn, 'src')));
+    for (const file of fs.readdirSync(path.join(FN, '_shared'))) {
+      const users = functionIds.filter((fn) => fs.existsSync(path.join(FN, fn, 'src', file)));
+      assert.ok(users.length > 0, `_shared/${file} wird nicht benutzt`);
+      for (const fn of users) assert.ok(read(fn, 'src', file) === read('_shared', file), `${fn}/src/${file} weicht von _shared ab`);
+    }
+    // fcm.js lädt web-push.js; beide Pakete müssen in der package.json stehen
+    for (const fn of functionIds.filter((f) => fs.existsSync(path.join(FN, f, 'src', 'fcm.js')))) {
+      assert.ok(fs.existsSync(path.join(FN, fn, 'src', 'web-push.js')), `${fn}: web-push.js fehlt`);
+      // 4.x zieht Pakete für Node ≥ 20 nach, die Functions laufen auf Node 16
+      assert.equal(JSON.parse(read(fn, 'package.json')).dependencies['web-push'], '3.6.7', `${fn}: web-push-Version`);
+    }
+
+    const settings = (uid, s) => { store.users[uid] = { $id: uid, displayName: uid, email: `${uid}@x.de`, fcmToken: `t-${uid}`, notificationSettingsJson: typeof s === 'string' ? s : s && JSON.stringify(s) }; };
+    const notified = () => pushes.flatMap((p) => p.uids).sort();
+
+    // Neue Nachrichten: [global, Org-Intervall, erwartet]
+    const cases = {
+      nsDefault: [undefined, 'always', true],
+      nsBroken: ['{kaputt', 'always', true],
+      nsNever: [{ newMessagesInterval: 'never' }, 'always', false], // der gemeldete Fehler
+      nsLegacyOff: [{ newMessages: false }, 'always', false],
+      nsOrgNever: [{ newMessagesInterval: 'always' }, 'never', false],
+      nsHourly: [{ newMessagesInterval: 'hourly' }, 'always', true],
+      nsOrgWins: [{ newMessagesInterval: 'never' }, 'hourly', true],
+    };
+    const uids = Object.keys(cases);
+    store.organizations.ns = { $id: 'ns', name: 'NS' };
+    for (const [uid, [global, own]] of Object.entries(cases)) {
+      settings(uid, global);
+      store.members[`ns_${uid}`] = { $id: `ns_${uid}`, orgId: 'ns', uid, role: 'member', status: 'active', messageAlertInterval: own };
+    }
+    settings('nsSender');
+    store.members.ns_nsSender = { $id: 'ns_nsSender', orgId: 'ns', uid: 'nsSender', role: 'member', status: 'active' };
+    store.conversations.nsc = { $id: 'nsc', orgId: 'ns', status: 'approved', isGroup: true, name: 'G', participantUids: ['nsSender', ...uids] };
+    const send = async (id) => {
+      pushes.length = 0;
+      store.chat_messages[id] = { $id: id, convId: 'nsc', senderUid: 'nsSender', text: 'hi', type: 'user',
+        $permissions: ['read("team:nsc")', 'read("user:nsSender")', 'update("user:nsSender")', 'delete("user:nsSender")'] };
+      await call(load('on-new-message'), null, { ...store.chat_messages[id] }, 'x.create');
+    };
+    await send('nsm1');
+    assert.deepEqual(notified(), uids.filter((u) => cases[u][2]).sort());
+    // Zweite Nachricht: stündlich (global wie Org) ist in der Abkühlzeit
+    await send('nsm2');
+    assert.deepEqual(notified(), ['nsBroken', 'nsDefault']);
+
+    // Chat-Anfragen: Angefragter, Aufsicht und Guardian je nach Schalter
+    settings('nsOff', { chatRequests: false, memberInvites: false });
+    settings('nsOn', { chatRequests: true, memberInvites: true });
+    const request = async (extra) => {
+      pushes.length = 0;
+      await call(load('on-new-conversation-request'), null, { $id: 'nsr', orgId: 'ns', status: 'pending', requestedBy: 'nsSender', ...extra });
+    };
+    await request({ participantUids: ['nsSender', 'nsOff'], canApproveUids: ['nsOn'], guardianUids: ['nsDefault', 'nsUnbekannt'] });
+    assert.deepEqual(notified(), ['nsDefault', 'nsOn', 'nsUnbekannt'], 'unlesbares users-Doc zählt als an');
+    await request({ participantUids: ['nsSender', 'nsOff'], canApproveUids: [], guardianUids: [] });
+    assert.deepEqual(notified(), []);
+
+    // Einladungen: Eltern-Zustimmung, Guardian-Hinweis, Ergebnis an den Einladenden
+    pushes.length = 0;
+    await call(load('on-child-org-invite'), null, { $id: 'nsi', parentUids: ['nsOff', 'nsOn'], childName: 'K', orgName: 'NS' });
+    assert.deepEqual(notified(), ['nsOn']);
+    pushes.length = 0;
+    await call(load('on-new-invitation'), null, { $id: 'nsj', email: 'nsOn@x.de', role: 'child', orgName: 'NS', guardianUids: ['nsOff', 'nsOn'] });
+    assert.deepEqual(notified(), ['nsOn']);
+    for (const [inviter, want] of [['nsOff', []], ['nsOn', ['nsOn']]]) {
+      pushes.length = 0;
+      const c = { $id: `nsv_${inviter}`, childUid: 'K9', orgId: 'ns', invitedByUid: inviter, parentUids: ['P9'], proposedGuardianUids: ['P9'], status: 'vetoed',
+        $permissions: [`read("user:${inviter}")`, `delete("user:${inviter}")`, 'read("user:P9")', 'update("user:P9")'] };
+      c.sig = require('node:crypto').createHmac('sha256', process.env.CONSENT_SIGNING_KEY || process.env.APPWRITE_API_KEY || '')
+        .update(JSON.stringify([c.childUid, c.orgId, c.invitedByUid, c.proposedGuardianUids, c.parentUids, null])).digest('hex');
+      store.org_invite_consents[c.$id] = c;
+      await call(load('on-parent-consent'), null, { ...c });
+      assert.deepEqual(notified(), want, `Veto an ${inviter}`);
+    }
+    console.log('Globale Benachrichtigungs-Schalter OK');
+  }
+
+  await webPushTests();
 
   tablesDbGuard();
   await sdkContract();
@@ -1381,6 +1567,169 @@ const TABLESDB_FUNCTIONS = [
   // Welle 5
   'admin-member-action', 'delete-account',
 ];
+
+// Web Push (docs/features/web-push.md): An-/Abmelden, Versand, Kontolöschung.
+// `web-push`, `google-auth-library` und die FCM-Verbindung sind ersetzt.
+async function webPushTests() {
+  const crypto = require('crypto');
+  const https = require('https');
+  const { EventEmitter } = require('events');
+  const ss = load('self-service');
+  const browser = (endpoint) => {
+    const ecdh = crypto.createECDH('prime256v1'); ecdh.generateKeys();
+    return { endpoint, keys: { p256dh: ecdh.getPublicKey().toString('base64url'), auth: crypto.randomBytes(16).toString('base64url') } };
+  };
+  const rows = () => Object.values(store.push_subscriptions ?? {});
+  const add = (uid, subscription, vapidKey = 'pub') => call(ss, uid, { action: 'addWebPush', subscription, vapidKey });
+  const APPLE = 'https://web.push.apple.com/';
+  store.push_subscriptions = {};
+
+  // Schlüssel fehlt auf dem Server bzw. passt nicht → ablehnen
+  delete process.env.VAPID_PUBLIC_KEY; delete process.env.VAPID_PRIVATE_KEY;
+  assert.equal((await add('W1', browser(`${APPLE}a`), undefined)).s, 409);
+  process.env.VAPID_PUBLIC_KEY = 'pub';
+  assert.equal((await add('W1', browser(`${APPLE}a`), 'alt')).s, 409);
+
+  // Nur echte Push-Dienste, gültige Schlüssel
+  for (const endpoint of ['http://web.push.apple.com/a', 'https://evil.example/a', 'https://web.push.apple.com.evil.example/a',
+    'https://evilpush.apple.com/a', 'https://localhost/a', 'https://169.254.169.254/latest', 'https://fcm.googleapis.com:8443/a',
+    'https://user:pw@fcm.googleapis.com/a', 'https://notify.windows.com.evil.example/', `${APPLE}${'x'.repeat(1100)}`, 'kein url', '', null, 5, {}]) {
+    assert.equal((await add('W1', browser(endpoint))).s, 400, String(endpoint));
+  }
+  const ok = browser(`${APPLE}a`);
+  for (const keys of [undefined, {}, { ...ok.keys, auth: 'AAAA' }, { ...ok.keys, p256dh: ok.keys.auth }, { ...ok.keys, p256dh: Buffer.alloc(65, 4).toString('base64url') }]) {
+    assert.equal((await add('W1', { endpoint: ok.endpoint, keys })).s, 400);
+  }
+  for (const s of [undefined, null, 'x', 5]) assert.equal((await add('W1', s)).s, 400);
+  assert.equal(rows().length, 0);
+
+  // Anmelden, wiederholt anmelden, Browser wechselt das Konto
+  for (const e of [`${APPLE}a`, 'https://fcm.googleapis.com/fcm/send/x', 'https://updates.push.services.mozilla.com/wpush/v2/x', 'https://wns2-db5p.notify.windows.com/w/?token=x']) {
+    assert.equal((await add('W1', browser(e))).s, 200, e);
+  }
+  assert.equal((await add('W1', ok)).s, 200);
+  assert.equal(rows().length, 4, 'gleicher Browser → keine zweite Zeile');
+  assert.ok(rows().every((r) => r.$permissions.length === 0 && r.$id.length === 36));
+  assert.equal((await add('W2', ok)).s, 200);
+  assert.deepEqual(rows().filter((r) => r.endpoint === ok.endpoint).map((r) => r.uid), ['W2']);
+  // Abmelden: nur eigene, unbekannte sind kein Fehler
+  assert.equal((await call(ss, 'W1', { action: 'removeWebPush', endpoint: ok.endpoint })).s, 200);
+  assert.equal(rows().length, 4, 'fremdes Abo bleibt');
+  assert.equal((await call(ss, 'W2', { action: 'removeWebPush', endpoint: ok.endpoint })).s, 200);
+  assert.equal((await call(ss, 'W2', { action: 'removeWebPush', endpoint: ok.endpoint })).s, 200);
+  assert.equal((await call(ss, 'W2', { action: 'removeWebPush' })).s, 400);
+
+  // „Auf allen Geräten abmelden“: alle eigenen Einträge, keine fremden
+  for (const [uid, n] of [['W5', 1], ['W5', 2], ['W6', 3]]) {
+    assert.equal((await add(uid, browser(`${APPLE}all-${n}`))).s, 200);
+  }
+  const pushUids = () => rows().map((r) => r.uid);
+  assert.equal(pushUids().filter((u) => u === 'W5').length, 2);
+  assert.equal((await call(ss, 'W5', { action: 'removeWebPush', all: true })).s, 200);
+  assert.equal(pushUids().filter((u) => u === 'W5').length, 0);
+  assert.equal(pushUids().filter((u) => u === 'W6').length, 1, 'fremde Geräte bleiben angemeldet');
+  assert.equal((await call(ss, 'W6', { action: 'removeWebPush', all: true })).s, 200);
+  assert.equal(rows().length, 3);
+  // Höchstens 10 Geräte: das am längsten unbenutzte fällt weg
+  for (let i = 0; i < 10; i++) {
+    await add('W3', browser(`${APPLE}w3-${i}`));
+    rows().find((r) => r.endpoint.endsWith(`w3-${i}`)).lastSeenAt = new Date(2026, 0, i === 4 ? 1 : i + 2).toISOString();
+  }
+  await add('W3', browser(`${APPLE}w3-neu`));
+  const w3 = rows().filter((r) => r.uid === 'W3').map((r) => r.endpoint);
+  assert.equal(w3.length, 10); assert.ok(!w3.includes(`${APPLE}w3-4`) && w3.includes(`${APPLE}w3-neu`));
+
+  // ── Versand über das echte sendToUsers ──
+  const sent = []; const fcmSent = []; const errors = [];
+  let answer = () => ({ statusCode: 201 });
+  const prevLoad = Module._load;
+  Module._load = function (req, ...rest) {
+    if (req === 'web-push') return { sendNotification: async (s, payload, options) => {
+      sent.push({ s, payload: JSON.parse(payload), options });
+      const r = answer(s); if (r.statusCode >= 300) throw Object.assign(new Error('x'), r); return r; } };
+    if (req === 'google-auth-library') return { GoogleAuth: class { async getAccessToken() { return 'at'; } } };
+    return prevLoad.call(this, req, ...rest);
+  };
+  const realRequest = https.request;
+  https.request = (_o, cb) => {
+    const rq = new EventEmitter();
+    rq.write = (p) => fcmSent.push(JSON.parse(p).message);
+    rq.end = () => { const rs = new EventEmitter(); rs.statusCode = 200; cb(rs); rs.emit('data', '{}'); rs.emit('end'); };
+    return rq;
+  };
+  try {
+    process.env.FCM_SERVICE_ACCOUNT_B64 = Buffer.from('{}').toString('base64'); process.env.FCM_PROJECT_ID = 'p';
+    const { sendToUsers } = require(path.join(FN, 'on-new-message', 'src', 'fcm.js'));
+    const { targetPath, buildPayload } = require(path.join(FN, 'on-new-message', 'src', 'web-push.js'));
+    const db = new TablesDB();
+    const push = async (uids, data = {}, opts) => { sent.length = 0; fcmSent.length = 0; errors.length = 0; return sendToUsers(db, uids, 'T', 'B', data, () => {}, (m) => errors.push(m), opts); };
+    store.push_subscriptions = {};
+    store.users.V1 = { $id: 'V1', fcmToken: 'tok1' }; store.users.V2 = { $id: 'V2' }; store.users.V3 = { $id: 'V3' };
+    await add('V1', browser(`${APPLE}v1`)); await add('V2', browser(`${APPLE}v2a`)); await add('V2', browser(`${APPLE}v2b`));
+
+    // Ohne privaten Schlüssel: nur Android, kein Fehler
+    assert.deepEqual([...await push(['V1', 'V2'])], ['V1']);
+    assert.equal(sent.length, 0); assert.equal(fcmSent.length, 1); assert.deepEqual(errors, []);
+    process.env.VAPID_PRIVATE_KEY = 'priv';
+
+    // Alle Geräte aller Nutzer, ohne Gerät nicht „erreicht“
+    let reached = await push(['V1', 'V2', 'V3'], { convId: 'c1', chatTitle: 'x' }, { tag: 'c1' });
+    assert.deepEqual([...reached].sort(), ['V1', 'V2']);
+    assert.equal(sent.length, 3); assert.equal(fcmSent.length, 1);
+    assert.deepEqual(fcmSent[0].android.notification, { channel_id: 'guardian_messages', tag: 'c1' });
+    const { payload, options, s } = sent[0];
+    assert.equal(payload.web_push, 8030);
+    assert.equal(payload.notification.navigate, 'https://app.guardian-com.de/?open=%2Fchat%2Fc1');
+    assert.equal(payload.notification.tag, 'c1'); assert.equal(payload.notification.data.path, '/chat/c1');
+    assert.ok(s.keys.p256dh && s.keys.auth); assert.match(options.topic, /^[A-Za-z0-9_-]{32}$/);
+    assert.equal(options.vapidDetails.subject, 'https://app.guardian-com.de'); assert.ok(options.timeout > 0);
+    // Ohne Tag: Android-Nutzlast wie bisher, kein Topic
+    await push(['V1']);
+    assert.deepEqual(fcmSent[0].android.notification, { channel_id: 'guardian_messages' });
+    assert.ok(!('topic' in sent[0].options) && !('tag' in sent[0].payload.notification));
+
+    // Abgelaufen (404/410) → Zeile weg; andere Fehler → Zeile bleibt, Endpunkt nie im Log
+    answer = (x) => ({ statusCode: x.endpoint.endsWith('v2a') ? 410 : x.endpoint.endsWith('v2b') ? 500 : 201 });
+    reached = await push(['V1', 'V2']);
+    assert.deepEqual([...reached], ['V1']);
+    assert.deepEqual(rows().map((r) => r.endpoint).sort(), [`${APPLE}v1`, `${APPLE}v2b`]);
+    assert.equal(errors.length, 1); assert.ok(!errors[0].includes('apple.com'));
+    // Datenbankfehler (z. B. Tabelle fehlt noch) stört Android nicht
+    const broken = Object.create(db); broken.listRows = async () => { throw new Error('table_not_found'); };
+    fcmSent.length = 0;
+    assert.deepEqual([...await sendToUsers(broken, ['V1'], 'T', 'B', {}, () => {}, () => {})], ['V1']);
+    assert.equal(fcmSent.length, 1);
+    assert.equal((await sendToUsers(db, [], 'T', 'B', {})).size, 0);
+
+    // Ziele beim Tippen
+    for (const [data, want] of [[{ type: 'new_announcement', orgId: 'o' }, '/org/o'], [{ type: 'chess', gameId: 'g', convId: 'c' }, '/chess/g'],
+      [{ type: 'claim_request' }, '/relationships'], [{ type: 'org_invite_consent' }, '/relationships'], [{ convId: 'c' }, '/chat/c'],
+      [{ convId: '' }, '/organizations'], [undefined, '/organizations'], [{ convId: '../x?y' }, '/chat/..%2Fx%3Fy']]) assert.equal(targetPath(data), want);
+    // Push-Dienste nehmen höchstens 4096 Byte an
+    assert.ok(Buffer.byteLength(buildPayload('👶'.repeat(500), '👶'.repeat(2000), { convId: 'c'.repeat(36) }, 'c'.repeat(36))) < 3000);
+  } finally {
+    Module._load = prevLoad; https.request = realRequest;
+    for (const k of ['VAPID_PUBLIC_KEY', 'VAPID_PRIVATE_KEY', 'FCM_SERVICE_ACCOUNT_B64', 'FCM_PROJECT_ID']) delete process.env[k];
+  }
+
+  // on-new-message: Nutzer ohne fcmToken (reine Web-Nutzer) sind Empfänger
+  store.users.V2.displayName = 'V2'; store.users.V3.displayName = 'V3';
+  for (const u of ['V2', 'V3']) store.members[`ns_${u}`] = { $id: `ns_${u}`, orgId: 'ns', uid: u, role: 'member', status: 'active', messageAlertInterval: 'hourly' };
+  store.conversations.wpc = { $id: 'wpc', orgId: 'ns', status: 'approved', participantUids: ['nsSender', 'V2'] };
+  pushes.length = 0;
+  await call(load('on-new-message'), null, { $id: 'wpm', convId: 'wpc', senderUid: 'nsSender', text: 'hi', type: 'user',
+    $permissions: ['read("team:wpc")', 'update("user:nsSender")'] }, 'x.create');
+  assert.deepEqual(pushes[0]?.uids, ['V2']);
+  assert.equal(pushes[0].tag, 'wpc', 'Pushes eines Chats ersetzen sich');
+  assert.ok(JSON.parse(store.members.ns_V2.lastMessageAlertAtJson).wpc, 'Abkühlzeit gemerkt');
+
+  // Kontolöschung entfernt die Abos des Nutzers, nicht die anderer
+  store.push_subscriptions = { p1: { $id: 'p1', uid: 'WD' }, p2: { $id: 'p2', uid: 'V1' } };
+  store.users.WD = { $id: 'WD', displayName: 'WD', email: 'wd@x.de', deletionStatus: 'deleting' };
+  await call(load('delete-account'), undefined, { action: 'run', uid: 'WD' });
+  assert.equal(store.users.WD, undefined); assert.deepEqual(Object.keys(store.push_subscriptions), ['p2']);
+  console.log('Web Push (Anmelden, Versand, Kontolöschung) OK');
+}
 
 function tablesDbGuard() {
   const fs = require('fs');
@@ -1406,8 +1755,11 @@ function tablesDbGuard() {
       assert.ok(!hit, hit && `${fn} ist als TablesDB markiert, nutzt aber noch ${hit[0]}`);
     }
   }
+  // Auch Functions außerhalb der Liste (neue, oder ohne Datenbank wie daily-error-report)
+  // dürfen die alte Schnittstelle nicht nutzen (Release-Review 338).
   const legacy = all.filter((fn) => !TABLESDB_FUNCTIONS.includes(fn) && LEGACY.some((re) => re.test(code(fn))));
-  console.log(`TablesDB: ${TABLESDB_FUNCTIONS.length} Functions umgestellt, ${legacy.length} noch mit Databases`);
+  assert.deepEqual(legacy, [], `Functions mit Databases statt TablesDB: ${legacy.join(', ')}`);
+  console.log(`TablesDB: ${TABLESDB_FUNCTIONS.length} Functions umgestellt, ${all.length - TABLESDB_FUNCTIONS.length} ohne Datenbank, 0 mit Databases`);
 }
 
 // SDK-Vertrag: Das ECHTE node-appwrite (appwrite/node_modules, gleiche Version wie in

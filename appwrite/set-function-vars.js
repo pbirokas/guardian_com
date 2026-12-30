@@ -9,11 +9,16 @@
  *   node set-function-vars.js            (setzt/überschreibt bei allen Functions)
  *   node set-function-vars.js --dry-run  (zeigt nur was getan werden würde)
  *   node set-function-vars.js --only=send-scheduled-messages  (nur diese Function(s), kommagetrennt)
+ *   node set-function-vars.js --vapid    (nur die Web-Push-Schlüssel aus .env, nur bei den
+ *                                         Functions, die sie brauchen; siehe generate-vapid-keys.js)
  *
  * Idempotent: existierende Variablen werden überschrieben (delete + create).
  */
 
 import { config } from 'dotenv';
+import { existsSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { Client, Functions, ID } from 'node-appwrite';
 
 config();
@@ -72,10 +77,29 @@ const FUNCTION_IDS = [
   'delete-account',
 ];
 
-const VARS_TO_SET = [
-  { key: 'APPWRITE_API_KEY', value: API_KEY_VALUE },
-  { key: 'APPWRITE_ENDPOINT', value: ENDPOINT_VALUE },
-];
+const VAPID = process.argv.includes('--vapid');
+const VAPID_PUBLIC = { key: 'VAPID_PUBLIC_KEY', value: process.env.VAPID_PUBLIC_KEY };
+const VAPID_PRIVATE = { key: 'VAPID_PRIVATE_KEY', value: process.env.VAPID_PRIVATE_KEY };
+if (VAPID && (!VAPID_PUBLIC.value || !VAPID_PRIVATE.value)) {
+  console.error('Fatal: VAPID_PUBLIC_KEY / VAPID_PRIVATE_KEY fehlen in .env — zuerst node generate-vapid-keys.js');
+  process.exit(1);
+}
+
+// Functions mit src/web-push.js versenden Pushes und brauchen beide Schlüssel;
+// self-service vergleicht nur den öffentlichen.
+const here = dirname(fileURLToPath(import.meta.url));
+const PUSH_FUNCTION_IDS = FUNCTION_IDS.filter((id) => existsSync(join(here, 'functions', id, 'src', 'web-push.js')));
+
+const TARGET_IDS = VAPID ? ['self-service', ...PUSH_FUNCTION_IDS] : FUNCTION_IDS;
+
+function varsFor(fnId) {
+  if (VAPID) return fnId === 'self-service' ? [VAPID_PUBLIC] : [VAPID_PUBLIC, VAPID_PRIVATE];
+  return [
+    { key: 'APPWRITE_API_KEY', value: API_KEY_VALUE },
+    { key: 'APPWRITE_ENDPOINT', value: ENDPOINT_VALUE },
+  ];
+}
+const VAR_LABEL = VAPID ? 'VAPID-Schlüssel' : 'APPWRITE_API_KEY + APPWRITE_ENDPOINT';
 
 async function setVarForFunction(fnId) {
   let existingVars = [];
@@ -89,7 +113,7 @@ async function setVarForFunction(fnId) {
   }
 
   if (DRY_RUN) {
-    for (const { key } of VARS_TO_SET) {
+    for (const { key } of varsFor(fnId)) {
       const exists = existingVars.find((v) => v.key === key);
       console.log(`  [DRY] ${fnId}: would ${exists ? 'update' : 'create'} ${key}`);
     }
@@ -97,7 +121,7 @@ async function setVarForFunction(fnId) {
   }
 
   try {
-    for (const { key, value } of VARS_TO_SET) {
+    for (const { key, value } of varsFor(fnId)) {
       const existing = existingVars.find((v) => v.key === key);
       // Atomar ersetzen: delete + create ließ bei einem Fehler dazwischen die
       // Variable weg (Function ohne API-Key, Release-Review 182).
@@ -105,7 +129,7 @@ async function setVarForFunction(fnId) {
       // node-appwrite ≥ 23: createVariable verlangt eine variableId (14.x: (fnId, key, value)).
       else await functions.createVariable({ functionId: fnId, variableId: ID.unique(), key, value });
     }
-    console.log(`  ✓ ${fnId}: APPWRITE_API_KEY + APPWRITE_ENDPOINT set`);
+    console.log(`  ✓ ${fnId}: ${varsFor(fnId).map((v) => v.key).join(' + ')} set`);
     return true;
   } catch (e) {
     const code = e.code ?? e.status ?? '?';
@@ -117,13 +141,13 @@ async function setVarForFunction(fnId) {
 async function main() {
   console.log('=== set-function-vars ===');
   console.log(`Mode: ${DRY_RUN ? 'DRY RUN' : 'LIVE'}`);
-  const ids = ONLY ?? FUNCTION_IDS;
-  const unknown = ids.filter((id) => !FUNCTION_IDS.includes(id));
+  const ids = ONLY ?? TARGET_IDS;
+  const unknown = ids.filter((id) => !TARGET_IDS.includes(id));
   if (unknown.length) {
-    console.error(`✗ Nicht in FUNCTION_IDS: ${unknown.join(', ')}`);
+    console.error(`✗ Hier nicht vorgesehen: ${unknown.join(', ')}`);
     process.exit(1);
   }
-  console.log(`Setting APPWRITE_API_KEY + APPWRITE_ENDPOINT for ${ids.length} functions...\n`);
+  console.log(`Setting ${VAR_LABEL} for ${ids.length} functions...\n`);
 
   const results = [];
   for (const fnId of ids) {

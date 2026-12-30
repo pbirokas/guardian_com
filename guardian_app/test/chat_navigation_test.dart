@@ -21,6 +21,69 @@ void main() {
     });
   });
 
+  group('openPathFromNotification (Web Push)', () {
+    test('nur Seiten, die eine Benachrichtigung öffnen darf', () {
+      for (final ok in ['/chat/a1', '/org/x-1', '/chess/g_1', '/relationships', '/organizations']) {
+        expect(isNotificationTarget(ok), isTrue, reason: ok);
+      }
+      for (final bad in [
+        '', '/', '/login', '/profile', '/chat/', '/chat/a/b', '/chat/../login',
+        '//evil.example', 'https://evil.example/chat/a', '/chat/a?x=1', '/chat/a#b', '/chat/a\n',
+      ]) {
+        expect(isNotificationTarget(bad), isFalse, reason: bad);
+      }
+    });
+
+    Future<GoRouter> start(WidgetTester tester, String initial) async {
+      Widget page(GoRouterState s) => Text(s.uri.path);
+      final router = GoRouter(initialLocation: initial, routes: [
+        for (final p in ['/splash', '/login', '/organizations', '/relationships',
+            '/org/:id', '/chat/:id', '/chess/:id'])
+          GoRoute(path: p, builder: (_, s) => page(s)),
+      ]);
+      addTearDown(router.dispose);
+      await tester.pumpWidget(MaterialApp.router(routerConfig: router));
+      return router;
+    }
+
+    testWidgets('Kaltstart: wartet Splash und Login ab, das letzte Ziel gewinnt',
+        (tester) async {
+      final router = await start(tester, '/splash');
+      openPathFromNotification(router, '/chat/a');
+      openPathFromNotification(router, '/chat/b');
+      router.go('/login');
+      await tester.pumpAndSettle();
+      expect(currentTopPath(router), '/login');
+      router.go('/organizations');
+      await tester.pumpAndSettle();
+      expect(currentTopPath(router), '/chat/b');
+      expect(pathBelowTop(router), '/organizations');
+
+      // Nur einmal: zurück bleibt zurück.
+      router.pop();
+      await tester.pumpAndSettle();
+      expect(currentTopPath(router), '/organizations');
+    });
+
+    testWidgets('offene App: öffnet sofort, stapelt nicht, ignoriert Fremdes',
+        (tester) async {
+      final router = await start(tester, '/organizations');
+      openPathFromNotification(router, '/chat/a');
+      await tester.pumpAndSettle();
+      openPathFromNotification(router, '/chat/b');
+      await tester.pumpAndSettle();
+      expect(currentTopPath(router), '/chat/b');
+      expect(pathBelowTop(router), '/organizations');
+      openPathFromNotification(router, '/login');
+      openPathFromNotification(router, '/chat/b');
+      await tester.pumpAndSettle();
+      expect(currentTopPath(router), '/chat/b');
+      openPathFromNotification(router, '/organizations');
+      await tester.pumpAndSettle();
+      expect(currentTopPath(router), '/organizations');
+    });
+  });
+
   group('openChatId (oberste Seite)', () {
     testWidgets('per push geöffneter Chat gilt als oberste Seite', (tester) async {
       Widget page(GoRouterState s) => Text(s.uri.path);

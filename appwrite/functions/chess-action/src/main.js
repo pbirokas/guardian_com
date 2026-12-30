@@ -38,6 +38,7 @@
 const { Client, TablesDB, Query, ID, Permission, Role } = require('node-appwrite');
 const { Chess } = require('chess.js');
 const { sendToUsers } = require('./fcm');
+const { systemMessageSignature } = require('./system-sig');
 
 const DB_ID = 'guardian';
 const COL_GAMES = 'chess_games';
@@ -115,13 +116,17 @@ const ACTIONS = {
     // zurückziehen kann man sie dort nicht mehr).
     const openCount = open.rows.filter((g) => g.status === 'active' || !isExpired(g)).length;
     if (openCount >= MAX_OPEN_GAMES_PER_PAIR) throw new HttpError(429, 'too_many_games');
-    const recent = await db.listRows(DB_ID, COL_GAMES, [
-      Query.equal('convId', conv.$id),
+    // Limit je Spieler über alle Chats (nicht je Chat — sonst N Chats ×
+    // MAX Herausforderungen samt Pushes, Release-Review 338). Der Herausfordernde
+    // ist immer Weiß oder Schwarz; beide Felder sind indexiert.
+    const dayAgo = Date.now() - 24 * 60 * 60 * 1000;
+    const recentAs = (field) => db.listRows(DB_ID, COL_GAMES, [
+      Query.equal(field, callerId),
       Query.orderDesc('$createdAt'),
       Query.limit(MAX_CHALLENGES_PER_DAY * 4),
     ]);
-    const dayAgo = Date.now() - 24 * 60 * 60 * 1000;
-    const mine = recent.rows.filter((g) =>
+    const [asWhite, asBlack] = await Promise.all([recentAs('whiteUid'), recentAs('blackUid')]);
+    const mine = [...asWhite.rows, ...asBlack.rows].filter((g) =>
       g.challengerUid === callerId && new Date(g.$createdAt).getTime() > dayAgo);
     if (mine.length >= MAX_CHALLENGES_PER_DAY) throw new HttpError(429, 'too_many_challenges');
 
@@ -452,7 +457,8 @@ async function requirePlayable(db, game) {
 
 async function postSystemMessage(db, conv, gameId, event, { actorName, detail, fallback }, error) {
   try {
-    await db.createRow(DB_ID, COL_MESSAGES, ID.unique(), {
+    const rowId = ID.unique();
+    const message = {
       convId: conv.$id,
       orgId: conv.orgId,
       senderUid: 'system',
@@ -465,7 +471,11 @@ async function postSystemMessage(db, conv, gameId, event, { actorName, detail, f
       systemTargetName: fallback.slice(0, 100),
       systemDetail: detail,
       chessGameId: gameId,
-    }, [Permission.read(Role.team(conv.$id))]);
+    };
+    // Signiert, sonst löscht on-new-message den Hinweis als Fälschung
+    // (Release-Review 338).
+    message.systemSig = systemMessageSignature(rowId, message);
+    await db.createRow(DB_ID, COL_MESSAGES, rowId, message, [Permission.read(Role.team(conv.$id))]);
   } catch (e) {
     // Der Hinweis im Chat darf die Partie nicht scheitern lassen.
     error(`system message ${event} for ${gameId} failed: ${e?.message}`);

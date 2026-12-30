@@ -1857,7 +1857,8 @@
             "runtime": "node-16.0",
             "execute": [],
             "events": [
-                "databases.guardian.collections.chat_messages.documents.*.create"
+                "databases.guardian.collections.chat_messages.documents.*.create",
+                "databases.guardian.collections.chat_messages.documents.*.update"
             ],
             "schedule": "",
             "timeout": 60,

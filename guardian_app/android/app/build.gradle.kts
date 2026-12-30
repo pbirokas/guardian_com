@@ -83,7 +83,7 @@ flutter {
 }
 
 // ── Build-Output umbenennen ───────────────────────────────────────────────────
-// app-release.aab → app-release-{versionCode}.aab
+// app-release.aab → zusätzlich release-archive/app-release-{versionCode}.aab
 // app-release.apk → app-release-{versionCode}.apk
 android.applicationVariants.configureEach {
     val variant = this
@@ -98,15 +98,24 @@ android.applicationVariants.configureEach {
     }
 }
 
+// AAB: `app-release.aab` bleibt liegen, eine Kopie mit versionCode landet in
+// `outputs/bundle/release-archive/`. Nicht umbenennen und keine weiteren .aab
+// in `outputs/bundle/release/` ablegen: `flutter build appbundle` prüft danach
+// die Debug-Symbole und nimmt ohne `app-release.aab` die erstbeste .aab aus dem
+// Ordner — meist ein alter Build, und der Build bricht mit „failed to strip
+// debug symbols" ab.
 tasks.whenTaskAdded {
     if (name == "bundleRelease" || name == "bundleDebug") {
         doLast {
             val bundleType = name.removePrefix("bundle").lowercase()
-            val bundleDir = layout.buildDirectory.dir("outputs/bundle/$bundleType").get().asFile
-            val canonical = File(bundleDir, "app-$bundleType.aab")
+            val outputs = layout.buildDirectory.dir("outputs/bundle").get().asFile
+            val canonical = File(outputs, "$bundleType/app-$bundleType.aab")
             if (canonical.exists()) {
                 val versionCode = android.defaultConfig.versionCode ?: 1
-                canonical.renameTo(File(bundleDir, "app-$bundleType-$versionCode.aab"))
+                canonical.copyTo(
+                    File(outputs, "$bundleType-archive/app-$bundleType-$versionCode.aab"),
+                    overwrite = true,
+                )
             }
         }
     }

@@ -72,8 +72,11 @@ class ChatScreen extends ConsumerStatefulWidget {
 }
 
 /// Im Web öffnet ein Rechtsklick auf eine Nachricht unser Menü — ohne das
-/// hier zusätzlich das Kontextmenü des Browsers darüber. Gezählt, weil
-/// (gestapelt oder beim Chat-Wechsel) kurz zwei Chat-Seiten leben.
+/// hier zusätzlich das Kontextmenü des Browsers darüber. Nur solange der
+/// Mauszeiger über der Nachrichtenliste ist: in Eingabe- und Suchfeld bleibt
+/// das Browser-Menü (Einfügen ohne Zwischenablage-Rückfrage, Release-Review
+/// 338). Gezählt, weil (gestapelt oder beim Chat-Wechsel) kurz zwei
+/// Chat-Seiten leben.
 abstract final class _BrowserMenuGuard {
   static int _count = 0;
 
@@ -140,12 +143,19 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   Duration _recordingDuration = Duration.zero;
   Timer? _recordingTimer;
 
+  bool _browserMenuGuardHeld = false;
+
+  void _setBrowserMenuGuard(bool hold) {
+    if (hold == _browserMenuGuardHeld) return;
+    _browserMenuGuardHeld = hold;
+    hold ? _BrowserMenuGuard.acquire() : _BrowserMenuGuard.release();
+  }
+
   @override
   void initState() {
     super.initState();
     _chatService = ref.read(chatServiceProvider);
     _router = ref.read(routerProvider);
-    _BrowserMenuGuard.acquire();
     _router.routerDelegate.addListener(_onRouteChanged);
     _markRead();
     _scrollController.addListener(_onScroll);
@@ -359,7 +369,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
 
   @override
   void dispose() {
-    _BrowserMenuGuard.release();
+    _setBrowserMenuGuard(false);
     _controller.removeListener(_onTextChanged);
     _typingTimer?.cancel();
     if (_isTyping) {
@@ -1410,7 +1420,10 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                         ),
                       ),
                     Expanded(
-                      child: Scrollbar(
+                      child: MouseRegion(
+                        onEnter: (_) => _setBrowserMenuGuard(true),
+                        onExit: (_) => _setBrowserMenuGuard(false),
+                        child: Scrollbar(
                   controller: _scrollController,
                   thumbVisibility: true,
                   child: ListView.builder(
@@ -1541,6 +1554,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                   },
                   ),
                 ),
+                      ),
               ),
             ],
           );

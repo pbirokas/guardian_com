@@ -16,6 +16,8 @@
  *  - setHideEmail      { hideEmail }               → users + alle eigenen Member-Docs
  *  - setNotificationSettings { settings }          → users.notificationSettingsJson
  *  - setFcmToken       { token }                   → users.fcmToken
+ *  - addWebPush        { subscription, vapidKey }  → push_subscriptions: diesen Browser für Web Push anmelden
+ *  - removeWebPush     { endpoint } | { all: true } → diesen Browser bzw. alle eigenen abmelden
  *  - setChessPrefs     { prefs }                   → users.chessPrefsJson (Brett/Figuren/Anzeige)
  *  - setChildAlertInterval { orgId, interval }     → eigenes Member-Doc
  *  - setMessageInterval    { orgId, interval }     → eigenes Member-Doc (+ notificationsEnabled)
@@ -33,6 +35,7 @@
  * des Aufrufers (bzw. Claims, an denen er beteiligt ist).
  */
 
+const crypto = require('node:crypto');
 const { Client, TablesDB, Users, Teams, Storage, Query, ID, Permission, Role } = require('node-appwrite');
 
 const DB_ID = 'guardian';
@@ -40,6 +43,18 @@ const COL_USERS = 'users';
 const COL_MEMBERS = 'members';
 const COL_ORGS = 'organizations';
 const COL_CLAIMS = 'claim_requests';
+const COL_PUSH = 'push_subscriptions';
+
+// Web Push: Der Server ruft den Endpunkt später selbst auf → nur die bekannten
+// Push-Dienste der Browser, sonst ließe er sich auf beliebige (auch interne)
+// Adressen lenken.
+const PUSH_HOSTS = [
+  /^fcm\.googleapis\.com$/,                  // Chrome, Edge (Android), Samsung, Opera
+  /^([a-z0-9-]+\.)*push\.apple\.com$/,       // Safari, iPhone/iPad
+  /^updates\.push\.services\.mozilla\.com$/, // Firefox
+  /^([a-z0-9-]+\.)+notify\.windows\.com$/,   // Edge (Windows)
+];
+const MAX_PUSH_DEVICES = 10;
 
 const INTERVALS = new Set(['always', 'hourly', 'daily', 'never']);
 const ORG_TAGS = new Set(['familie', 'freunde', 'schule', 'vereine', 'sonstiges']);
@@ -221,6 +236,63 @@ const ACTIONS = {
       await Promise.all(documents
         .filter((u) => u.$id !== callerId)
         .map((u) => db.updateRow(DB_ID, COL_USERS, u.$id, { fcmToken: null })));
+    }
+    return {};
+  },
+
+  // Bei jedem Start der Web-App mit eingeschalteten Benachrichtigungen erneut
+  // aufgerufen: Der Browser kann das Abo austauschen, und `lastSeenAt` zeigt,
+  // welche Geräte noch benutzt werden.
+  async addWebPush({ db, callerId, body }) {
+    // Abo mit anderem Schlüssel (Web-App und Server nicht auf gleichem Stand)
+    // ließe sich nie zustellen → gleich ablehnen statt still nichts zu senden.
+    if (!process.env.VAPID_PUBLIC_KEY || body.vapidKey !== process.env.VAPID_PUBLIC_KEY) {
+      throw new HttpError(409, 'vapid_key_mismatch');
+    }
+    const row = { uid: callerId, ...cleanSubscription(body.subscription), lastSeenAt: new Date().toISOString() };
+    const rowId = pushRowId(row.endpoint);
+    // Gleicher Browser, anderes Konto (ohne Abmelden gewechselt): die Zeile
+    // geht auf den neuen Nutzer über, der alte bekommt hier nichts mehr.
+    try {
+      await db.updateRow(DB_ID, COL_PUSH, rowId, row);
+    } catch (e) {
+      if (e?.code !== 404) throw e;
+      try {
+        await db.createRow(DB_ID, COL_PUSH, rowId, row, []);
+      } catch (e2) {
+        if (e2?.code !== 409) throw e2; // paralleler Aufruf war schneller
+        await db.updateRow(DB_ID, COL_PUSH, rowId, row);
+      }
+    }
+    const { rows } = await db.listRows(DB_ID, COL_PUSH, [Query.equal('uid', callerId), Query.limit(100)]);
+    const surplus = rows
+      .filter((r) => r.$id !== rowId)
+      .sort((a, b) => new Date(b.lastSeenAt) - new Date(a.lastSeenAt))
+      .slice(MAX_PUSH_DEVICES - 1);
+    await Promise.all(surplus.map((r) => db.deleteRow(DB_ID, COL_PUSH, r.$id).catch(() => {})));
+    return {};
+  },
+
+  async removeWebPush({ db, callerId, body }) {
+    if (body.all === true) {
+      // „Auf allen Geräten abmelden“. addWebPush hält höchstens MAX_PUSH_DEVICES
+      // Einträge; die Schleife fängt parallele Anmeldungen mit ab.
+      while (true) {
+        const { rows } = await db.listRows(DB_ID, COL_PUSH, [Query.equal('uid', callerId), Query.limit(100)]);
+        await Promise.all(rows.map((r) => db.deleteRow(DB_ID, COL_PUSH, r.$id).catch((e) => {
+          if (e?.code !== 404) throw e;
+        })));
+        if (rows.length < 100) return {};
+      }
+    }
+    if (typeof body.endpoint !== 'string' || !body.endpoint) throw new HttpError(400, 'endpoint required');
+    const rowId = pushRowId(body.endpoint);
+    try {
+      const row = await db.getRow(DB_ID, COL_PUSH, rowId);
+      // Gehört der Browser inzwischen einem anderen Konto, bleibt dessen Abo.
+      if (row.uid === callerId) await db.deleteRow(DB_ID, COL_PUSH, rowId);
+    } catch (e) {
+      if (e?.code !== 404) throw e;
     }
     return {};
   },
@@ -582,4 +654,35 @@ async function requireOwnMediaFile(storage, url, callerId) {
   if (!(file.$permissions ?? []).includes(`delete("user:${callerId}")`)) {
     throw new HttpError(403, 'Not your image');
   }
+}
+
+/** Doc-ID eines Browser-Abos: Hash des Endpunkts (Appwrite-IDs: max. 36 Zeichen). */
+function pushRowId(endpoint) {
+  return crypto.createHash('sha256').update(endpoint).digest('hex').slice(0, 36);
+}
+
+/** Prüft ein PushSubscription-Objekt des Browsers und liefert die Felder der Zeile. */
+function cleanSubscription(sub) {
+  const bad = (what) => new HttpError(400, `Invalid subscription: ${what}`);
+  const { endpoint, keys } = sub && typeof sub === 'object' ? sub : {};
+  let url;
+  try { url = new URL(endpoint); } catch (_) { throw bad('endpoint'); }
+  if (typeof endpoint !== 'string' || endpoint.length > 1024 || url.protocol !== 'https:' ||
+      url.port || url.username || url.password || !PUSH_HOSTS.some((re) => re.test(url.hostname))) {
+    throw bad('endpoint');
+  }
+  const { p256dh, auth } = keys && typeof keys === 'object' ? keys : {};
+  for (const [name, value, bytes] of [['p256dh', p256dh, 65], ['auth', auth, 16]]) {
+    if (typeof value !== 'string' || !/^[A-Za-z0-9_-]+$/.test(value) ||
+        Buffer.from(value, 'base64url').length !== bytes) throw bad(name);
+  }
+  try {
+    // Wirft, wenn p256dh kein Punkt auf der Kurve ist (sonst scheitert jeder Versand).
+    const ecdh = crypto.createECDH('prime256v1');
+    ecdh.generateKeys();
+    ecdh.computeSecret(Buffer.from(p256dh, 'base64url'));
+  } catch (_) {
+    throw bad('p256dh');
+  }
+  return { endpoint, p256dh, auth };
 }

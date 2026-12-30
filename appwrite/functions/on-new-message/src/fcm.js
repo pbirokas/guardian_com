@@ -5,6 +5,10 @@
  *   FCM_SERVICE_ACCOUNT_B64  Base64-kodiertes Firebase Service-Account-JSON
  *   FCM_PROJECT_ID           Firebase-Projekt-ID (z.B. guardian-app-b0f6c)
  *
+ * Vorlage — Kopien liegen in jeder Function, die Pushes sendet, zusammen mit
+ * web-push.js (Web-App), und müssen gleich bleiben (geprüft in
+ * test-functions-mock.cjs).
+ *
  * Verwendung:
  *   const { sendToUsers } = require('./fcm');
  *   await sendToUsers(db, ['uid1', 'uid2'], 'Titel', 'Text', { convId: '...' }, log, error);
@@ -12,6 +16,7 @@
 
 const https = require('https');
 const { GoogleAuth } = require('google-auth-library');
+const { sendWebPush } = require('./web-push');
 
 let _auth = null;
 
@@ -26,7 +31,7 @@ function getAuth() {
   return _auth;
 }
 
-async function fcmSend(token, title, notifBody, data) {
+async function fcmSend(token, title, notifBody, data, tag) {
   const accessToken = await getAuth().getAccessToken();
   const projectId = process.env.FCM_PROJECT_ID;
 
@@ -39,10 +44,7 @@ async function fcmSend(token, title, notifBody, data) {
       ),
       android: {
         priority: 'high',
-        notification: {
-          channel_id: 'guardian_messages',
-          tag: data?.convId,
-        },
+        notification: { channel_id: 'guardian_messages', tag },
       },
     },
   });
@@ -77,8 +79,9 @@ async function fcmSend(token, title, notifBody, data) {
 }
 
 /**
- * Sendet FCM-Notifications an eine Liste von User-UIDs.
- * Liest fcmToken direkt vom User-Doc. Entfernt abgelaufene Tokens automatisch.
+ * Sendet einen Push an alle Geräte der Nutzer: Android über FCM
+ * (`users.fcmToken`), Web-App über Web Push (`push_subscriptions`).
+ * Abgelaufene Tokens/Abos werden entfernt.
  *
  * @param {TablesDB} db      Initialisiertes node-appwrite TablesDB-Objekt
  * @param {string[]}  uids    Liste von User-UIDs
@@ -87,9 +90,21 @@ async function fcmSend(token, title, notifBody, data) {
  * @param {object}    data    Zusätzliche Payload-Felder (werden zu Strings konvertiert)
  * @param {Function}  log     Appwrite log-Funktion
  * @param {Function}  error   Appwrite error-Funktion
+ * @param {object}    [options]
+ * @param {string}    [options.tag]  Pushes mit gleichem Tag ersetzen sich auf dem Gerät
+ * @returns {Promise<Set<string>>} uids, bei denen mindestens ein Gerät erreicht wurde
  */
-async function sendToUsers(db, uids, title, body, data, log, error) {
-  if (!uids || uids.length === 0) return;
+async function sendToUsers(db, uids, title, body, data, log, error, { tag } = {}) {
+  if (!uids || uids.length === 0) return new Set();
+  const [fcm, web] = await Promise.all([
+    sendFcm(db, uids, title, body, data, tag, log, error),
+    sendWebPush(db, uids, title, body, data, { tag }, log, error),
+  ]);
+  return new Set([...fcm, ...web]);
+}
+
+async function sendFcm(db, uids, title, body, data, tag, log, error) {
+  const reached = new Set();
 
   const DB_ID = 'guardian';
   const COL_USERS = 'users';
@@ -106,9 +121,10 @@ async function sendToUsers(db, uids, title, body, data, log, error) {
     if (!token) continue;
 
     try {
-      const result = await fcmSend(token, title, body, data);
+      const result = await fcmSend(token, title, body, data, tag);
 
       if (result.statusCode === 200) {
+        reached.add(uid);
         log?.(`FCM OK uid=${uid}`);
       } else {
         const errCode = result.body?.error?.details?.[0]?.errorCode;
@@ -123,6 +139,7 @@ async function sendToUsers(db, uids, title, body, data, log, error) {
       error?.(`FCM request error uid=${uid}: ${err.message}`);
     }
   }
+  return reached;
 }
 
 module.exports = { sendToUsers };

@@ -109,10 +109,33 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   const CircularProgressIndicator()
                 else
                   _buildBody(l),
-                // Öffentliche Website: Datenschutzerklärung vor dem Login
-                // erreichbar (in der App steht sie unter Einstellungen).
+                // Öffentliche Website: Kurzanleitungen für Eltern und
+                // Datenschutzerklärung vor dem Login erreichbar (Letztere
+                // steht in der App unter Einstellungen).
                 if (kIsWeb) ...[
                   const SizedBox(height: 32),
+                  Text(l.parentGuidesTitle,
+                      textAlign: TextAlign.center,
+                      style: Theme.of(context).textTheme.titleSmall),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    alignment: WrapAlignment.center,
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      OutlinedButton.icon(
+                        onPressed: () => openExternalUrl(parentGuideAndroidUrl),
+                        icon: const Icon(Icons.picture_as_pdf_outlined),
+                        label: Text(l.parentGuideAndroid),
+                      ),
+                      OutlinedButton.icon(
+                        onPressed: () => openExternalUrl(parentGuideAppleUrl),
+                        icon: const Icon(Icons.picture_as_pdf_outlined),
+                        label: Text(l.parentGuideApple),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
                   TextButton(
                     onPressed: () => openExternalUrl(privacyPolicyUrl),
                     child: Text(l.privacyPolicy),

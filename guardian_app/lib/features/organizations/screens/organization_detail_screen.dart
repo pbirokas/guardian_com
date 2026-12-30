@@ -26,19 +26,22 @@ import '../../../core/models/notification_settings.dart';
 import '../../../core/models/org_member.dart';
 
 import '../../../core/models/organization.dart';
-import '../../../core/providers/chat_list_sort_provider.dart';
+import '../../../core/providers/chat_list_filter_provider.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../../chat/providers/chat_provider.dart';
 import '../providers/organizations_provider.dart';
 import '../../chess/screens/chess_challenge_sheet.dart';
 import '../../chess/screens/chess_tab.dart';
+import '../widgets/chat_filter_bar.dart';
 import 'bulk_import_screen.dart';
+import 'org_reports_screen.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/empty_state.dart';
 import '../../../core/widgets/list_skeleton.dart';
 import '../../../core/widgets/chat_avatar.dart';
 import '../../../core/widgets/motion.dart';
 import '../../../core/layout/split_view.dart';
+import '../../../core/utils/text_decode.dart';
 
 class OrganizationDetailScreen extends ConsumerStatefulWidget {
   final String orgId;
@@ -138,8 +141,17 @@ class _OrganizationDetailScreenState
         final isGuardian = !isAdmin && !isModerator && !isChild;
 
         final showChess = org.chessEnabled;
-        final tabCount =
-            3 + (showChess ? 1 : 0) + ((isAdmin || isModerator) ? 1 : 0);
+        // Reihenfolge wie in TabBar/TabBarView. Gemerkt wird die Kennung,
+        // nicht die Position: kommt gleichzeitig Schach dazu und fällt die
+        // Mod-Rolle weg, bleibt die Anzahl gleich, die Positionen nicht
+        // (Release-Review 338).
+        final tabIds = [
+          'members',
+          'chats',
+          'pinnwand',
+          if (showChess) 'chess',
+        ];
+        final tabCount = tabIds.length;
         return ShowCaseWidget(
           builder: (innerCtx) {
             void startTour() {
@@ -159,8 +171,10 @@ class _OrganizationDetailScreenState
             final storage = PageStorage.maybeOf(context);
             final tabKey = 'orgTab_$orgId';
             final savedTab =
-                storage?.readState(context, identifier: tabKey) as int?;
-            // Key = Tab-Anzahl: ändert sie sich (Rolle, Schach an/aus), wird
+                storage?.readState(context, identifier: tabKey);
+            final savedIndex =
+                savedTab is String ? tabIds.indexOf(savedTab) : -1;
+            // Key = Tab-Satz: ändert er sich (Rolle, Schach an/aus), wird
             // der Controller samt Tab-Leiste neu gebaut. Ohne Key übergibt
             // DefaultTabController seine Animation an einen neuen Controller,
             // und eine dabei abgebaute TabBar (AppTabBar wechselt ab 5 Tabs
@@ -169,12 +183,13 @@ class _OrganizationDetailScreenState
             // `_TabBarState._handleTabControllerAnimationTick` (Crashlytics,
             // Build 268). Den Tab stellt `savedTab` wieder her.
             return DefaultTabController(
-              key: ValueKey(tabCount),
+              key: ValueKey(tabIds.join(',')),
               length: tabCount,
-              initialIndex: (savedTab ?? 1).clamp(0, tabCount - 1),
+              initialIndex: savedIndex >= 0 ? savedIndex : 1,
               child: _TabIndexKeeper(
-                onChanged: (i) =>
-                    storage?.writeState(context, i, identifier: tabKey),
+                onChanged: (i) => storage?.writeState(
+                    context, tabIds[i.clamp(0, tabCount - 1)],
+                    identifier: tabKey),
                 child: Scaffold(
                 appBar: AppBar(
                   leading: ChatSplitScope.maybeOf(context) == null
@@ -212,76 +227,97 @@ class _OrganizationDetailScreenState
                     ],
                   ),
                   actions: [
-                    Showcase(
-                      key: _tourNotifKey,
-                      title: l.tourOrgNotifTitle,
-                      description: l.tourOrgNotifDesc,
-                      child: _OrgNotificationToggle(orgId: orgId),
-                    ),
-                    _OrgHelpButton(
-                      orgId: orgId,
-                      onTap: () => _showHelp(
-                        innerCtx, org, startTour,
-                        isAdmin: isAdmin,
-                        isModerator: isModerator,
+                    // Mit Meldungen und Menü sind es vier Symbole: auf dem
+                    // Handy enger setzen, damit der Org-Name lesbar bleibt.
+                    IconButtonTheme(
+                      data: IconButtonThemeData(
+                          style: isAdmin || isModerator
+                              ? const ButtonStyle(
+                                  visualDensity: VisualDensity.compact)
+                              : null),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (isAdmin || isModerator)
+                            Showcase(
+                              key: _tourReportsKey,
+                              title: l.tourOrgReportsTitle,
+                              description: l.tourOrgReportsDesc,
+                              child: OrgReportsButton(orgId: orgId),
+                            ),
+                          Showcase(
+                            key: _tourNotifKey,
+                            title: l.tourOrgNotifTitle,
+                            description: l.tourOrgNotifDesc,
+                            child: _OrgNotificationToggle(orgId: orgId),
+                          ),
+                          _OrgHelpButton(
+                            orgId: orgId,
+                            onTap: () => _showHelp(
+                              innerCtx, org, startTour,
+                              isAdmin: isAdmin,
+                              isModerator: isModerator,
+                            ),
+                          ),
+                          if (isAdmin || isModerator)
+                            Showcase(
+                              key: _tourMenuKey,
+                              title: l.tourOrgMenuTitle,
+                              description: l.tourOrgMenuDesc,
+                              child: PopupMenuButton<String>(
+                                icon: const Icon(Icons.more_vert),
+                                onSelected: (value) {
+                                  switch (value) {
+                                    case 'keywords':
+                                      _showKeywordsDialog(context, ref, org);
+                                    case 'edit':
+                                      _showEditDialog(context, ref, org);
+                                    case 'auditLog':
+                                      showModalBottomSheet<void>(
+                                        context: context,
+                                        isScrollControlled: true,
+                                        builder: (_) => _AuditLogSheet(orgId: orgId),
+                                      );
+                                  }
+                                },
+                                itemBuilder: (_) => [
+                                  if (isAdmin || isModerator) ...[
+                                    PopupMenuItem(
+                                      value: 'auditLog',
+                                      child: ListTile(
+                                        leading: const Icon(Icons.history_outlined),
+                                        title: Text(l.auditLog),
+                                        contentPadding: EdgeInsets.zero,
+                                        dense: true,
+                                      ),
+                                    ),
+                                  ],
+                                  if (isAdmin) ...[
+                                    PopupMenuItem(
+                                      value: 'keywords',
+                                      child: ListTile(
+                                        leading: const Icon(Icons.manage_search_outlined),
+                                        title: Text(l.keywordsTooltip),
+                                        contentPadding: EdgeInsets.zero,
+                                        dense: true,
+                                      ),
+                                    ),
+                                    PopupMenuItem(
+                                      value: 'edit',
+                                      child: ListTile(
+                                        leading: const Icon(Icons.edit_outlined),
+                                        title: Text(l.editTooltip),
+                                        contentPadding: EdgeInsets.zero,
+                                        dense: true,
+                                      ),
+                                    ),
+                                  ],
+                                ],
+                              ),
+                            ),
+                        ],
                       ),
                     ),
-                    if (isAdmin || isModerator)
-                      Showcase(
-                        key: _tourMenuKey,
-                        title: l.tourOrgMenuTitle,
-                        description: l.tourOrgMenuDesc,
-                        child: PopupMenuButton<String>(
-                          icon: const Icon(Icons.more_vert),
-                          onSelected: (value) {
-                            switch (value) {
-                              case 'keywords':
-                                _showKeywordsDialog(context, ref, org);
-                              case 'edit':
-                                _showEditDialog(context, ref, org);
-                              case 'auditLog':
-                                showModalBottomSheet<void>(
-                                  context: context,
-                                  isScrollControlled: true,
-                                  builder: (_) => _AuditLogSheet(orgId: orgId),
-                                );
-                            }
-                          },
-                          itemBuilder: (_) => [
-                            if (isAdmin || isModerator) ...[
-                              PopupMenuItem(
-                                value: 'auditLog',
-                                child: ListTile(
-                                  leading: const Icon(Icons.history_outlined),
-                                  title: Text(l.auditLog),
-                                  contentPadding: EdgeInsets.zero,
-                                  dense: true,
-                                ),
-                              ),
-                            ],
-                            if (isAdmin) ...[
-                              PopupMenuItem(
-                                value: 'keywords',
-                                child: ListTile(
-                                  leading: const Icon(Icons.manage_search_outlined),
-                                  title: Text(l.keywordsTooltip),
-                                  contentPadding: EdgeInsets.zero,
-                                  dense: true,
-                                ),
-                              ),
-                              PopupMenuItem(
-                                value: 'edit',
-                                child: ListTile(
-                                  leading: const Icon(Icons.edit_outlined),
-                                  title: Text(l.editTooltip),
-                                  contentPadding: EdgeInsets.zero,
-                                  dense: true,
-                                ),
-                              ),
-                            ],
-                          ],
-                        ),
-                      ),
                   ],
                   bottom: AppTabBar(
                     scrollable: tabCount > 4,
@@ -329,15 +365,6 @@ class _OrganizationDetailScreenState
                         Tab(
                             height: AppTabBar.tabHeight,
                             child: ChessTabLabel(orgId: orgId)),
-                      if (isAdmin || isModerator)
-                        Showcase(
-                          key: _tourReportsKey,
-                          title: l.tourOrgReportsTitle,
-                          description: l.tourOrgReportsDesc,
-                          child: Tab(
-                              height: AppTabBar.tabHeight,
-                              child: _ReportsTabLabel(orgId: orgId)),
-                        ),
                     ],
                   ),
                 ),
@@ -351,7 +378,6 @@ class _OrganizationDetailScreenState
                         isModerator: isModerator),
                     _PinnwandTab(orgId: orgId, canManage: isAdmin || isModerator),
                     if (showChess) ChessTab(org: org),
-                    if (isAdmin || isModerator) _ReportsTab(org: org),
                   ],
                 ),
               ),
@@ -583,7 +609,7 @@ class _OrganizationDetailScreenState
       if (file == null) return;
       final bytes = await file.readAsBytes();
 
-      final content = String.fromCharCodes(bytes);
+      final content = decodeTextFile(bytes);
       // Unterstützt: eine Zeile pro Keyword ODER kommagetrennt
       final raw = content
           .split(RegExp(r'[\n,;]'))
@@ -770,7 +796,6 @@ class _ChatsTab extends ConsumerStatefulWidget {
 }
 
 class _ChatsTabState extends ConsumerState<_ChatsTab> {
-  bool _supervisedExpanded = true;
   Timer? _refreshTimer;
 
   Organization get org => widget.org;
@@ -865,8 +890,8 @@ class _ChatsTabState extends ConsumerState<_ChatsTab> {
             (orgId: org.id, adminUid: org.adminUid)))
         : const AsyncData(<Conversation>[]);
     final membersAsync = ref.watch(orgMembersProvider(org.id));
-    final sortMode =
-        ref.watch(chatListSortProvider).value ?? ChatListSortMode.grouped;
+    final chosenFilter = ref.watch(chatListFilterProvider(org.id)).value;
+    final receipts = ref.watch(myReadReceiptsProvider).value ?? {};
 
     return FadeSwitcher(child: convsAsync.when(
       loading: () => const ListSkeleton(),
@@ -889,9 +914,9 @@ class _ChatsTabState extends ConsumerState<_ChatsTab> {
           return bt.compareTo(at);
         }
         final approvedGroups =
-            approved.where((c) => c.isGroup).toList();
+            approved.where((c) => c.isGroup).toList()..sort(byRecent);
         final approvedDirect =
-            approved.where((c) => !c.isGroup).toList();
+            approved.where((c) => !c.isGroup).toList()..sort(byRecent);
         final archivedConvs = convs
             .where((c) =>
                 c.status == ConversationStatus.archived &&
@@ -934,12 +959,48 @@ class _ChatsTabState extends ConsumerState<_ChatsTab> {
             .toList()
           ..sort(byRecent);
 
+        final filter = effectiveChatFilter(
+          chosenFilter,
+          hasDirect: approvedDirect.isNotEmpty,
+          hasGroup: approvedGroups.isNotEmpty,
+          hasSupervised: allSupervisorConvs.isNotEmpty,
+        );
+        final hasAnyChat = approved.isNotEmpty ||
+            allSupervisorConvs.isNotEmpty ||
+            archivedConvs.isNotEmpty;
+        final shownOwn = switch (filter) {
+          ChatListFilter.direct => approvedDirect,
+          ChatListFilter.group => approvedGroups,
+          ChatListFilter.supervised => const <Conversation>[],
+        };
+        // Archivierte stehen unter den Chats derselben Art.
+        final shownArchived = filter == ChatListFilter.supervised
+            ? const <Conversation>[]
+            : archivedConvs
+                .where((c) => c.isGroup == (filter == ChatListFilter.group))
+                .toList();
+        // Gleiche Regel wie der Punkt an der Chat-Kachel.
+        int unreadIn(List<Conversation> list) =>
+            list.where((c) => c.hasUnreadWith(currentUid, receipts)).length;
+
         return Stack(
           children: [
-            CustomScrollView(
+            Column(children: [
+            if (hasAnyChat)
+              ChatFilterBar(
+                selected: filter,
+                onSelected: (f) => ref
+                    .read(chatListFilterProvider(org.id).notifier)
+                    .select(f),
+                unreadDirect: unreadIn(approvedDirect),
+                unreadGroup: unreadIn(approvedGroups),
+                unreadSupervised: unreadIn(allSupervisorConvs),
+                showSupervised: allSupervisorConvs.isNotEmpty,
+              ),
+            Expanded(child: CustomScrollView(
               // Scroll-Position überlebt den Chat-Wechsel in der geteilten
-              // Ansicht (siehe orgPaneStorage).
-              key: const PageStorageKey('org-chats'),
+              // Ansicht (siehe orgPaneStorage) — je Chat-Art eine eigene.
+              key: PageStorageKey('org-chats-${filter.name}'),
               slivers: [
                 // Ausstehende Anfragen der Kinder (für Guardians)
                 if (!isAdmin && guardianPending.isNotEmpty)
@@ -1100,125 +1161,62 @@ class _ChatsTabState extends ConsumerState<_ChatsTab> {
                     ),
                   ),
 
-                // Eigene genehmigte Chats
-                if (approved.isEmpty && allSupervisorConvs.isEmpty && ownPendingConvs.isEmpty)
+                // Chats der gewählten Art
+                if (!hasAnyChat && ownPendingConvs.isEmpty)
                   SliverFillRemaining(
                     child: EmptyState(
                       icon: Icons.chat_bubble_outline,
                       message: l.noChatsGuardian,
                     ),
                   )
-                else ...[
-                  // Sortier-Umschalter für die eigenen Chats
-                  if (approved.isNotEmpty)
-                    SliverToBoxAdapter(
-                      child: Padding(
-                        padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-                        child: Align(
-                          alignment: Alignment.centerRight,
-                          child: SegmentedButton<ChatListSortMode>(
-                            showSelectedIcon: false,
-                            style: const ButtonStyle(
-                              visualDensity: VisualDensity.compact,
-                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                            ),
-                            segments: [
-                              ButtonSegment(
-                                value: ChatListSortMode.grouped,
-                                icon: const Icon(Icons.view_agenda_outlined, size: 16),
-                                label: Text(l.chatSortGrouped),
-                              ),
-                              ButtonSegment(
-                                value: ChatListSortMode.recent,
-                                icon: const Icon(Icons.schedule, size: 16),
-                                label: Text(l.chatSortRecent),
-                              ),
-                            ],
-                            selected: {sortMode},
-                            onSelectionChanged: (s) => ref
-                                .read(chatListSortProvider.notifier)
-                                .setMode(s.first),
+                else if (hasAnyChat) ...[
+                  _buildSectionLabel(
+                      context,
+                      switch (filter) {
+                        ChatListFilter.direct => l.sectionDirectChats,
+                        ChatListFilter.group => l.sectionGroups,
+                        ChatListFilter.supervised =>
+                          l.monitoredChats(allSupervisorConvs.length),
+                      }),
+                  if (filter == ChatListFilter.supervised)
+                    SliverList(
+                      delegate: SliverChildBuilderDelegate(
+                        (ctx, i) => membersAsync.maybeWhen(
+                          data: (members) => _ConversationTile(
+                            conv: allSupervisorConvs[i],
+                            members: members,
+                            currentUid: currentUid,
+                            ref: ref,
+                            isSupervisor: true,
+                            isAdminOrMod: isAdmin || isModerator,
+                            onArchive: (isAdmin || isModerator)
+                                ? () => runReportingErrors(context, () => ref.read(chatServiceProvider).archiveConversation(allSupervisorConvs[i].id))
+                                : null,
+                            onDelete: (isAdmin || isModerator)
+                                ? () => runReportingErrors(context, () => ref.read(chatServiceProvider).deleteConversation(allSupervisorConvs[i].id))
+                                : null,
                           ),
+                          orElse: () => const SizedBox(),
                         ),
+                        childCount: allSupervisorConvs.length,
+                      ),
+                    )
+                  else if (shownOwn.isNotEmpty)
+                    _buildOwnConvList(shownOwn, membersAsync)
+                  else if (shownArchived.isEmpty)
+                    SliverFillRemaining(
+                      hasScrollBody: false,
+                      child: EmptyState(
+                        icon: filter == ChatListFilter.group
+                            ? Icons.groups_outlined
+                            : Icons.chat_bubble_outline,
+                        message: filter == ChatListFilter.group
+                            ? l.noGroupChats
+                            : l.noDirectChats,
                       ),
                     ),
-                  // Nach Aktualität: alle eigenen Chats in einer Liste
-                  if (sortMode == ChatListSortMode.recent &&
-                      approved.isNotEmpty)
-                    _buildOwnConvList(
-                        [...approved]..sort(byRecent), membersAsync),
-                  // Gruppen
-                  if (sortMode == ChatListSortMode.grouped &&
-                      approvedGroups.isNotEmpty) ...[
-                    _buildSectionLabel(context, l.sectionGroups),
-                    _buildOwnConvList(approvedGroups, membersAsync),
-                  ],
-                  // Einzel-Chats
-                  if (sortMode == ChatListSortMode.grouped &&
-                      approvedDirect.isNotEmpty) ...[
-                    _buildSectionLabel(context, l.sectionDirectChats),
-                    _buildOwnConvList(approvedDirect, membersAsync),
-                  ],
-                  // Überwachte Chats (für Moderatoren + Guardians)
-                  if (allSupervisorConvs.isNotEmpty) ...[
-                    SliverToBoxAdapter(
-                      child: InkWell(
-                        onTap: () => setState(
-                            () => _supervisedExpanded = !_supervisedExpanded),
-                        child: Padding(
-                          padding: const EdgeInsets.fromLTRB(16, 16, 8, 4),
-                          child: Row(
-                            children: [
-                              Icon(Icons.visibility_outlined,
-                                  size: 14,
-                                  color: Theme.of(context).colorScheme.onSurfaceVariant),
-                              const SizedBox(width: 6),
-                              Text(
-                                l.monitoredChats(allSupervisorConvs.length),
-                                style: TextStyle(
-                                    fontSize: 12,
-                                    color: Theme.of(context).colorScheme.onSurfaceVariant,
-                                    fontWeight: FontWeight.bold),
-                              ),
-                              const Spacer(),
-                              Icon(
-                                _supervisedExpanded
-                                    ? Icons.expand_less
-                                    : Icons.expand_more,
-                                size: 18,
-                                color: Theme.of(context).colorScheme.onSurfaceVariant,
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                    if (_supervisedExpanded)
-                      SliverList(
-                        delegate: SliverChildBuilderDelegate(
-                          (ctx, i) => membersAsync.maybeWhen(
-                            data: (members) => _ConversationTile(
-                              conv: allSupervisorConvs[i],
-                              members: members,
-                              currentUid: currentUid,
-                              ref: ref,
-                              isSupervisor: true,
-                              isAdminOrMod: isAdmin || isModerator,
-                              onArchive: (isAdmin || isModerator)
-                                  ? () => runReportingErrors(context, () => ref.read(chatServiceProvider).archiveConversation(allSupervisorConvs[i].id))
-                                  : null,
-                              onDelete: (isAdmin || isModerator)
-                                  ? () => runReportingErrors(context, () => ref.read(chatServiceProvider).deleteConversation(allSupervisorConvs[i].id))
-                                  : null,
-                            ),
-                            orElse: () => const SizedBox(),
-                          ),
-                          childCount: allSupervisorConvs.length,
-                        ),
-                      ),
-                  ],
                   // Archivierte Chats
-                  if (archivedConvs.isNotEmpty) ...[
+                  if (shownArchived.isNotEmpty) ...[
                     SliverToBoxAdapter(
                       child: Padding(
                         padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
@@ -1229,7 +1227,7 @@ class _ChatsTabState extends ConsumerState<_ChatsTab> {
                                 color: Theme.of(context).colorScheme.onSurfaceVariant),
                             const SizedBox(width: 6),
                             Text(
-                              l.archivedChats(archivedConvs.length),
+                              l.archivedChats(shownArchived.length),
                               style: TextStyle(
                                   fontSize: 12,
                                   color: Theme.of(context).colorScheme.onSurfaceVariant,
@@ -1243,21 +1241,21 @@ class _ChatsTabState extends ConsumerState<_ChatsTab> {
                       delegate: SliverChildBuilderDelegate(
                         (ctx, i) => membersAsync.maybeWhen(
                           data: (members) => _ConversationTile(
-                            conv: archivedConvs[i],
+                            conv: shownArchived[i],
                             members: members,
                             currentUid: currentUid,
                             ref: ref,
                             isAdminOrMod: isAdmin || isModerator,
                             onUnarchive: (isAdmin || isModerator)
                                 ? () async {
-                                    if (!await runReportingErrors(context, () => ref.read(chatServiceProvider).approveConversation(archivedConvs[i].id))) return;
+                                    if (!await runReportingErrors(context, () => ref.read(chatServiceProvider).approveConversation(shownArchived[i].id))) return;
                                     ref.invalidate(orgConversationsProvider(org.id));
                                     ref.invalidate(adminConversationsProvider(org.id));
                                   }
                                 : null,
                             onDelete: (isAdmin || isModerator)
                                 ? () async {
-                                    if (!await runReportingErrors(context, () => ref.read(chatServiceProvider).deleteConversation(archivedConvs[i].id))) return;
+                                    if (!await runReportingErrors(context, () => ref.read(chatServiceProvider).deleteConversation(shownArchived[i].id))) return;
                                     ref.invalidate(orgConversationsProvider(org.id));
                                     ref.invalidate(adminConversationsProvider(org.id));
                                   }
@@ -1265,7 +1263,7 @@ class _ChatsTabState extends ConsumerState<_ChatsTab> {
                           ),
                           orElse: () => const SizedBox(),
                         ),
-                        childCount: archivedConvs.length,
+                        childCount: shownArchived.length,
                       ),
                     ),
                   ],
@@ -1278,7 +1276,8 @@ class _ChatsTabState extends ConsumerState<_ChatsTab> {
                     ),
                 ],
               ],
-            ),
+            )),
+            ]),
             // FAB für Admin/Moderator: Gruppe erstellen
             if (isAdmin || isModerator)
               Positioned(
@@ -2098,6 +2097,7 @@ class _MembersTab extends ConsumerWidget {
       return l.errorChildAccountRoleLocked;
     }
     if (text.contains('not_a_contact')) return l.inviteErrorNotContact;
+    if (text.contains('child_role_blocked')) return l.errorChildRoleBlocked;
     return l.errorMessage(text.replaceFirst('Exception: ', ''));
   }
 
@@ -3786,8 +3786,6 @@ class _PendingChildTile extends StatelessWidget {
   }
 }
 
-// ── Reports Tab Label ─────────────────────────────────────────────────────────
-
 // ── Pinnwand-Tab-Label mit Aktiv-Indikator ────────────────────────────────────
 
 class _PinnwandTabLabel extends ConsumerWidget {
@@ -3826,245 +3824,6 @@ class _PinnwandTabLabel extends ConsumerWidget {
           ),
       ],
     );
-  }
-}
-
-class _ReportsTabLabel extends ConsumerWidget {
-  final String orgId;
-  const _ReportsTabLabel({required this.orgId});
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final l = AppLocalizations.of(context);
-    final count = ref.watch(organizationProvider(orgId)).value?.pendingReportsCount ?? 0;
-    return Stack(
-      clipBehavior: Clip.none,
-      children: [
-        Padding(
-          padding: EdgeInsets.only(right: count > 0 ? 8 : 0),
-          child: TabIconLabel(
-              icon: const Icon(Icons.flag_outlined), text: l.tabReports),
-        ),
-        if (count > 0)
-          Positioned(
-            right: 0,
-            top: -4,
-            child: Container(
-              padding: const EdgeInsets.all(3),
-              decoration: BoxDecoration(
-                color: context.colors.error,
-                shape: BoxShape.circle,
-              ),
-              child: Text(
-                '$count',
-                style: TextStyle(fontSize: 9, color: context.colors.onError),
-              ),
-            ),
-          ),
-      ],
-    );
-  }
-}
-
-
-// ── Reports Tab ───────────────────────────────────────────────────────────────
-
-class _ReportsTab extends ConsumerStatefulWidget {
-  final Organization org;
-  const _ReportsTab({required this.org});
-
-  @override
-  ConsumerState<_ReportsTab> createState() => _ReportsTabState();
-}
-
-class _ReportsTabState extends ConsumerState<_ReportsTab> {
-  bool _showArchived = false;
-
-  @override
-  Widget build(BuildContext context) {
-    final l = AppLocalizations.of(context);
-    final reportsAsync = ref.watch(_orgReportsProvider(widget.org.id));
-
-    return FadeSwitcher(child: reportsAsync.when(
-      loading: () => const ListSkeleton(),
-      error: (e, _) => Center(child: Text(l.errorMessage(e.toString()))),
-      data: (allReports) {
-        final pending =
-            allReports.where((r) => r['status'] == 'pending').toList();
-        final archived =
-            allReports.where((r) => r['status'] == 'reviewed').toList();
-        final visible = _showArchived ? allReports : pending;
-
-        return Column(
-          children: [
-            // Toggle-Leiste
-            if (archived.isNotEmpty)
-              InkWell(
-                onTap: () => setState(() => _showArchived = !_showArchived),
-                child: Padding(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-                  child: Row(
-                    children: [
-                      Icon(
-                        _showArchived
-                            ? Icons.visibility_off_outlined
-                            : Icons.archive_outlined,
-                        size: 16,
-                        color: context.colors.onSurfaceVariant,
-                      ),
-                      const SizedBox(width: 8),
-                      Text(
-                        _showArchived
-                            ? l.hideArchived
-                            : l.showArchived(archived.length),
-                        style:
-                            TextStyle(fontSize: 12, color: context.colors.onSurfaceVariant),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            Expanded(
-              child: visible.isEmpty
-                  ? EmptyState(
-                      icon: Icons.flag_outlined,
-                      message:
-                          _showArchived ? l.noReports : l.noPendingReports,
-                    )
-                  : ListView.separated(
-                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-                      itemCount: visible.length,
-                      separatorBuilder: (_, _) => const Divider(height: 1),
-                      itemBuilder: (ctx, i) {
-                        final report = visible[i];
-                        final isPending = report['status'] == 'pending';
-                        return ListTile(
-                          leading: CircleAvatar(
-                            backgroundColor: isPending
-                                ? context.colors.error.withAlpha(30)
-                                : context.colors.onSurfaceVariant.withAlpha(30),
-                            child: Icon(
-                              isPending
-                                  ? Icons.flag_outlined
-                                  : Icons.archive_outlined,
-                              color:
-                                  isPending ? context.colors.error : context.colors.onSurfaceVariant,
-                              size: 20,
-                            ),
-                          ),
-                          title: Text(
-                            report['messageSenderName'] as String? ?? '?',
-                            style: TextStyle(
-                              fontWeight: isPending
-                                  ? FontWeight.bold
-                                  : FontWeight.normal,
-                              color: isPending ? null : context.colors.onSurfaceVariant,
-                            ),
-                          ),
-                          subtitle: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                report['messageText'] as String? ?? '',
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  color: isPending ? null : context.colors.onSurfaceVariant,
-                                ),
-                              ),
-                              Text(
-                                isPending ? l.reportPending : l.reportReviewed,
-                                style: TextStyle(
-                                  fontSize: 11,
-                                  color: isPending ? context.colors.error : context.colors.onSurfaceVariant,
-                                ),
-                              ),
-                            ],
-                          ),
-                          isThreeLine: true,
-                          trailing: PopupMenuButton<String>(
-                            onSelected: (action) async {
-                              if (action == 'reviewed') {
-                                await ref
-                                    .read(chatServiceProvider)
-                                    .markReportReviewed(
-                                        report['id'] as String, widget.org.id);
-                              } else if (action == 'delete_msg') {
-                                await _deleteMessage(context, report);
-                              }
-                            },
-                            itemBuilder: (_) => [
-                              if (isPending)
-                                PopupMenuItem(
-                                  value: 'reviewed',
-                                  child: ListTile(
-                                    leading: Icon(
-                                        Icons.check_circle_outline,
-                                        color: context.appColors.success),
-                                    title: Text(l.markReviewed),
-                                    contentPadding: EdgeInsets.zero,
-                                  ),
-                                ),
-                              PopupMenuItem(
-                                value: 'delete_msg',
-                                child: ListTile(
-                                  leading: Icon(Icons.delete_outline,
-                                      color: context.colors.error),
-                                  title: Text(l.deleteMessage,
-                                      style: TextStyle(color: context.colors.error)),
-                                  contentPadding: EdgeInsets.zero,
-                                ),
-                              ),
-                            ],
-                          ),
-                          onTap: () {
-                            final convId = report['convId'] as String?;
-                            if (convId != null) openChat(context, convId);
-                          },
-                        );
-                      },
-                    ),
-            ),
-          ],
-        );
-      },
-    ));
-  }
-
-  Future<void> _deleteMessage(
-      BuildContext context, Map<String, dynamic> report) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (ctx) {
-        final ld = AppLocalizations.of(ctx);
-        return AlertDialog(
-          title: Text(ld.deleteMessage),
-          content: Text(ld.deleteMessageContent),
-          actions: [
-            TextButton(
-                onPressed: () => Navigator.pop(ctx, false),
-                child: Text(ld.cancel)),
-            FilledButton(
-              style: FilledButton.styleFrom(backgroundColor: context.colors.error, foregroundColor: context.colors.onError),
-              onPressed: () => Navigator.pop(ctx, true),
-              child: Text(ld.delete),
-            ),
-          ],
-        );
-      },
-    );
-    if (confirmed != true) return;
-
-    final convId = report['convId'] as String?;
-    final msgId = report['msgId'] as String?;
-    final reportId = report['id'] as String;
-
-    if (convId != null && msgId != null) {
-      await ref.read(chatServiceProvider).moderateSoftDeleteMessage(convId, msgId);
-    }
-    await ref.read(chatServiceProvider).markReportReviewed(reportId, widget.org.id);
   }
 }
 
@@ -4140,11 +3899,6 @@ class _PendingInviteTile extends StatelessWidget {
     );
   }
 }
-
-final _orgReportsProvider =
-    StreamProvider.family<List<Map<String, dynamic>>, String>((ref, orgId) {
-  return ref.watch(chatServiceProvider).watchReports(orgId);
-});
 
 // ── Pinnwand ──────────────────────────────────────────────────────────────────
 

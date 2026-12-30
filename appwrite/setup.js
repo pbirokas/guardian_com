@@ -279,6 +279,8 @@ async function setupMessages() {
   // Schach-Hinweise (chess-action): Partie-ID + Detail (z. B. endReason)
   await str(COL.MESSAGES,  'chessGameId',         36);
   await str(COL.MESSAGES,  'systemDetail',        50);
+  await str(COL.MESSAGES,  'systemSig',           64);   // HMAC, functions/_shared/system-sig.js (Review 338)
+  await str(COL.MESSAGES,  'keywordSig',          64);   // HMAC, Keyword-Alarm auch nach Bearbeiten (on-new-message, Review 338)
   await bool(COL.MESSAGES, 'isGif',                     false, false);
   await dt(COL.MESSAGES,   'deletedAt');
   await str(COL.MESSAGES,  'deletedBy',          36);
@@ -499,6 +501,21 @@ async function setupChessGames() {
   await idx('chess_games', 'lastMoveAt_idx',  'key', ['lastMoveAt'], ['DESC']);
 }
 
+async function setupPushSubscriptions() {
+  // Web Push: ein Doc je Browser (docs/features/web-push.md). Bewusst ohne
+  // Collection- und Doc-Rechte — Endpunkt und Schlüssel erlauben, das Gerät zu
+  // adressieren. Angelegt/gelöscht nur über self-service (add/removeWebPush),
+  // gelesen von sendToUsers. Doc-ID = Hash des Endpunkts → ein Browser gehört
+  // immer nur zu einem Konto.
+  await createCollection('push_subscriptions', 'PushSubscriptions', []);
+  await str('push_subscriptions', 'uid',      36,   true);
+  await str('push_subscriptions', 'endpoint', 1024, true);
+  await str('push_subscriptions', 'p256dh',   128,  true);
+  await str('push_subscriptions', 'auth',     64,   true);
+  await dt('push_subscriptions',  'lastSeenAt', true); // letzter App-Start in diesem Browser
+  await idx('push_subscriptions', 'uid_idx', 'key', ['uid']);
+}
+
 async function setupAppConfig() {
   // Versions-Manifest für die In-App-Update-Prüfung. Öffentlich lesbar (Role.any),
   // damit die Prüfung schon vor dem Login/am Login-Screen greift. Enthält nur
@@ -586,6 +603,7 @@ async function main() {
   await setupAuditLog();
   await setupReadReceipts();
   await setupChessGames();
+  await setupPushSubscriptions();
   await setupAppConfig();
   await setupMediaBucket();
 

@@ -1,5 +1,6 @@
 ﻿const { Client, TablesDB } = require('node-appwrite');
 const { sendToUsers } = require('./fcm');
+const { withSettingOn } = require('./notification-settings');
 
 const DB_ID = 'guardian';
 const COL_ORGANIZATIONS = 'organizations';
@@ -43,6 +44,13 @@ module.exports = async ({ req, res, log, error }) => {
     return res.empty();
   }
 
+  // Wer Pushes für Chat-Anfragen ausgeschaltet hat, sieht sie nur in der App.
+  const notifyUids = await withSettingOn(db, [...notifyUidSet], 'chatRequests');
+  if (notifyUids.length === 0) {
+    log('All recipients disabled chat request notifications, skipping');
+    return res.empty();
+  }
+
   // Org-Name + Antragsteller-Name parallel laden
   const [orgSnap, requesterSnap] = await Promise.all([
     db.getRow(DB_ID, COL_ORGANIZATIONS, orgId).catch(() => null),
@@ -53,7 +61,7 @@ module.exports = async ({ req, res, log, error }) => {
 
   // Pro Empfänger individuelle Nachricht senden
   const sends = [];
-  for (const uid of notifyUidSet) {
+  for (const uid of notifyUids) {
     const isApprover = (canApproveUids ?? []).includes(uid);
     const isTarget = uid === targetUid;
 

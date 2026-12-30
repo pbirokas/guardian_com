@@ -443,12 +443,6 @@ class AppLocalizationsDe extends AppLocalizations {
   String get invitationsSubtitle => 'Bei Einladungen in Organisationen';
 
   @override
-  String get orgChanges => 'Org-Änderungen';
-
-  @override
-  String get orgChangesSubtitle => 'Bei Änderungen in meinen Organisationen';
-
-  @override
   String get intervalAlways => 'Jede Nachricht';
 
   @override
@@ -520,14 +514,14 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get keywordsHelpBody =>
-      'Wozu dienen Schlüsselwörter?\nGuardians und Moderatoren werden benachrichtigt, sobald eines dieser Wörter in einem Chat-Nachricht erscheint. So lassen sich sensible Themen oder Risikobegriffe frühzeitig erkennen.\n\nWörter hinzufügen\nGib ein Wort in das Textfeld ein und tippe auf \'+\' oder drücke Enter. Gross-/Kleinschreibung wird ignoriert – alles wird in Kleinbuchstaben gespeichert.\n\nWörter entfernen\nTippe auf das \'×\'-Symbol auf einem Chip.\n\nCSV-Import / Export\n• Import (Pfeil nach oben): Lade eine Textdatei mit einem Wort pro Zeile oder kommagetrennt.\n• Export (Pfeil nach unten): Speichere alle Wörter als CSV-Datei.\n\nÄnderungen werden erst nach \'Speichern\' übernommen.';
+      'Wozu dienen Schlüsselwörter?\nAdmins und Moderatoren werden benachrichtigt, sobald eines dieser Wörter in einer Chat-Nachricht erscheint. So lassen sich sensible Themen oder Risikobegriffe frühzeitig erkennen.\n\nWörter hinzufügen\nGib ein Wort in das Textfeld ein und tippe auf \'+\' oder drücke Enter. Gross-/Kleinschreibung wird ignoriert – alles wird in Kleinbuchstaben gespeichert.\n\nWörter entfernen\nTippe auf das \'×\'-Symbol auf einem Chip.\n\nCSV-Import / Export\n• Import (Pfeil nach oben): Lade eine Textdatei mit einem Wort pro Zeile oder kommagetrennt.\n• Export (Pfeil nach unten): Speichere alle Wörter als CSV-Datei.\n\nÄnderungen werden erst nach \'Speichern\' übernommen.';
 
   @override
   String get keywordsTitle => 'Schlüsselwörter';
 
   @override
   String get keywordsDescription =>
-      'Guardians und Moderatoren werden benachrichtigt, wenn eines dieser Wörter in einem Chat auftaucht.';
+      'Admins und Moderatoren werden benachrichtigt, wenn eines dieser Wörter in einem Chat auftaucht.';
 
   @override
   String get addKeywordHint => 'Neues Wort hinzufügen';
@@ -565,14 +559,14 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get helpDetailTopicChatsSendBody =>
-      'Chat-Übersicht: Zuerst werden Gruppen, dann Einzel-Chats angezeigt. Darunter erscheinen – für Guardians und Moderatoren – die überwachten Chats deiner Kinder.\n\nTextnachrichten: Tippe in das Eingabefeld und sende mit dem Pfeil-Symbol.\n\nBilder, Audio & Dateien: \'+\'-Symbol neben dem Textfeld:\n• Bilder aus der Galerie (JPEG, max. 2 MB)\n• Sprachnachricht aufnehmen (Mikrofon-Symbol)\n• Dateien senden (max. 5 MB)\n\nAntworten: Nachricht lang drücken → \'Antworten\'. Die Ursprungsnachricht erscheint als Zitat.\n\nReaktionen: Nachricht lang drücken → Emoji wählen (👍❤️😂😮😢😡👎). Erneut tippen entfernt die eigene Reaktion.\n\nNachrichten planen: \'+\' → Uhr-Symbol → Datum und Uhrzeit wählen.\n\nUmfragen (Sheltered-Gruppen): \'+\' → Umfrage-Symbol → Frage mit Optionen erstellen.\n\nGruppen umbenennen: Admin/Moderator kann den Gruppennamen über das Stift-Symbol oben rechts ändern. Jeder Teilnehmer kann ausserdem einen eigenen Anzeigenamen für einen Direkt-Chat vergeben (Stift-Symbol im Chat oder langer Druck auf den Chat).';
+      'Chat-Übersicht: Über die Symbole oben wechselst du zwischen Einzelchats, Gruppenchats und – falls vorhanden – überwachten Chats. Die neuesten Chats stehen oben. Eine Zahl oder ein Punkt am Symbol zeigt, dass dort neue Nachrichten warten.\n\nTextnachrichten: Tippe in das Eingabefeld und sende mit dem Pfeil-Symbol.\n\nBilder, Audio & Dateien: \'+\'-Symbol neben dem Textfeld:\n• Bilder aus der Galerie (JPEG, max. 2 MB)\n• Sprachnachricht aufnehmen (Mikrofon-Symbol)\n• Dateien senden (max. 5 MB)\n\nAntworten: Nachricht lang drücken → \'Antworten\'. Die Ursprungsnachricht erscheint als Zitat.\n\nReaktionen: Nachricht lang drücken → Emoji wählen (👍❤️😂😮😢😡👎). Erneut tippen entfernt die eigene Reaktion.\n\nNachrichten planen: \'+\' → Uhr-Symbol → Datum und Uhrzeit wählen.\n\nUmfragen (Sheltered-Gruppen): \'+\' → Umfrage-Symbol → Frage mit Optionen erstellen.\n\nGruppen umbenennen: Admin/Moderator kann den Gruppennamen über das Stift-Symbol oben rechts ändern. Jeder Teilnehmer kann ausserdem einen eigenen Anzeigenamen für einen Direkt-Chat vergeben (Stift-Symbol im Chat oder langer Druck auf den Chat).';
 
   @override
   String get helpDetailTopicChatsModTitle => 'Nachrichten moderieren & melden';
 
   @override
   String get helpDetailTopicChatsModBody =>
-      'Eigene Nachrichten bearbeiten: Nachricht lang drücken → \'Bearbeiten\'. Bearbeitete Nachrichten werden im Moderations-Log archiviert.\n\nAdmin/Moderator – Nachrichten verwalten:\n• Fremde Nachrichten bearbeiten oder löschen\n• Nachricht anpinnen → erscheint als Banner oben im Chat\n\nMelden: Fremde Nachricht lang drücken → \'Melden\'. Admin und Moderatoren werden benachrichtigt und sehen die Meldung im Meldungen-Tab.';
+      'Eigene Nachrichten bearbeiten: Nachricht lang drücken → \'Bearbeiten\'. Bearbeitete Nachrichten werden im Moderations-Log archiviert.\n\nAdmin/Moderator – Nachrichten verwalten:\n• Fremde Nachrichten bearbeiten oder löschen\n• Nachricht anpinnen → erscheint als Banner oben im Chat\n\nMelden: Fremde Nachricht lang drücken → \'Melden\'. Admin und Moderatoren werden benachrichtigt und sehen die Meldung über das Fahnen-Symbol oben in der Organisation.';
 
   @override
   String get helpDetailTopicPinnwandTitle => 'Pinnwand lesen';
@@ -594,7 +588,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get helpDetailTopicReportsBody =>
-      'Der Tab \'Meldungen\' ist nur für Admins und Moderatoren sichtbar.\n\nHier werden gemeldete Nachrichten aufgelistet. Du kannst:\n• Zur gemeldeten Nachricht im Chat springen\n• Die Nachricht löschen\n• Die Meldung als geprüft archivieren\n\nArchivierte Meldungen werden ausgeblendet – der Toggle oben zeigt sie wieder an.';
+      'Das Fahnen-Symbol oben neben der Glocke öffnet die Meldungen. Es ist nur für Admins und Moderatoren sichtbar; die Zahl daran zeigt offene Meldungen.\n\nHier werden gemeldete Nachrichten aufgelistet. Du kannst:\n• Zur gemeldeten Nachricht im Chat springen\n• Die Nachricht löschen\n• Die Meldung als geprüft archivieren\n\nArchivierte Meldungen werden ausgeblendet – der Toggle oben zeigt sie wieder an.';
 
   @override
   String get tabChats => 'Chats';
@@ -1512,7 +1506,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get tourOrgTabsDesc =>
-      'Die Tabs oben gliedern die Organisation: Mitglieder, Chats, Pinnwand – und für Admins/Moderatoren auch Meldungen.';
+      'Die Tabs oben gliedern die Organisation: Mitglieder, Chats und Pinnwand.';
 
   @override
   String get tourOrgMembersTitle => 'Mitglieder verwalten';
@@ -1880,16 +1874,19 @@ class AppLocalizationsDe extends AppLocalizations {
   String get chatTypeDirect => 'Direktnachricht';
 
   @override
-  String get sectionGroups => 'Gruppen';
+  String get sectionGroups => 'Gruppenchats';
 
   @override
-  String get sectionDirectChats => 'Einzel-Chats';
+  String get sectionDirectChats => 'Einzelchats';
 
   @override
-  String get chatSortGrouped => 'Gruppiert';
+  String get sectionMonitoredChats => 'Überwachte Chats';
 
   @override
-  String get chatSortRecent => 'Neueste zuerst';
+  String get noDirectChats => 'Noch keine Einzelchats.';
+
+  @override
+  String get noGroupChats => 'Noch keine Gruppenchats.';
 
   @override
   String get pollDetailsButton => 'Abstimmungs-Details';
@@ -1944,6 +1941,10 @@ class AppLocalizationsDe extends AppLocalizations {
       'Diese Person gehört nicht zu deinen Kontakten. Lade sie bitte per E-Mail ein.';
 
   @override
+  String get errorChildRoleBlocked =>
+      'Diese Person kann nicht als Kind eingeladen werden. Erwachsene als Kind einladen darf nur der Admin, und auch er nie, wenn die Person eigene Kinder hat, irgendwo Admin oder Moderator ist oder hier Guardian ist.';
+
+  @override
   String get hideEmail => 'E-Mail-Adresse verstecken';
 
   @override
@@ -1958,10 +1959,61 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get webInstallHintBody =>
-      'Tippe in Safari auf „Teilen“ (Quadrat mit Pfeil) und dann auf „Zum Home-Bildschirm“. Danach startet Guardian Com wie eine App – im Vollbild und mit eigenem Symbol.';
+      'Tippe in Safari auf „Teilen“ (Quadrat mit Pfeil) und dann auf „Zum Home-Bildschirm“. Danach startet Guardian Com wie eine App – im Vollbild und mit eigenem Symbol. Nur so sind auf iPhone und iPad auch Benachrichtigungen möglich.';
 
   @override
   String get webInstallHintDismiss => 'Verstanden';
+
+  @override
+  String get webPushTitle => 'Benachrichtigungen auf diesem Gerät';
+
+  @override
+  String get webPushOn =>
+      'Eingeschaltet, auch wenn Guardian Com nicht geöffnet ist.';
+
+  @override
+  String get webPushOff =>
+      'Ausgeschaltet. Du siehst Neues erst, wenn du Guardian Com öffnest.';
+
+  @override
+  String get webPushBlocked =>
+      'Benachrichtigungen sind für Guardian Com blockiert. Erlaube sie in den Einstellungen deines Browsers oder Geräts.';
+
+  @override
+  String get webPushNeedsInstall =>
+      'Auf iPhone und iPad geht das nur mit der installierten App: Tippe in Safari auf „Teilen“ (Quadrat mit Pfeil), dann auf „Zum Home-Bildschirm“ und starte Guardian Com von dort.';
+
+  @override
+  String get webPushUnsupported =>
+      'Dieser Browser kann keine Benachrichtigungen anzeigen. iPhone und iPad brauchen mindestens iOS 16.4.';
+
+  @override
+  String get webPushFailed =>
+      'Benachrichtigungen ließen sich nicht einschalten. Prüfe deine Internetverbindung und versuche es noch einmal. Manche Netze, zum Beispiel in Schulen, sperren sie.';
+
+  @override
+  String get webPushHintTitle => 'Keine Nachricht verpassen';
+
+  @override
+  String get webPushHintBody =>
+      'Guardian Com kann dich auf diesem Gerät über neue Nachrichten und Anfragen informieren. Den Text einer Nachricht zeigen wir dabei nicht an.';
+
+  @override
+  String get webPushHintEnable => 'Einschalten';
+
+  @override
+  String get webPushHintLater => 'Später';
+
+  @override
+  String get signOutEverywhere => 'Auf allen Geräten abmelden';
+
+  @override
+  String get signOutEverywhereSubtitle =>
+      'Zum Beispiel, wenn du ein Gerät verloren hast';
+
+  @override
+  String get signOutEverywhereContent =>
+      'Du wirst überall abgemeldet, auch hier. Bis zur nächsten Anmeldung bekommt kein Gerät mehr Benachrichtigungen.';
 
   @override
   String get webInstallPromptBody =>
@@ -1972,6 +2024,15 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get webInstallPromptLater => 'Später';
+
+  @override
+  String get parentGuidesTitle => 'Kurzanleitungen für Eltern (PDF)';
+
+  @override
+  String get parentGuideAndroid => 'Android';
+
+  @override
+  String get parentGuideApple => 'iPhone und iPad';
 
   @override
   String get relationsLoadError => 'Konnte nicht geladen werden.';
@@ -2066,7 +2127,20 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get chessEmpty =>
-      'Noch keine Partien. Fordere im Mitglieder-Tab jemanden heraus, mit dem du einen Chat hast.';
+      'Noch keine Partien. Lade unten jemanden zum Spiel ein.';
+
+  @override
+  String get chessInviteButton => 'Zum Spiel einladen';
+
+  @override
+  String get chessInviteTitle => 'Wen möchtest du zum Schach einladen?';
+
+  @override
+  String get chessInviteNeedsChat => 'Vorher Chat anfragen';
+
+  @override
+  String get chessInviteEmpty =>
+      'In dieser Organisation gibt es noch keine anderen Mitglieder.';
 
   @override
   String get chessSectionChallenges => 'Herausforderungen';

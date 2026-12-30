@@ -6,6 +6,7 @@ import '../../features/auth/screens/connection_error_screen.dart';
 import '../../features/auth/screens/splash_screen.dart';
 import '../../features/auth/providers/auth_provider.dart';
 import '../../features/organizations/screens/organizations_screen.dart';
+import '../../features/organizations/screens/org_reports_screen.dart';
 import '../../features/organizations/screens/org_split_screens.dart';
 import '../../features/profile/screens/profile_screen.dart';
 import '../../features/profile/screens/notifications_screen.dart';
@@ -109,6 +110,11 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/org/:orgId',
         builder: (context, state) =>
             OrgRouteScreen(orgId: state.pathParameters['orgId']!),
+      ),
+      GoRoute(
+        path: '/org/:orgId/reports',
+        builder: (context, state) =>
+            OrgReportsScreen(orgId: state.pathParameters['orgId']!),
       ),
       GoRoute(
         path: '/chat/:chatId',

@@ -87,8 +87,7 @@ Jede Organisation unterstützt beide Chat-Typen gleichzeitig — kein separater 
 - Abgelehnte Anfragen werden gelöscht → neue Anfrage jederzeit möglich
 - Nach Chat-Löschung kann ebenfalls eine neue Anfrage gestellt werden
 - Genehmigte Chats sind für den Guardian des Kindes sichtbar
-- **Chat-Übersicht:** „Überwachte Chats" blendet Chats aus, in denen man selbst Mitglied ist (keine Doppeleinträge); Sektion ist ein- und ausklappbar
-- **Chat-Sortierung:** Eigene Chats wahlweise gruppiert (Gruppen / Einzel-Chats) oder nach Aktualität (neueste Nachricht zuerst) anzeigen — Einstellung wird gemerkt; „Überwachte Chats" bleiben immer eine eigene Gruppe
+- **Chat-Übersicht:** Symbole wechseln zwischen Einzelchats, Gruppenchats und (falls vorhanden) überwachten Chats, neueste Nachricht zuerst; ein Badge am Symbol zeigt ungelesene Chats, die Auswahl wird je Organisation gemerkt. „Überwachte Chats" blendet Chats aus, in denen man selbst Mitglied ist (keine Doppeleinträge)
 - **Chat-Info (ⓘ):** Guardians, Eltern, Admins und Moderatoren können in der Kachel eines überwachten Chats auf ⓘ tippen, um Teilnehmer und Supervisoren des Chats anzuzeigen
 - **Typ-Indikator:** Jede Kachel in der „Überwachte Chats"-Liste zeigt „Gruppe" oder „Direktnachricht", damit Gruppen- und 1-zu-1-Chats auf einen Blick unterscheidbar sind
 - „Chat Starten" aus der Mitgliederliste öffnet immer einen eigenen 1-zu-1-Chat, auch wenn bereits eine Gruppenkonversation mit derselben Person existiert
@@ -130,7 +129,7 @@ Sobald ein Kind verifizierte Eltern hat, wird eine direkte Org-Einladung **block
 3. **Alle** verifizierten Eltern erhalten eine Push-Benachrichtigung
 4. Eltern sehen die ausstehende Einwilligung unter *Meine Verknüpfungen*
 
-**Genehmigung:** Ein einziges Elternteil genügt → Kind wird mit Status `pending` hinzugefügt (Guardian muss danach noch separat bestätigen)  
+**Genehmigung:** Ein einziges Elternteil genügt → Kind ist sofort aktives Mitglied  
 **Veto:** Jedes Elternteil kann alleine ablehnen → Einladung wird verworfen, Admin erhält Benachrichtigung
 
 #### Rollenschutz für Kind-Konten
@@ -191,6 +190,11 @@ Erreichbar über **Profil → Meine Verknüpfungen**. Der Screen vereint alle As
 
 ### Push-Benachrichtigungen
 
+#### Web-App (Web Push)
+- Benachrichtigungen im Browser ohne Firebase, je Gerät einschaltbar (Karte in der Übersicht oder Profil → Benachrichtigungen)
+- iPhone/iPad ab iOS 16.4 und nur mit der App auf dem Home-Bildschirm
+- Tippen öffnet direkt den Chat, auch wenn die App geschlossen war
+
 #### Android (FCM)
 - Benachrichtigung bei neuer Nachricht in genehmigten Chats
 - Benachrichtigung bei neuer Chat-Anfrage (Guardian-Modus) — für Approver, Guardian und Angefragten
@@ -204,6 +208,8 @@ Erreichbar über **Profil → Meine Verknüpfungen**. Der Screen vereint alle As
   - Max. 1x pro Stunde
   - Max. 1x pro Tag
   - Nie
+- Steht die Glocke einer Organisation auf „Jede Nachricht“, gilt die globale Einstellung; ein strengeres Intervall der Organisation geht vor
+- Schalter für Chat-Anfragen und Einladungen (nur Pushes — in der App bleiben sie sichtbar)
 
 #### Windows (Appwrite-Realtime)
 - Echtzeit-Listener auf alle genehmigten Chats
@@ -223,7 +229,7 @@ Erreichbar über **Profil → Meine Verknüpfungen**. Der Screen vereint alle As
 
 ### Keyword-Monitoring
 - Admin kann pro Organisation eine Liste von Schlüsselwörtern pflegen
-- Bei Auftreten eines Keywords werden Guardians, Moderatoren und der Admin per Push-Benachrichtigung informiert
+- Bei Auftreten eines Keywords werden Moderatoren und der Admin per Push-Benachrichtigung informiert
 - Verwaltung über das 🔍-Icon in der AppBar der Organisation
 
 ### Automatischer Löschzeitraum
@@ -244,9 +250,9 @@ Erreichbar über **Profil → Meine Verknüpfungen**. Der Screen vereint alle As
 ### Nachrichten melden
 - Mitglieder können fremde Nachrichten per Langer Druck melden
 - Admin und Moderatoren erhalten eine Push-Benachrichtigung
-- Meldungen sind im **Meldungen-Tab** der Organisation einsehbar
+- Meldungen öffnen Admin und Moderatoren über das **Fahnen-Symbol** neben der Glocke in der Kopfzeile der Organisation
 - Geprüfte Meldungen werden als archiviert markiert und ausgeblendet (Toggle zum Einblenden)
-- Badge mit Anzahl ausstehender Meldungen auf dem Tab
+- Badge mit Anzahl ausstehender Meldungen am Symbol
 - Admin/Moderator kann Meldung prüfen, Nachricht löschen oder direkt in den Chat springen
 
 ### In-App-Hilfe & Tutorials
@@ -263,6 +269,8 @@ Jeder Screen der App enthält einen kontextsensitiven **`?`-Hilfe-Button**, der 
 | **Profil** | Profilbild, Anzeigename, Design & Sprache, Verknüpfungen | – |
 | **Schlüsselwörter-Dialog** | Zweck, Hinzufügen, Löschen, CSV-Import/Export | Inline-Hilfe-Dialog (kein eigener Screen) |
 
+**Kurzanleitungen für Eltern:** Die Anmeldeseite der Web-App verlinkt zwei PDFs (je eine A4-Seite) für [Android](guardian_app/web/anleitungen/eltern-android.pdf) und [iPhone/iPad](guardian_app/web/anleitungen/eltern-iphone-ipad.pdf). Quellen: `docs/anleitungen/*.html`; nach Änderungen in Chrome als PDF drucken (A4, ohne Ränder, mit Hintergrundgrafiken) und die PDFs in `guardian_app/web/anleitungen/` ersetzen.
+
 Die Schritt-für-Schritt-Tour auf der Organisations-Übersicht hebt die wichtigsten UI-Elemente mit dem `showcaseview`-Package hervor und passt sich dynamisch an (aktive Orgs und Kind-Konten werden berücksichtigt).
 
 ### Pinnwand — Ankündigungen & Termine
@@ -278,14 +286,14 @@ Die Schritt-für-Schritt-Tour auf der Organisations-Übersicht hebt die wichtigs
 
 ### Schach (Fernschach mit Chat-Partnern)
 - Admins schalten Schach pro Organisation ein (Organisation bearbeiten → **Schach**); dann erscheint der Tab **Schach** neben der Pinnwand
-- Herausfordern im **Mitglieder-Tab** → Mitglied antippen → „♟ Schach herausfordern“; Farbe Weiß/Schwarz/Zufall. Gespielt wird nur mit **genehmigtem 1:1-Chat** — fehlt er, bietet die App eine Chat-Anfrage an (Admins, Moderatoren und Guardians des Gegenübers bekommen ihn sofort)
+- Herausfordern über **„Zum Spiel einladen“** im Schach-Tab oder im **Mitglieder-Tab** → Mitglied antippen → „♟ Schach herausfordern“; Farbe Weiß/Schwarz/Zufall. Gespielt wird nur mit **genehmigtem 1:1-Chat** — fehlt er, bietet die App eine Chat-Anfrage an (Admins, Moderatoren und Guardians des Gegenübers bekommen ihn sofort)
 - Fernschach **ohne Uhr**: ziehen, wann man will; mehrere Partien gleichzeitig, auch gegen dieselbe Person
 - Züge per Antippen (Figur, dann Zielfeld), mögliche Züge als Punkte, Umwandlung per Auswahl; der Server prüft jeden Zug
 - Aufgeben, Remis anbieten/annehmen; **kein** Zurücknehmen; Herausforderungen verfallen nach 7 Tagen, höchstens 5 pro Tag
 - Partien, die gerade nicht weitergehen können (Chat nicht freigegeben, Schach aus, Gegenüber nicht mehr Mitglied), stehen als **Pausiert** in der Liste
 - Unter dem Brett (breit: daneben) der normale Chat der beiden — dieselben Nachrichten und dieselbe Aufsicht wie im Chats-Tab
 - Nur die **beiden Spieler** sehen die Partie; Herausforderung und Ergebnis erscheinen als Hinweis im Chat
-- Push bei gegnerischem Zug mit eigenem Intervall (Benachrichtigungen → Schach); **Schach-Design** im Profil (Brettfarbe, Figuren, Koordinaten, mögliche Züge)
+- Push bei gegnerischem Zug mit eigenem Intervall (Benachrichtigungen → Schach); **Schach-Design** im Profil oder direkt im Schach-Tab (Brettfarbe, Figuren, Koordinaten, mögliche Züge)
 - Details, Rollout und Tests: `docs/features/chess.md`
 
 ### Änderungsprotokoll (Org-Detail → `⋮`-Menü)
@@ -427,7 +435,7 @@ appwrite/
 │   │                        #   sync-supervisor-team, daily-error-report,
 │   │                        #   cleanup-old-messages, cleanup-expired-polls,
 │   │                        #   cleanup-expired-announcements, send-scheduled-messages
-│   └── _shared/             # Geteilte Hilfsfunktionen (FCM, E-Mail, DB-Zugriff)
+│   └── _shared/             # Vorlagen geteilter Dateien (Push über FCM/Web Push, Einstellungen, Signaturen)
 └── setup.js                 # Initialisierung/Erweiterung (Collections, Attribute, Indexe)
 
 privacy_policy.html          # Datenschutzerklärung (über GitHub Pages veröffentlicht)
@@ -573,7 +581,7 @@ Alle Functions laufen in Appwrite (Node.js 16). Event-getriggerte Functions reag
 | `on-org-admin-transferred` | DB Update `organizations` | Synchronisiert Berechtigungen nach Admin-Übertragung |
 | `on-child-org-invite` | DB Create `org_invite_consents` | Push an alle verifizierten Eltern bei Org-Einladung des Kindes |
 | `on-parent-consent` | DB Update `org_invite_consents` | Bei Genehmigung: Kind als `pending`-Mitglied hinzufügen; Push an Admin |
-| `self-service` | Callable | Eigene Daten ändern (Profil, Benachrichtigungen, FCM-Token, Intervalle, Org gründen, users-Doc anlegen, Eltern-Anfrage senden/beantworten) und verifizierte Verwandte abrufen (`listRelatives`) — users-/Member-Docs sind für Clients nur lesbar, fremde users-Docs gar nicht |
+| `self-service` | Callable | Eigene Daten ändern (Profil, Benachrichtigungen, FCM-Token, Web-Push-Abo des Browsers, Intervalle, Org gründen, users-Doc anlegen, Eltern-Anfrage senden/beantworten) und verifizierte Verwandte abrufen (`listRelatives`) — users-/Member-Docs sind für Clients nur lesbar, fremde users-Docs gar nicht |
 | `conversation-action` | Callable | Alle Chat-Schreibaktionen (anlegen, genehmigen/ablehnen, archivieren, Gruppe bearbeiten, Mitglieder, Pin) mit Rollenprüfung — Conversations sind für Clients nur lesbar |
 | `org-action` | Callable | Org-Einstellungen, Schlüsselwörter, Archivieren (Admin) und Pinnwand (Admin/Mod) mit Rollenprüfung; schreibt das Änderungsprotokoll selbst |
 | `chess-action` | Callable | Schach: Herausfordern, Annehmen/Ablehnen/Zurückziehen, Züge (geprüft mit chess.js), Aufgeben, Remis; Systemhinweis im Chat und Push mit eigenem Intervall — Partien sind für Clients nur lesbar |
@@ -626,6 +634,7 @@ appwrite push functions
 # 4. Umgebungsvariablen für Functions setzen (Appwrite Console → Functions → Variables)
 #    APPWRITE_API_KEY   → Server-API-Key mit vollen Datenbankrechten
 #    FCM_SERVICE_ACCOUNT_B64 / FCM_PROJECT_ID → Firebase-Dienstkonto (Base64) + Projekt-ID für FCM-Push (HTTP v1)
+#    VAPID_PUBLIC_KEY / VAPID_PRIVATE_KEY → Web Push (node generate-vapid-keys.js, dann node set-function-vars.js --vapid; docs/features/web-push.md)
 #    GMAIL_USER         → Absender-E-Mail-Adresse (optional, für Einladungs-E-Mails)
 #    GMAIL_APP_PASSWORD → Gmail App-Passwort (optional)
 

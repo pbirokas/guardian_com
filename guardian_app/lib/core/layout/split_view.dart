@@ -32,11 +32,14 @@ class SplitView extends StatelessWidget {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // Eigener Messenger für die linke Spalte: sonst zeigen beide
-        // Scaffolds derselben Seite jede SnackBar (doppelt).
-        SizedBox(width: listWidth, child: ScaffoldMessenger(child: list)),
+        // Eigener Messenger für den Chat rechts: sonst zeigen beide
+        // Scaffolds derselben Seite jede SnackBar (doppelt). Die linke
+        // Spalte nutzt den App-Messenger — ihre Aktionen wechseln oft die
+        // Seite (anderer Chat, Chat gelöscht, Org verlassen), und ein
+        // Messenger dieser Seite nähme die SnackBar mit (Release-Review 338).
+        SizedBox(width: listWidth, child: list),
         const VerticalDivider(width: 1, thickness: 1),
-        Expanded(child: detail),
+        Expanded(child: ScaffoldMessenger(child: detail)),
       ],
     );
   }

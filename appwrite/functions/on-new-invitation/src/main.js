@@ -1,6 +1,7 @@
 const { Client, TablesDB, Query } = require('node-appwrite');
 const nodemailer = require('nodemailer');
 const { sendToUsers } = require('./fcm');
+const { withSettingOn } = require('./notification-settings');
 
 const DB_ID = 'guardian';
 
@@ -141,9 +142,10 @@ module.exports = async ({ req, res, log, error }) => {
     return res.empty();
   }
 
+  const notifyUids = await withSettingOn(db, guardianUids, 'memberInvites');
   await sendToUsers(
     db,
-    guardianUids,
+    notifyUids,
     '👶 Kind-Einladung ausstehend',
     `${plain(email, 80)} wurde als Kind in "${orgName}" eingeladen. Bitte stimme zu.`,
     { type: 'child_invitation', inviteId: invite.$id },
@@ -151,6 +153,6 @@ module.exports = async ({ req, res, log, error }) => {
     error,
   );
 
-  log(`on-new-invitation: sent ${guardianUids.length} guardian notification(s)`);
+  log(`on-new-invitation: sent ${notifyUids.length} guardian notification(s)`);
   return res.empty();
 };

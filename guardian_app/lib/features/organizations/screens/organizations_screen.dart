@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -17,8 +19,10 @@ import '../../../features/auth/providers/auth_provider.dart';
 import '../../../features/chat/providers/chat_provider.dart';
 import '../../../features/relationships/providers/relationships_provider.dart';
 import '../../../features/relationships/widgets/family_tree_sheet.dart';
+import '../providers/org_activity_provider.dart';
 import '../providers/organizations_provider.dart';
 import '../../../core/widgets/web_install_hint.dart';
+import '../../../core/widgets/web_push_widgets.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/empty_state.dart';
 import '../../../core/widgets/list_skeleton.dart';
@@ -37,6 +41,27 @@ class OrganizationsScreen extends ConsumerStatefulWidget {
 class _OrganizationsScreenState extends ConsumerState<OrganizationsScreen> {
   bool _showArchived = false;
   bool _donationCheckDone = false;
+
+  /// Die Reihenfolge steht erst fest, wenn die neuesten Einträge aller Orgs
+  /// geladen sind. Bis dahin (höchstens [_orderTimeout]) bleibt der
+  /// Platzhalter stehen, damit die Karten nicht unter dem Finger umspringen.
+  bool _orderReady = false;
+  Timer? _orderTimer;
+  static const _orderTimeout = Duration(seconds: 3);
+
+  @override
+  void initState() {
+    super.initState();
+    _orderTimer = Timer(_orderTimeout, () {
+      if (!_orderReady) setState(() => _orderReady = true);
+    });
+  }
+
+  @override
+  void dispose() {
+    _orderTimer?.cancel();
+    super.dispose();
+  }
 
   // ── Tour keys ────────────────────────────────────────────────────────────
   final _tourProfileKey  = GlobalKey();
@@ -489,16 +514,29 @@ class _OrganizationsScreenState extends ConsumerState<OrganizationsScreen> {
       ),
       body: Column(
         children: [
-          // Nur im iPhone/iPad-Browser sichtbar (sonst SizedBox.shrink).
-          const WebInstallHint(),
+          // Nur im Browser sichtbar: Benachrichtigungen einschalten, sonst
+          // der Installations-Hinweis (nie beide Karten zugleich).
+          const WebPushHint(otherwise: WebInstallHint()),
           Expanded(child: FadeSwitcher(child: orgsAsync.when(
         loading: () => const ListSkeleton(),
         error: (e, _) => Center(child: Text(l.errorMessage(e.toString()))),
         data: (orgs) {
           final hasArchived = orgs.any((o) => o.isArchived);
-          final visibleOrgs = _showArchived
-              ? orgs
-              : orgs.where((o) => !o.isArchived).toList();
+          final latest = {
+            for (final o in orgs)
+              if (!o.isArchived) o.id: ref.watch(orgLatestEntryProvider(o.id)),
+          };
+          if (!_orderReady) {
+            if (latest.values.any((e) => !e.settled)) {
+              return const ListSkeleton();
+            }
+            _orderReady = true;
+          }
+          final visibleOrgs = sortOrgsByActivity(
+              _showArchived
+                  ? orgs
+                  : orgs.where((o) => !o.isArchived).toList(),
+              (id) => latest[id]?.at);
           final hiddenCount = orgs.length - visibleOrgs.length;
 
           if (visibleOrgs.isEmpty && !hasArchived) {

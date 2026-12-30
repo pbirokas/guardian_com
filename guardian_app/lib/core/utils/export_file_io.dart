@@ -28,6 +28,8 @@ Future<bool> exportTextFile(String fileName, String content) =>
 /// Der Name wird auf einen reinen Dateinamen reduziert (kein Pfad aus der
 /// Nachricht). Ohne passende App (OpenFilex meldet dann nur einen Fehlercode,
 /// die Datei läge unsichtbar im Temp-Ordner) wird „Speichern unter“ angeboten.
+/// Andere Fehler (fehlende Berechtigung, Datei weg) werfen eine Exception,
+/// statt einen unpassenden Speichern-Dialog zu zeigen (Release-Review 338).
 /// `true`, wenn geöffnet oder gespeichert.
 Future<bool> openBytesFile(String fileName, Uint8List bytes) async {
   final dir = await getTemporaryDirectory();
@@ -35,9 +37,17 @@ Future<bool> openBytesFile(String fileName, Uint8List bytes) async {
   final file = File('${dir.path}/$safeName');
   await file.writeAsBytes(bytes, flush: true);
   final result = await OpenFilex.open(file.path);
-  if (result.type == ResultType.done) return true;
-  final uri = await FilePicker.saveFile(fileName: safeName, bytes: bytes);
-  return uri != null;
+  switch (result.type) {
+    case ResultType.done:
+      return true;
+    case ResultType.noAppToOpen:
+      final uri = await FilePicker.saveFile(fileName: safeName, bytes: bytes);
+      return uri != null;
+    case ResultType.fileNotFound:
+    case ResultType.permissionDenied:
+    case ResultType.error:
+      throw Exception(result.message);
+  }
 }
 
 String _safeFileName(String name) {

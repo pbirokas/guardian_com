@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:appwrite/appwrite.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
@@ -9,6 +11,7 @@ import '../../l10n/app_localizations.dart';
 
 import '../appwrite_client.dart' show FunctionsRawExecution;
 import '../router/chat_navigation.dart';
+import '../utils/web_push.dart';
 
 /// Muss top-level sein (außerhalb jeder Klasse) für Background-Handler.
 /// Wird nur auf mobilen Plattformen registriert.
@@ -30,12 +33,30 @@ class NotificationService {
   static String? _awUid;
 
   static void setRouter(GoRouter router) {
+    if (kIsWeb && !identical(_router, router)) _bindWebPush(router);
     _router = router;
     if (_pendingMessage != null) {
       final msg = _pendingMessage!;
       _pendingMessage = null;
       Future.microtask(() => _handleTap(msg));
     }
+  }
+
+  static StreamSubscription<void>? _webOpenSub;
+
+  /// Web-App: angetippte Benachrichtigungen öffnen (auch die, mit der die App
+  /// gestartet wurde) und dem Service Worker sagen, was gerade offen ist.
+  static void _bindWebPush(GoRouter router) {
+    void openTapped() {
+      final path = takeWebOpenPath();
+      if (path != null) openPathFromNotification(router, path);
+    }
+
+    router.routerDelegate
+        .addListener(() => setWebCurrentPath(currentTopPath(router)));
+    _webOpenSub?.cancel();
+    _webOpenSub = webOpenRequests.listen((_) => openTapped());
+    openTapped();
   }
 
   static void _handleTap(RemoteMessage message) {
@@ -83,7 +104,13 @@ class NotificationService {
   /// Entfernt alle offenen App-Benachrichtigungen aus der Statusleiste.
   /// Wird aufgerufen wenn die App in den Vordergrund kommt.
   static Future<void> clearAll() async {
-    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) {
+    if (kIsWeb) {
+      try {
+        await closeWebNotifications();
+      } catch (_) {}
+      return;
+    }
+    if (defaultTargetPlatform != TargetPlatform.android) {
       return;
     }
     try {
@@ -93,12 +120,12 @@ class NotificationService {
 
   static bool _initialized = false;
 
-  // Lazy: im Web wird Firebase (noch) nicht initialisiert — ein eager Zugriff
+  // Lazy: im Web wird Firebase nicht initialisiert — ein eager Zugriff
   // auf FirebaseMessaging.instance würde dort schon beim Konstruieren werfen.
   late final FirebaseMessaging _fcm = FirebaseMessaging.instance;
 
-  /// Push über FCM: Android (und Desktop über eigene Wege, s. u.). Im Web
-  /// (noch) nicht — Web Push kommt in Stufe 2 (Service Worker + VAPID-Key).
+  /// Push über FCM: nur Android. Desktop hat eigene Wege (s. o.), die Web-App
+  /// Web Push (`webPushProvider`).
   static bool get _pushUnsupported =>
       kIsWeb ||
       defaultTargetPlatform == TargetPlatform.windows ||
@@ -108,7 +135,7 @@ class NotificationService {
     if (db != null) _awDb = db;
     if (uid != null) _awUid = uid;
 
-    // FCM wird auf Windows/Linux (und im Web noch) nicht unterstützt
+    // FCM wird auf Windows/Linux und im Web nicht unterstützt
     if (_pushUnsupported) return;
 
     if (_initialized) {
@@ -142,13 +169,27 @@ class NotificationService {
     }
   }
 
-  /// Beim Abmelden: FCM-Token aus dem eigenen users-Doc entfernen und auf dem
+  /// Beim Abmelden: im Browser das Web-Push-Abo beenden, sonst den FCM-Token aus dem eigenen users-Doc entfernen und auf dem
   /// Gerät ungültig machen. Sonst landen Pushes des abgemeldeten Kontos
   /// (z. B. Guardian-Alarme der Eltern) weiter auf diesem Gerät, auch wenn
   /// danach jemand anderes (z. B. das Kind) angemeldet ist. Muss VOR dem
   /// Löschen der Session laufen (self-service braucht den Aufrufer).
   Future<void> unregisterDevice(Functions functions) async {
     _awUid = null; // ab jetzt keine Token-Refreshs mehr für das alte Konto
+    if (kIsWeb) {
+      try {
+        final endpoint = await unsubscribeWebPush();
+        if (endpoint != null) {
+          await functions.callJson('self-service', {
+            'action': 'removeWebPush',
+            'endpoint': endpoint,
+          }).timeout(const Duration(seconds: 5));
+        }
+      } catch (e) {
+        if (kDebugMode) debugPrint('Web Push unsubscribe failed: $e');
+      }
+      return;
+    }
     if (_pushUnsupported) return;
     try {
       await functions

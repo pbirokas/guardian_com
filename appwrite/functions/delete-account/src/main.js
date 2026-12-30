@@ -46,7 +46,7 @@
  *  - Audit-Log, Meldungen, Einladungen, Pinnwand: Name → „Gelöschter Nutzer“,
  *    gemeldeter Nachrichtentext geleert.
  *  - Schachpartien (nur 1:1-Chats): mit dem Chat gelöscht, Reste per Spieler-UID.
- *  - read_receipts, scheduled_messages, claim_requests, offene Einladungen an
+ *  - read_receipts, push_subscriptions (Web-Push-Abos), scheduled_messages, claim_requests, offene Einladungen an
  *    die eigene E-Mail, Eltern-Zustimmungen: gelöscht bzw. UID entfernt.
  *  - Eltern-Kind-Verknüpfungen: UID aus verifiedChildUids der Eltern bzw.
  *    verifiedParentUids der Kinder entfernt (relevant beim Löschen durch Eltern).
@@ -54,6 +54,7 @@
 
 const { Client, TablesDB, Users, Storage, Functions, Query } = require('node-appwrite');
 const { sendToUsers } = require('./fcm');
+const { systemMessageSignature } = require('./system-sig');
 
 const FUNCTION_ID = 'delete-account';
 const DB_ID = 'guardian';
@@ -74,6 +75,7 @@ const COL = {
   reports: 'reports',
   claims: 'claim_requests',
   chess: 'chess_games',
+  push: 'push_subscriptions',
 };
 
 /** Muss zu `kDeletedUserName` in guardian_app/lib/core/models/message.dart passen. */
@@ -339,6 +341,7 @@ async function deleteEverything(ctx, uid, user) {
   });
   await deleteAll(ctx, COL.polls, [Query.equal('createdBy', uid)]);
   await deleteAll(ctx, COL.receipts, [Query.equal('uid', uid)]);
+  await deleteAll(ctx, COL.push, [Query.equal('uid', uid)]);
   await deleteAll(ctx, COL.scheduled, [Query.equal('senderUid', uid)]);
   await deleteAll(ctx, COL.chess, [Query.equal('whiteUid', uid)]);
   await deleteAll(ctx, COL.chess, [Query.equal('blackUid', uid)]);
@@ -545,10 +548,16 @@ async function anonymizeOwnMessage(ctx, msg, uid) {
   const { db } = ctx;
   if (msg.type === 'system') {
     if (msg.senderName === DELETED_NAME) return;
-    await db.updateRow(DB_ID, COL.messages, msg.$id, {
+    const update = {
       senderName: DELETED_NAME,
       ...(msg.systemActorName ? { systemActorName: DELETED_NAME } : {}),
-    });
+    };
+    // (Neu) signieren, sonst löscht on-new-message den geänderten Hinweis als
+    // Fälschung — auch alte, noch unsignierte: der Akteur heißt jetzt
+    // „Gelöschter Nutzer“ und ist kein Mitglied mehr, die Prüfung dort würde
+    // ihn verwerfen (functions/_shared/system-sig.js, Release-Review 338).
+    update.systemSig = systemMessageSignature(msg.$id, { ...msg, ...update });
+    await db.updateRow(DB_ID, COL.messages, msg.$id, update);
     return;
   }
   if (msg.senderName === DELETED_NAME && msg.deletedAt && !msg.text) return;

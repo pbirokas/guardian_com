@@ -2,8 +2,9 @@
   "name": "chess-action",
   "version": "1.0.0",
   "dependencies": {
-    "node-appwrite": "26.1.0",
+    "chess.js": "1.4.0",
     "google-auth-library": "^9.0.0",
-    "chess.js": "1.4.0"
+    "node-appwrite": "26.1.0",
+    "web-push": "3.6.7"
   }
 }

@@ -878,18 +878,6 @@ abstract class AppLocalizations {
   /// **'Bei Einladungen in Organisationen'**
   String get invitationsSubtitle;
 
-  /// No description provided for @orgChanges.
-  ///
-  /// In de, this message translates to:
-  /// **'Org-Änderungen'**
-  String get orgChanges;
-
-  /// No description provided for @orgChangesSubtitle.
-  ///
-  /// In de, this message translates to:
-  /// **'Bei Änderungen in meinen Organisationen'**
-  String get orgChangesSubtitle;
-
   /// No description provided for @intervalAlways.
   ///
   /// In de, this message translates to:
@@ -1025,7 +1013,7 @@ abstract class AppLocalizations {
   /// No description provided for @keywordsHelpBody.
   ///
   /// In de, this message translates to:
-  /// **'Wozu dienen Schlüsselwörter?\nGuardians und Moderatoren werden benachrichtigt, sobald eines dieser Wörter in einem Chat-Nachricht erscheint. So lassen sich sensible Themen oder Risikobegriffe frühzeitig erkennen.\n\nWörter hinzufügen\nGib ein Wort in das Textfeld ein und tippe auf \'+\' oder drücke Enter. Gross-/Kleinschreibung wird ignoriert – alles wird in Kleinbuchstaben gespeichert.\n\nWörter entfernen\nTippe auf das \'×\'-Symbol auf einem Chip.\n\nCSV-Import / Export\n• Import (Pfeil nach oben): Lade eine Textdatei mit einem Wort pro Zeile oder kommagetrennt.\n• Export (Pfeil nach unten): Speichere alle Wörter als CSV-Datei.\n\nÄnderungen werden erst nach \'Speichern\' übernommen.'**
+  /// **'Wozu dienen Schlüsselwörter?\nAdmins und Moderatoren werden benachrichtigt, sobald eines dieser Wörter in einer Chat-Nachricht erscheint. So lassen sich sensible Themen oder Risikobegriffe frühzeitig erkennen.\n\nWörter hinzufügen\nGib ein Wort in das Textfeld ein und tippe auf \'+\' oder drücke Enter. Gross-/Kleinschreibung wird ignoriert – alles wird in Kleinbuchstaben gespeichert.\n\nWörter entfernen\nTippe auf das \'×\'-Symbol auf einem Chip.\n\nCSV-Import / Export\n• Import (Pfeil nach oben): Lade eine Textdatei mit einem Wort pro Zeile oder kommagetrennt.\n• Export (Pfeil nach unten): Speichere alle Wörter als CSV-Datei.\n\nÄnderungen werden erst nach \'Speichern\' übernommen.'**
   String get keywordsHelpBody;
 
   /// No description provided for @keywordsTitle.
@@ -1037,7 +1025,7 @@ abstract class AppLocalizations {
   /// No description provided for @keywordsDescription.
   ///
   /// In de, this message translates to:
-  /// **'Guardians und Moderatoren werden benachrichtigt, wenn eines dieser Wörter in einem Chat auftaucht.'**
+  /// **'Admins und Moderatoren werden benachrichtigt, wenn eines dieser Wörter in einem Chat auftaucht.'**
   String get keywordsDescription;
 
   /// No description provided for @addKeywordHint.
@@ -1103,7 +1091,7 @@ abstract class AppLocalizations {
   /// No description provided for @helpDetailTopicChatsSendBody.
   ///
   /// In de, this message translates to:
-  /// **'Chat-Übersicht: Zuerst werden Gruppen, dann Einzel-Chats angezeigt. Darunter erscheinen – für Guardians und Moderatoren – die überwachten Chats deiner Kinder.\n\nTextnachrichten: Tippe in das Eingabefeld und sende mit dem Pfeil-Symbol.\n\nBilder, Audio & Dateien: \'+\'-Symbol neben dem Textfeld:\n• Bilder aus der Galerie (JPEG, max. 2 MB)\n• Sprachnachricht aufnehmen (Mikrofon-Symbol)\n• Dateien senden (max. 5 MB)\n\nAntworten: Nachricht lang drücken → \'Antworten\'. Die Ursprungsnachricht erscheint als Zitat.\n\nReaktionen: Nachricht lang drücken → Emoji wählen (👍❤️😂😮😢😡👎). Erneut tippen entfernt die eigene Reaktion.\n\nNachrichten planen: \'+\' → Uhr-Symbol → Datum und Uhrzeit wählen.\n\nUmfragen (Sheltered-Gruppen): \'+\' → Umfrage-Symbol → Frage mit Optionen erstellen.\n\nGruppen umbenennen: Admin/Moderator kann den Gruppennamen über das Stift-Symbol oben rechts ändern. Jeder Teilnehmer kann ausserdem einen eigenen Anzeigenamen für einen Direkt-Chat vergeben (Stift-Symbol im Chat oder langer Druck auf den Chat).'**
+  /// **'Chat-Übersicht: Über die Symbole oben wechselst du zwischen Einzelchats, Gruppenchats und – falls vorhanden – überwachten Chats. Die neuesten Chats stehen oben. Eine Zahl oder ein Punkt am Symbol zeigt, dass dort neue Nachrichten warten.\n\nTextnachrichten: Tippe in das Eingabefeld und sende mit dem Pfeil-Symbol.\n\nBilder, Audio & Dateien: \'+\'-Symbol neben dem Textfeld:\n• Bilder aus der Galerie (JPEG, max. 2 MB)\n• Sprachnachricht aufnehmen (Mikrofon-Symbol)\n• Dateien senden (max. 5 MB)\n\nAntworten: Nachricht lang drücken → \'Antworten\'. Die Ursprungsnachricht erscheint als Zitat.\n\nReaktionen: Nachricht lang drücken → Emoji wählen (👍❤️😂😮😢😡👎). Erneut tippen entfernt die eigene Reaktion.\n\nNachrichten planen: \'+\' → Uhr-Symbol → Datum und Uhrzeit wählen.\n\nUmfragen (Sheltered-Gruppen): \'+\' → Umfrage-Symbol → Frage mit Optionen erstellen.\n\nGruppen umbenennen: Admin/Moderator kann den Gruppennamen über das Stift-Symbol oben rechts ändern. Jeder Teilnehmer kann ausserdem einen eigenen Anzeigenamen für einen Direkt-Chat vergeben (Stift-Symbol im Chat oder langer Druck auf den Chat).'**
   String get helpDetailTopicChatsSendBody;
 
   /// No description provided for @helpDetailTopicChatsModTitle.
@@ -1115,7 +1103,7 @@ abstract class AppLocalizations {
   /// No description provided for @helpDetailTopicChatsModBody.
   ///
   /// In de, this message translates to:
-  /// **'Eigene Nachrichten bearbeiten: Nachricht lang drücken → \'Bearbeiten\'. Bearbeitete Nachrichten werden im Moderations-Log archiviert.\n\nAdmin/Moderator – Nachrichten verwalten:\n• Fremde Nachrichten bearbeiten oder löschen\n• Nachricht anpinnen → erscheint als Banner oben im Chat\n\nMelden: Fremde Nachricht lang drücken → \'Melden\'. Admin und Moderatoren werden benachrichtigt und sehen die Meldung im Meldungen-Tab.'**
+  /// **'Eigene Nachrichten bearbeiten: Nachricht lang drücken → \'Bearbeiten\'. Bearbeitete Nachrichten werden im Moderations-Log archiviert.\n\nAdmin/Moderator – Nachrichten verwalten:\n• Fremde Nachrichten bearbeiten oder löschen\n• Nachricht anpinnen → erscheint als Banner oben im Chat\n\nMelden: Fremde Nachricht lang drücken → \'Melden\'. Admin und Moderatoren werden benachrichtigt und sehen die Meldung über das Fahnen-Symbol oben in der Organisation.'**
   String get helpDetailTopicChatsModBody;
 
   /// No description provided for @helpDetailTopicPinnwandTitle.
@@ -1151,7 +1139,7 @@ abstract class AppLocalizations {
   /// No description provided for @helpDetailTopicReportsBody.
   ///
   /// In de, this message translates to:
-  /// **'Der Tab \'Meldungen\' ist nur für Admins und Moderatoren sichtbar.\n\nHier werden gemeldete Nachrichten aufgelistet. Du kannst:\n• Zur gemeldeten Nachricht im Chat springen\n• Die Nachricht löschen\n• Die Meldung als geprüft archivieren\n\nArchivierte Meldungen werden ausgeblendet – der Toggle oben zeigt sie wieder an.'**
+  /// **'Das Fahnen-Symbol oben neben der Glocke öffnet die Meldungen. Es ist nur für Admins und Moderatoren sichtbar; die Zahl daran zeigt offene Meldungen.\n\nHier werden gemeldete Nachrichten aufgelistet. Du kannst:\n• Zur gemeldeten Nachricht im Chat springen\n• Die Nachricht löschen\n• Die Meldung als geprüft archivieren\n\nArchivierte Meldungen werden ausgeblendet – der Toggle oben zeigt sie wieder an.'**
   String get helpDetailTopicReportsBody;
 
   /// No description provided for @tabChats.
@@ -2753,7 +2741,7 @@ abstract class AppLocalizations {
   /// No description provided for @tourOrgTabsDesc.
   ///
   /// In de, this message translates to:
-  /// **'Die Tabs oben gliedern die Organisation: Mitglieder, Chats, Pinnwand – und für Admins/Moderatoren auch Meldungen.'**
+  /// **'Die Tabs oben gliedern die Organisation: Mitglieder, Chats und Pinnwand.'**
   String get tourOrgTabsDesc;
 
   /// No description provided for @tourOrgMembersTitle.
@@ -3389,26 +3377,32 @@ abstract class AppLocalizations {
   /// No description provided for @sectionGroups.
   ///
   /// In de, this message translates to:
-  /// **'Gruppen'**
+  /// **'Gruppenchats'**
   String get sectionGroups;
 
   /// No description provided for @sectionDirectChats.
   ///
   /// In de, this message translates to:
-  /// **'Einzel-Chats'**
+  /// **'Einzelchats'**
   String get sectionDirectChats;
 
-  /// No description provided for @chatSortGrouped.
+  /// No description provided for @sectionMonitoredChats.
   ///
   /// In de, this message translates to:
-  /// **'Gruppiert'**
-  String get chatSortGrouped;
+  /// **'Überwachte Chats'**
+  String get sectionMonitoredChats;
 
-  /// No description provided for @chatSortRecent.
+  /// No description provided for @noDirectChats.
   ///
   /// In de, this message translates to:
-  /// **'Neueste zuerst'**
-  String get chatSortRecent;
+  /// **'Noch keine Einzelchats.'**
+  String get noDirectChats;
+
+  /// No description provided for @noGroupChats.
+  ///
+  /// In de, this message translates to:
+  /// **'Noch keine Gruppenchats.'**
+  String get noGroupChats;
 
   /// No description provided for @pollDetailsButton.
   ///
@@ -3506,6 +3500,12 @@ abstract class AppLocalizations {
   /// **'Diese Person gehört nicht zu deinen Kontakten. Lade sie bitte per E-Mail ein.'**
   String get inviteErrorNotContact;
 
+  /// No description provided for @errorChildRoleBlocked.
+  ///
+  /// In de, this message translates to:
+  /// **'Diese Person kann nicht als Kind eingeladen werden. Erwachsene als Kind einladen darf nur der Admin, und auch er nie, wenn die Person eigene Kinder hat, irgendwo Admin oder Moderator ist oder hier Guardian ist.'**
+  String get errorChildRoleBlocked;
+
   /// No description provided for @hideEmail.
   ///
   /// In de, this message translates to:
@@ -3533,7 +3533,7 @@ abstract class AppLocalizations {
   /// No description provided for @webInstallHintBody.
   ///
   /// In de, this message translates to:
-  /// **'Tippe in Safari auf „Teilen“ (Quadrat mit Pfeil) und dann auf „Zum Home-Bildschirm“. Danach startet Guardian Com wie eine App – im Vollbild und mit eigenem Symbol.'**
+  /// **'Tippe in Safari auf „Teilen“ (Quadrat mit Pfeil) und dann auf „Zum Home-Bildschirm“. Danach startet Guardian Com wie eine App – im Vollbild und mit eigenem Symbol. Nur so sind auf iPhone und iPad auch Benachrichtigungen möglich.'**
   String get webInstallHintBody;
 
   /// No description provided for @webInstallHintDismiss.
@@ -3541,6 +3541,90 @@ abstract class AppLocalizations {
   /// In de, this message translates to:
   /// **'Verstanden'**
   String get webInstallHintDismiss;
+
+  /// No description provided for @webPushTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Benachrichtigungen auf diesem Gerät'**
+  String get webPushTitle;
+
+  /// No description provided for @webPushOn.
+  ///
+  /// In de, this message translates to:
+  /// **'Eingeschaltet, auch wenn Guardian Com nicht geöffnet ist.'**
+  String get webPushOn;
+
+  /// No description provided for @webPushOff.
+  ///
+  /// In de, this message translates to:
+  /// **'Ausgeschaltet. Du siehst Neues erst, wenn du Guardian Com öffnest.'**
+  String get webPushOff;
+
+  /// No description provided for @webPushBlocked.
+  ///
+  /// In de, this message translates to:
+  /// **'Benachrichtigungen sind für Guardian Com blockiert. Erlaube sie in den Einstellungen deines Browsers oder Geräts.'**
+  String get webPushBlocked;
+
+  /// No description provided for @webPushNeedsInstall.
+  ///
+  /// In de, this message translates to:
+  /// **'Auf iPhone und iPad geht das nur mit der installierten App: Tippe in Safari auf „Teilen“ (Quadrat mit Pfeil), dann auf „Zum Home-Bildschirm“ und starte Guardian Com von dort.'**
+  String get webPushNeedsInstall;
+
+  /// No description provided for @webPushUnsupported.
+  ///
+  /// In de, this message translates to:
+  /// **'Dieser Browser kann keine Benachrichtigungen anzeigen. iPhone und iPad brauchen mindestens iOS 16.4.'**
+  String get webPushUnsupported;
+
+  /// No description provided for @webPushFailed.
+  ///
+  /// In de, this message translates to:
+  /// **'Benachrichtigungen ließen sich nicht einschalten. Prüfe deine Internetverbindung und versuche es noch einmal. Manche Netze, zum Beispiel in Schulen, sperren sie.'**
+  String get webPushFailed;
+
+  /// No description provided for @webPushHintTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Keine Nachricht verpassen'**
+  String get webPushHintTitle;
+
+  /// No description provided for @webPushHintBody.
+  ///
+  /// In de, this message translates to:
+  /// **'Guardian Com kann dich auf diesem Gerät über neue Nachrichten und Anfragen informieren. Den Text einer Nachricht zeigen wir dabei nicht an.'**
+  String get webPushHintBody;
+
+  /// No description provided for @webPushHintEnable.
+  ///
+  /// In de, this message translates to:
+  /// **'Einschalten'**
+  String get webPushHintEnable;
+
+  /// No description provided for @webPushHintLater.
+  ///
+  /// In de, this message translates to:
+  /// **'Später'**
+  String get webPushHintLater;
+
+  /// No description provided for @signOutEverywhere.
+  ///
+  /// In de, this message translates to:
+  /// **'Auf allen Geräten abmelden'**
+  String get signOutEverywhere;
+
+  /// No description provided for @signOutEverywhereSubtitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Zum Beispiel, wenn du ein Gerät verloren hast'**
+  String get signOutEverywhereSubtitle;
+
+  /// No description provided for @signOutEverywhereContent.
+  ///
+  /// In de, this message translates to:
+  /// **'Du wirst überall abgemeldet, auch hier. Bis zur nächsten Anmeldung bekommt kein Gerät mehr Benachrichtigungen.'**
+  String get signOutEverywhereContent;
 
   /// No description provided for @webInstallPromptBody.
   ///
@@ -3559,6 +3643,24 @@ abstract class AppLocalizations {
   /// In de, this message translates to:
   /// **'Später'**
   String get webInstallPromptLater;
+
+  /// No description provided for @parentGuidesTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Kurzanleitungen für Eltern (PDF)'**
+  String get parentGuidesTitle;
+
+  /// No description provided for @parentGuideAndroid.
+  ///
+  /// In de, this message translates to:
+  /// **'Android'**
+  String get parentGuideAndroid;
+
+  /// No description provided for @parentGuideApple.
+  ///
+  /// In de, this message translates to:
+  /// **'iPhone und iPad'**
+  String get parentGuideApple;
 
   /// No description provided for @relationsLoadError.
   ///
@@ -3713,8 +3815,32 @@ abstract class AppLocalizations {
   /// No description provided for @chessEmpty.
   ///
   /// In de, this message translates to:
-  /// **'Noch keine Partien. Fordere im Mitglieder-Tab jemanden heraus, mit dem du einen Chat hast.'**
+  /// **'Noch keine Partien. Lade unten jemanden zum Spiel ein.'**
   String get chessEmpty;
+
+  /// No description provided for @chessInviteButton.
+  ///
+  /// In de, this message translates to:
+  /// **'Zum Spiel einladen'**
+  String get chessInviteButton;
+
+  /// No description provided for @chessInviteTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Wen möchtest du zum Schach einladen?'**
+  String get chessInviteTitle;
+
+  /// No description provided for @chessInviteNeedsChat.
+  ///
+  /// In de, this message translates to:
+  /// **'Vorher Chat anfragen'**
+  String get chessInviteNeedsChat;
+
+  /// No description provided for @chessInviteEmpty.
+  ///
+  /// In de, this message translates to:
+  /// **'In dieser Organisation gibt es noch keine anderen Mitglieder.'**
+  String get chessInviteEmpty;
 
   /// No description provided for @chessSectionChallenges.
   ///

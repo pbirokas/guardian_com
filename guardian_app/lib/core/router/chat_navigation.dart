@@ -1,3 +1,4 @@
+import 'package:flutter/widgets.dart';
 import 'package:go_router/go_router.dart';
 
 final _chatPathPattern = RegExp(r'^/chat/([^/]+)$');
@@ -76,6 +77,68 @@ void openChessFromNotification(GoRouter router, String gameId) {
   } else {
     router.push(location);
   }
+}
+
+// Seiten, die eine Benachrichtigung öffnen darf (`targetPath` in
+// appwrite/functions/_shared/web-push.js). Das Ziel steht im Web in der
+// Adresse („?open=…“) und kann damit von jedem Link kommen.
+final _notificationTargetPattern = RegExp(
+    r'^/(organizations|relationships|(org|chat|chess)/[A-Za-z0-9][A-Za-z0-9._-]*)$');
+
+bool isNotificationTarget(String path) =>
+    _notificationTargetPattern.hasMatch(path);
+
+// Auf diesen Seiten leitet der Router selbst weiter (Start, Login) — ein jetzt
+// geöffnetes Ziel ginge dabei verloren.
+const _transitPaths = {
+  '',
+  '/splash',
+  '/login',
+  '/connection-error',
+  '/update-required',
+};
+
+String? _waitingTarget;
+
+/// Öffnet das Ziel einer Benachrichtigung aus dem Browser. Startet die App
+/// gerade erst oder ist niemand angemeldet, wartet das Ziel, bis die
+/// Übersicht steht. Unbekannte Pfade werden ignoriert.
+void openPathFromNotification(GoRouter router, String path) {
+  if (!isNotificationTarget(path)) return;
+  final alreadyWaiting = _waitingTarget != null;
+  _waitingTarget = path; // das zuletzt angetippte Ziel gewinnt
+  if (alreadyWaiting || _openWaitingTarget(router)) return;
+
+  late final VoidCallback listener;
+  listener = () {
+    // Erst nach dem Frame: der Navigator baut die neue Seite gerade noch.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (_waitingTarget == null || _openWaitingTarget(router)) {
+        router.routerDelegate.removeListener(listener);
+      }
+    });
+  };
+  router.routerDelegate.addListener(listener);
+}
+
+bool _openWaitingTarget(GoRouter router) {
+  final current = currentTopPath(router);
+  if (_transitPaths.contains(current)) return false;
+  final path = _waitingTarget!;
+  _waitingTarget = null;
+  if (path == current) return true;
+  final convId = chatIdFromPath(path);
+  final gameId = chessIdFromPath(path);
+  if (convId != null) {
+    openChatFromNotification(router, convId);
+  } else if (gameId != null) {
+    openChessFromNotification(router, gameId);
+  } else if (path == '/organizations') {
+    router.go(path);
+  } else {
+    router.push(path);
+  }
+  return true;
 }
 
 /// Pfad der Seite direkt **unter** der obersten Seite, sonst leer.

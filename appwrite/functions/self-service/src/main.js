@@ -17,7 +17,7 @@
  *  - setNotificationSettings { settings }          → users.notificationSettingsJson
  *  - setFcmToken       { token }                   → users.fcmToken
  *  - addWebPush        { subscription, vapidKey }  → push_subscriptions: diesen Browser für Web Push anmelden
- *  - removeWebPush     { endpoint }                → diesen Browser abmelden
+ *  - removeWebPush     { endpoint } | { all: true } → diesen Browser bzw. alle eigenen abmelden
  *  - setChessPrefs     { prefs }                   → users.chessPrefsJson (Brett/Figuren/Anzeige)
  *  - setChildAlertInterval { orgId, interval }     → eigenes Member-Doc
  *  - setMessageInterval    { orgId, interval }     → eigenes Member-Doc (+ notificationsEnabled)
@@ -274,6 +274,17 @@ const ACTIONS = {
   },
 
   async removeWebPush({ db, callerId, body }) {
+    if (body.all === true) {
+      // „Auf allen Geräten abmelden“. addWebPush hält höchstens MAX_PUSH_DEVICES
+      // Einträge; die Schleife fängt parallele Anmeldungen mit ab.
+      while (true) {
+        const { rows } = await db.listRows(DB_ID, COL_PUSH, [Query.equal('uid', callerId), Query.limit(100)]);
+        await Promise.all(rows.map((r) => db.deleteRow(DB_ID, COL_PUSH, r.$id).catch((e) => {
+          if (e?.code !== 404) throw e;
+        })));
+        if (rows.length < 100) return {};
+      }
+    }
     if (typeof body.endpoint !== 'string' || !body.endpoint) throw new HttpError(400, 'endpoint required');
     const rowId = pushRowId(body.endpoint);
     try {

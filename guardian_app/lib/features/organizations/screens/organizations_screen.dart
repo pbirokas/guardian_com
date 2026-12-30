@@ -22,6 +22,7 @@ import '../../../features/relationships/widgets/family_tree_sheet.dart';
 import '../providers/org_activity_provider.dart';
 import '../providers/organizations_provider.dart';
 import '../../../core/widgets/web_install_hint.dart';
+import '../../../core/widgets/web_push_widgets.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/empty_state.dart';
 import '../../../core/widgets/list_skeleton.dart';
@@ -513,8 +514,9 @@ class _OrganizationsScreenState extends ConsumerState<OrganizationsScreen> {
       ),
       body: Column(
         children: [
-          // Nur im iPhone/iPad-Browser sichtbar (sonst SizedBox.shrink).
-          const WebInstallHint(),
+          // Nur im Browser sichtbar: Benachrichtigungen einschalten, sonst
+          // der Installations-Hinweis (nie beide Karten zugleich).
+          const WebPushHint(otherwise: WebInstallHint()),
           Expanded(child: FadeSwitcher(child: orgsAsync.when(
         loading: () => const ListSkeleton(),
         error: (e, _) => Center(child: Text(l.errorMessage(e.toString()))),

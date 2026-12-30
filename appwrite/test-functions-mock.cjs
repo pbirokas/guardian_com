@@ -1618,6 +1618,17 @@ async function webPushTests() {
   assert.equal((await call(ss, 'W2', { action: 'removeWebPush', endpoint: ok.endpoint })).s, 200);
   assert.equal((await call(ss, 'W2', { action: 'removeWebPush', endpoint: ok.endpoint })).s, 200);
   assert.equal((await call(ss, 'W2', { action: 'removeWebPush' })).s, 400);
+
+  // „Auf allen Geräten abmelden“: alle eigenen Einträge, keine fremden
+  for (const [uid, n] of [['W5', 1], ['W5', 2], ['W6', 3]]) {
+    assert.equal((await add(uid, browser(`${APPLE}all-${n}`))).s, 200);
+  }
+  const pushUids = () => rows().map((r) => r.uid);
+  assert.equal(pushUids().filter((u) => u === 'W5').length, 2);
+  assert.equal((await call(ss, 'W5', { action: 'removeWebPush', all: true })).s, 200);
+  assert.equal(pushUids().filter((u) => u === 'W5').length, 0);
+  assert.equal(pushUids().filter((u) => u === 'W6').length, 1, 'fremde Geräte bleiben angemeldet');
+  assert.equal((await call(ss, 'W6', { action: 'removeWebPush', all: true })).s, 200);
   assert.equal(rows().length, 3);
   // Höchstens 10 Geräte: das am längsten unbenutzte fällt weg
   for (let i = 0; i < 10; i++) {

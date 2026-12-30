@@ -26,6 +26,7 @@ import 'core/providers/locale_provider.dart' show localeProvider;
 import 'core/providers/chat_font_size_provider.dart';
 import 'core/providers/scale_provider.dart';
 import 'core/providers/theme_provider.dart';
+import 'core/providers/web_push_provider.dart';
 import 'core/router/app_router.dart';
 import 'core/router/chat_navigation.dart';
 import 'core/theme/app_theme.dart';
@@ -52,8 +53,8 @@ void main() async {
   final isDesktop = _isDesktop;
 
   // Firebase dient nur noch FCM (Push) und Crashlytics — beides gibt es nur
-  // auf Android. Desktop nutzt Appwrite-Realtime + native Toasts; im Web
-  // kommt Firebase erst mit Web Push (Stufe 2).
+  // auf Android. Desktop nutzt Appwrite-Realtime + native Toasts, die Web-App
+  // Web Push ohne Firebase (docs/features/web-push.md).
   if (!kIsWeb && !isDesktop) {
     await Firebase.initializeApp(
         options: DefaultFirebaseOptions.currentPlatform);
@@ -115,6 +116,11 @@ class _GuardianAppState extends ConsumerState<GuardianApp>
       ref.listenManual<int>(totalUnreadCountProvider,
           (_, count) => pwa.setAppBadge(count),
           fireImmediately: true);
+    }
+    if (kIsWeb) {
+      // Hält das Web-Push-Abo während der ganzen Sitzung aktuell.
+      ref.listenManual(webPushProvider, (_, _) {});
+      NotificationService.clearAll();
     }
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _checkForSharedData();

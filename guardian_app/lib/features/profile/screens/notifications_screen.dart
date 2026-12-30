@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:guardian_app/l10n/app_localizations.dart';
@@ -6,6 +7,7 @@ import '../../auth/providers/auth_provider.dart';
 import '../../organizations/providers/organizations_provider.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/report_errors.dart';
+import '../../../core/widgets/web_push_widgets.dart';
 
 String _intervalLabel(MessageAlertInterval interval, AppLocalizations l) =>
     switch (interval) {
@@ -47,6 +49,10 @@ class NotificationsScreen extends ConsumerWidget {
         appBar: AppBar(title: Text(l.notificationsTitle)),
         body: ListView(
           children: [
+            if (kIsWeb) ...[
+              const WebPushTile(),
+              const Divider(),
+            ],
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
               child: Text(
@@ -95,14 +101,6 @@ class NotificationsScreen extends ConsumerWidget {
                   ? null
                   : (v) =>
                       _save(context, ref, settings.copyWith(memberInvites: v), uid),
-            ),
-            SwitchListTile(
-              title: Text(l.orgChanges),
-              subtitle: Text(l.orgChangesSubtitle),
-              value: settings.orgUpdates,
-              onChanged: uid == null
-                  ? null
-                  : (v) => _save(context, ref, settings.copyWith(orgUpdates: v), uid),
             ),
             const Divider(),
             _SectionHeader(l.chessTitle),

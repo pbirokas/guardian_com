@@ -4,7 +4,7 @@ Stand: 2026-12-06 · Branch `feature/chess` · **nicht live** (Server-Schritte b
 
 ## Was es ist
 
-Mitglieder einer Organisation fordern jemanden zu einer Partie heraus, mit dem sie einen **genehmigten 1:1-Chat** haben (Mitglieder-Tab → Mitglied antippen → „♟ Schach herausfordern“). Gespielt wird **Fernschach ohne Uhr**: jeder zieht, wann er will, Partien laufen beliebig lange. Laufende Partien stehen im Tab **Schach** (neben der Pinnwand, nur wenn der Admin Schach für die Org eingeschaltet hat). Unter dem Brett ist der normale Chat der beiden eingeblendet (breit: daneben).
+Mitglieder einer Organisation fordern jemanden zu einer Partie heraus, mit dem sie einen **genehmigten 1:1-Chat** haben (Schach-Tab → „Zum Spiel einladen“ oder Mitglieder-Tab → Mitglied antippen → „♟ Schach herausfordern“). Gespielt wird **Fernschach ohne Uhr**: jeder zieht, wann er will, Partien laufen beliebig lange. Laufende Partien stehen im Tab **Schach** (neben der Pinnwand, nur wenn der Admin Schach für die Org eingeschaltet hat). Unter dem Brett ist der normale Chat der beiden eingeblendet (breit: daneben).
 
 Abgestimmt (Planung 2026-11-24):
 

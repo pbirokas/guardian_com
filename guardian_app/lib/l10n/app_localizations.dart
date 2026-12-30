@@ -1103,7 +1103,7 @@ abstract class AppLocalizations {
   /// No description provided for @helpDetailTopicChatsSendBody.
   ///
   /// In de, this message translates to:
-  /// **'Chat-Übersicht: Zuerst werden Gruppen, dann Einzel-Chats angezeigt. Darunter erscheinen – für Guardians und Moderatoren – die überwachten Chats deiner Kinder.\n\nTextnachrichten: Tippe in das Eingabefeld und sende mit dem Pfeil-Symbol.\n\nBilder, Audio & Dateien: \'+\'-Symbol neben dem Textfeld:\n• Bilder aus der Galerie (JPEG, max. 2 MB)\n• Sprachnachricht aufnehmen (Mikrofon-Symbol)\n• Dateien senden (max. 5 MB)\n\nAntworten: Nachricht lang drücken → \'Antworten\'. Die Ursprungsnachricht erscheint als Zitat.\n\nReaktionen: Nachricht lang drücken → Emoji wählen (👍❤️😂😮😢😡👎). Erneut tippen entfernt die eigene Reaktion.\n\nNachrichten planen: \'+\' → Uhr-Symbol → Datum und Uhrzeit wählen.\n\nUmfragen (Sheltered-Gruppen): \'+\' → Umfrage-Symbol → Frage mit Optionen erstellen.\n\nGruppen umbenennen: Admin/Moderator kann den Gruppennamen über das Stift-Symbol oben rechts ändern. Jeder Teilnehmer kann ausserdem einen eigenen Anzeigenamen für einen Direkt-Chat vergeben (Stift-Symbol im Chat oder langer Druck auf den Chat).'**
+  /// **'Chat-Übersicht: Über die Symbole oben wechselst du zwischen Einzelchats, Gruppenchats und – falls vorhanden – überwachten Chats. Die neuesten Chats stehen oben. Eine Zahl oder ein Punkt am Symbol zeigt, dass dort neue Nachrichten warten.\n\nTextnachrichten: Tippe in das Eingabefeld und sende mit dem Pfeil-Symbol.\n\nBilder, Audio & Dateien: \'+\'-Symbol neben dem Textfeld:\n• Bilder aus der Galerie (JPEG, max. 2 MB)\n• Sprachnachricht aufnehmen (Mikrofon-Symbol)\n• Dateien senden (max. 5 MB)\n\nAntworten: Nachricht lang drücken → \'Antworten\'. Die Ursprungsnachricht erscheint als Zitat.\n\nReaktionen: Nachricht lang drücken → Emoji wählen (👍❤️😂😮😢😡👎). Erneut tippen entfernt die eigene Reaktion.\n\nNachrichten planen: \'+\' → Uhr-Symbol → Datum und Uhrzeit wählen.\n\nUmfragen (Sheltered-Gruppen): \'+\' → Umfrage-Symbol → Frage mit Optionen erstellen.\n\nGruppen umbenennen: Admin/Moderator kann den Gruppennamen über das Stift-Symbol oben rechts ändern. Jeder Teilnehmer kann ausserdem einen eigenen Anzeigenamen für einen Direkt-Chat vergeben (Stift-Symbol im Chat oder langer Druck auf den Chat).'**
   String get helpDetailTopicChatsSendBody;
 
   /// No description provided for @helpDetailTopicChatsModTitle.
@@ -1115,7 +1115,7 @@ abstract class AppLocalizations {
   /// No description provided for @helpDetailTopicChatsModBody.
   ///
   /// In de, this message translates to:
-  /// **'Eigene Nachrichten bearbeiten: Nachricht lang drücken → \'Bearbeiten\'. Bearbeitete Nachrichten werden im Moderations-Log archiviert.\n\nAdmin/Moderator – Nachrichten verwalten:\n• Fremde Nachrichten bearbeiten oder löschen\n• Nachricht anpinnen → erscheint als Banner oben im Chat\n\nMelden: Fremde Nachricht lang drücken → \'Melden\'. Admin und Moderatoren werden benachrichtigt und sehen die Meldung im Meldungen-Tab.'**
+  /// **'Eigene Nachrichten bearbeiten: Nachricht lang drücken → \'Bearbeiten\'. Bearbeitete Nachrichten werden im Moderations-Log archiviert.\n\nAdmin/Moderator – Nachrichten verwalten:\n• Fremde Nachrichten bearbeiten oder löschen\n• Nachricht anpinnen → erscheint als Banner oben im Chat\n\nMelden: Fremde Nachricht lang drücken → \'Melden\'. Admin und Moderatoren werden benachrichtigt und sehen die Meldung über das Fahnen-Symbol oben in der Organisation.'**
   String get helpDetailTopicChatsModBody;
 
   /// No description provided for @helpDetailTopicPinnwandTitle.
@@ -1151,7 +1151,7 @@ abstract class AppLocalizations {
   /// No description provided for @helpDetailTopicReportsBody.
   ///
   /// In de, this message translates to:
-  /// **'Der Tab \'Meldungen\' ist nur für Admins und Moderatoren sichtbar.\n\nHier werden gemeldete Nachrichten aufgelistet. Du kannst:\n• Zur gemeldeten Nachricht im Chat springen\n• Die Nachricht löschen\n• Die Meldung als geprüft archivieren\n\nArchivierte Meldungen werden ausgeblendet – der Toggle oben zeigt sie wieder an.'**
+  /// **'Das Fahnen-Symbol oben neben der Glocke öffnet die Meldungen. Es ist nur für Admins und Moderatoren sichtbar; die Zahl daran zeigt offene Meldungen.\n\nHier werden gemeldete Nachrichten aufgelistet. Du kannst:\n• Zur gemeldeten Nachricht im Chat springen\n• Die Nachricht löschen\n• Die Meldung als geprüft archivieren\n\nArchivierte Meldungen werden ausgeblendet – der Toggle oben zeigt sie wieder an.'**
   String get helpDetailTopicReportsBody;
 
   /// No description provided for @tabChats.
@@ -2753,7 +2753,7 @@ abstract class AppLocalizations {
   /// No description provided for @tourOrgTabsDesc.
   ///
   /// In de, this message translates to:
-  /// **'Die Tabs oben gliedern die Organisation: Mitglieder, Chats, Pinnwand – und für Admins/Moderatoren auch Meldungen.'**
+  /// **'Die Tabs oben gliedern die Organisation: Mitglieder, Chats und Pinnwand.'**
   String get tourOrgTabsDesc;
 
   /// No description provided for @tourOrgMembersTitle.
@@ -3389,26 +3389,32 @@ abstract class AppLocalizations {
   /// No description provided for @sectionGroups.
   ///
   /// In de, this message translates to:
-  /// **'Gruppen'**
+  /// **'Gruppenchats'**
   String get sectionGroups;
 
   /// No description provided for @sectionDirectChats.
   ///
   /// In de, this message translates to:
-  /// **'Einzel-Chats'**
+  /// **'Einzelchats'**
   String get sectionDirectChats;
 
-  /// No description provided for @chatSortGrouped.
+  /// No description provided for @sectionMonitoredChats.
   ///
   /// In de, this message translates to:
-  /// **'Gruppiert'**
-  String get chatSortGrouped;
+  /// **'Überwachte Chats'**
+  String get sectionMonitoredChats;
 
-  /// No description provided for @chatSortRecent.
+  /// No description provided for @noDirectChats.
   ///
   /// In de, this message translates to:
-  /// **'Neueste zuerst'**
-  String get chatSortRecent;
+  /// **'Noch keine Einzelchats.'**
+  String get noDirectChats;
+
+  /// No description provided for @noGroupChats.
+  ///
+  /// In de, this message translates to:
+  /// **'Noch keine Gruppenchats.'**
+  String get noGroupChats;
 
   /// No description provided for @pollDetailsButton.
   ///
@@ -3719,8 +3725,32 @@ abstract class AppLocalizations {
   /// No description provided for @chessEmpty.
   ///
   /// In de, this message translates to:
-  /// **'Noch keine Partien. Fordere im Mitglieder-Tab jemanden heraus, mit dem du einen Chat hast.'**
+  /// **'Noch keine Partien. Lade unten jemanden zum Spiel ein.'**
   String get chessEmpty;
+
+  /// No description provided for @chessInviteButton.
+  ///
+  /// In de, this message translates to:
+  /// **'Zum Spiel einladen'**
+  String get chessInviteButton;
+
+  /// No description provided for @chessInviteTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Wen möchtest du zum Schach einladen?'**
+  String get chessInviteTitle;
+
+  /// No description provided for @chessInviteNeedsChat.
+  ///
+  /// In de, this message translates to:
+  /// **'Vorher Chat anfragen'**
+  String get chessInviteNeedsChat;
+
+  /// No description provided for @chessInviteEmpty.
+  ///
+  /// In de, this message translates to:
+  /// **'In dieser Organisation gibt es noch keine anderen Mitglieder.'**
+  String get chessInviteEmpty;
 
   /// No description provided for @chessSectionChallenges.
   ///

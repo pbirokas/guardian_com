@@ -49,7 +49,7 @@ node set-function-vars.js                          # set APPWRITE_API_KEY etc. o
 
 **State management:** Riverpod 3.x with hand-written providers (`Provider`, `StreamProvider`, `AsyncNotifierProvider` …) — no code generation, no `riverpod_generator`/`build_runner`. `flutter_riverpod` must stay ≥ 3.5.0 (3.3.2 fixed the unpause assertion `pausedActiveSubscriptionCount`, 3.4/3.5 the debug assert „markNeedsBuild() called during build“ on `UncontrolledProviderScope`); `riverpod` ≥ 3.3.2 needs `uuid` ^4.5, hence the `dependency_overrides: uuid` in `pubspec.yaml` for `system_tray` 2.0.3 (it only uses `const Uuid().v1()`).
 
-**Navigation:** GoRouter via `routerProvider` in `core/router/app_router.dart`. Routes: `/login`, `/organizations`, `/org/:orgId`, `/chat/:chatId`, `/chess/:gameId`, `/profile`, `/settings/chess`, `/relationships`.
+**Navigation:** GoRouter via `routerProvider` in `core/router/app_router.dart`. Routes: `/login`, `/organizations`, `/org/:orgId`, `/org/:orgId/reports`, `/chat/:chatId`, `/chess/:gameId`, `/profile`, `/settings/chess`, `/relationships`.
 
 **Feature structure** (`features/`):
 - `auth/` — Login screen (e-mail OTP), `authStateProvider` (`AuthNotifier`, wraps the Appwrite account/session)

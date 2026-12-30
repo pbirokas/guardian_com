@@ -16,6 +16,7 @@ import '../../auth/providers/auth_provider.dart';
 import '../../organizations/providers/organizations_provider.dart';
 import '../chess_errors.dart';
 import '../providers/chess_provider.dart';
+import 'chess_invite_sheet.dart';
 
 /// Tab-Beschriftung mit Zähler (am Zug / offene Herausforderung).
 class ChessTabLabel extends ConsumerWidget {
@@ -37,7 +38,8 @@ class ChessTabLabel extends ConsumerWidget {
   }
 }
 
-/// Schach-Tab der Org: Herausforderungen, laufende und beendete Partien.
+/// Schach-Tab der Org: Herausforderungen, laufende und beendete Partien,
+/// dazu der Weg zum Schach-Design und „Zum Spiel einladen“.
 class ChessTab extends ConsumerWidget {
   const ChessTab({super.key, required this.org});
   final Organization org;
@@ -46,6 +48,42 @@ class ChessTab extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l = AppLocalizations.of(context);
     final uid = ref.watch(authStateProvider).value?.uid ?? '';
+    final bottomInset = MediaQuery.paddingOf(context).bottom;
+
+    return Stack(
+      children: [
+        Column(
+          children: [
+            Align(
+              alignment: AlignmentDirectional.centerEnd,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(8, 4, 8, 0),
+                child: TextButton.icon(
+                  onPressed: () => context.push('/settings/chess'),
+                  icon: const Icon(Icons.settings_outlined, size: 18),
+                  label: Text(l.chessDesignTitle),
+                ),
+              ),
+            ),
+            Expanded(child: _games(l, ref, uid, bottomInset)),
+          ],
+        ),
+        Positioned(
+          bottom: 16 + bottomInset,
+          right: 16,
+          child: FloatingActionButton.extended(
+            heroTag: 'chess_invite',
+            onPressed: () => inviteToChess(context, ref, org: org, myUid: uid),
+            icon: const Icon(Icons.person_add_alt_1_outlined),
+            label: Text(l.chessInviteButton),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _games(
+      AppLocalizations l, WidgetRef ref, String uid, double bottomInset) {
     final gamesAsync = ref.watch(myChessGamesProvider(org.id));
 
     return FadeSwitcher(
@@ -93,7 +131,8 @@ class ChessTab extends ConsumerWidget {
 
           return ListView(
             key: PageStorageKey('chess_${org.id}'),
-            padding: const EdgeInsets.only(bottom: 24),
+            // Platz unter dem letzten Eintrag für „Zum Spiel einladen“.
+            padding: EdgeInsets.only(bottom: 88 + bottomInset),
             children: [
               if (incoming.isNotEmpty) ...[
                 _Header(l.chessSectionChallenges),

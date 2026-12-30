@@ -1,6 +1,6 @@
 # Appwrite-Server 1.9 → 2.x (Fahrplan Schritt 6)
 
-**Stand 2026-12-30: Zielversion 2.8.2. Voraussetzungen im Repo und an den Functions geprüft (Abschnitt „Prüfung 2026-12-30“), am Server noch nichts geändert. Offen: Speicherplatz freigeben, Termin.**
+**Stand 2026-12-30: Zielversion 2.8.2. Voraussetzungen im Repo und an den Functions geprüft (Abschnitt „Prüfung 2026-12-30“), am Server noch nichts geändert. Offen: nur noch der Termin.**
 
 Ausgangslage:
 
@@ -88,7 +88,7 @@ Vor dem Upgrade ansehen, nichts davon im Repo:
 | `.env` | `mongodb`, `_APP_OPENSSL_KEY_V1` gesetzt, `node-16.0` freigegeben, HTTPS erzwungen, Logging-Variablen leer → nichts zu ändern |
 | Override-Datei | von 29 Services fehlt in 2.8.2 nur `appwrite-worker-audits` → im Wartungsfenster entfernen |
 | RAM | 7,6 GB, 3,1 GB verfügbar. ClickHouse kommt dazu; `appwrite-embedding` (rund 780 MB) und die einzelnen Worker fallen mit `combined` weg → voraussichtlich ausreichend |
-| **Speicherplatz** | **90 % belegt, 7,9 GB frei → zu wenig.** Ungenutzte Docker-Images: 43 GB. Vorher aufräumen, Ziel mindestens 25 GB frei |
+| Speicherplatz | 50 GB frei. Vorher 90 % belegt: 40 GB Images ohne Tag, am 2026-12-30 mit `docker image prune` entfernt. Nach dem Upgrade prüfen, ob sie sich wieder ansammeln |
 | Seit dem Plan neu | Web Push, signierte Systemhinweise, `on-new-message` auch bei Updates → in die Tests aufgenommen |
 
 ## Ablauf
@@ -174,3 +174,4 @@ Warum ohne Staging: wenige Nutzer, kurze Wartung vertretbar, Rollback per Snapsh
 | 2026-12-11 | Entscheidung: kein Staging-Server, Upgrade direkt mit Snapshot in ca. 2 Wochen | — |
 | 2026-12-30 | Voraussetzungen geprüft, Ziel 2.8.2, Ablauf korrigiert (Backup-Reihenfolge, Override-Datei, Ports) | Phase A offen |
 | 2026-12-30 | Server-Werte, Plattformen und Web-Stand geprüft | in Ordnung bis auf den Speicherplatz |
+| 2026-12-30 | `docker image prune`: 40 GB frei, alle Container laufen | Server bereit, Termin offen |

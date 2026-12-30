@@ -1,6 +1,6 @@
 # Appwrite-Server 1.9 → 2.x (Fahrplan Schritt 6)
 
-**Stand 2026-12-30: Zielversion 2.8.2. Voraussetzungen im Repo und an den Functions geprüft (Abschnitt „Prüfung 2026-12-30“), am Server noch nichts geändert. Offen: Phase A.**
+**Stand 2026-12-30: Zielversion 2.8.2. Voraussetzungen im Repo und an den Functions geprüft (Abschnitt „Prüfung 2026-12-30“), am Server noch nichts geändert. Offen: Speicherplatz freigeben, Termin.**
 
 Ausgangslage:
 
@@ -83,7 +83,12 @@ Vor dem Upgrade ansehen, nichts davon im Repo:
 | Functions | 33, alle `node-16.0`; 6520 Executions in 7 Tagen, 0 Fehler; Trigger und Zeitpläne wie in `appwrite.config.json` |
 | `node-16.0` in 2.8.2 | in der Runtime-Liste (deprecated), Images auf Docker Hub vorhanden |
 | Android | `minVersionCode` 368 = aktuelle Version, ältere Apps müssen nicht getestet werden |
-| Web | Build 361, sieben Commits hinter Android → vor dem Upgrade ausliefern |
+| Web | Build 368, gleicher Stand wie Android |
+| Plattformen | `app.guardian-com.de` erlaubt, fremde Origins werden mit 403 abgelehnt → kein `*` |
+| `.env` | `mongodb`, `_APP_OPENSSL_KEY_V1` gesetzt, `node-16.0` freigegeben, HTTPS erzwungen, Logging-Variablen leer → nichts zu ändern |
+| Override-Datei | von 29 Services fehlt in 2.8.2 nur `appwrite-worker-audits` → im Wartungsfenster entfernen |
+| RAM | 7,6 GB, 3,1 GB verfügbar. ClickHouse kommt dazu; `appwrite-embedding` (rund 780 MB) und die einzelnen Worker fallen mit `combined` weg → voraussichtlich ausreichend |
+| **Speicherplatz** | **90 % belegt, 7,9 GB frei → zu wenig.** Ungenutzte Docker-Images: 43 GB. Vorher aufräumen, Ziel mindestens 25 GB frei |
 | Seit dem Plan neu | Web Push, signierte Systemhinweise, `on-new-message` auch bei Updates → in die Tests aufgenommen |
 
 ## Ablauf
@@ -117,7 +122,8 @@ Warum ohne Staging: wenige Nutzer, kurze Wartung vertretbar, Rollback per Snapsh
    1. Alles außer MongoDB stoppen: `docker compose stop $(docker compose ps --services | grep -vx mongodb)`
    2. `mongodump` in eine Datei, Größe prüfen (nicht 0), Datei auf den eigenen Rechner kopieren; ebenso `.env`, `docker-compose.yml` und `docker-compose.override.yml`.
    3. `docker compose stop`, dann **Hetzner-Snapshot**. Erst weitermachen, wenn er fertig ist. Name und Zeit ins Protokoll.
-   4. Override-Datei kürzen (siehe Server-Konfiguration), Prüfung `docker compose config --quiet`.
+   4. Übrige Function-Container entfernen, `docker compose stop` erfasst sie nicht (der Executor legt sie bei Bedarf neu an): `docker ps -aq --filter name=exc1- | xargs -r docker rm -f`
+   5. In der Override-Datei den Block `appwrite-worker-audits` entfernen, Prüfung `docker compose config --quiet`.
 3. Upgrade 1.9.10 → 2.8.2 aus dem Ordner **über** `appwrite`, Web-Installer per SSH-Tunnel (`ssh -L 20080:localhost:20080 …`):
 
    ```bash
@@ -167,3 +173,4 @@ Warum ohne Staging: wenige Nutzer, kurze Wartung vertretbar, Rollback per Snapsh
 | 2026-12-11 | Plan erstellt | — |
 | 2026-12-11 | Entscheidung: kein Staging-Server, Upgrade direkt mit Snapshot in ca. 2 Wochen | — |
 | 2026-12-30 | Voraussetzungen geprüft, Ziel 2.8.2, Ablauf korrigiert (Backup-Reihenfolge, Override-Datei, Ports) | Phase A offen |
+| 2026-12-30 | Server-Werte, Plattformen und Web-Stand geprüft | in Ordnung bis auf den Speicherplatz |

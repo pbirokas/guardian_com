@@ -557,14 +557,14 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get helpDetailTopicChatsSendBody =>
-      'Chat list: Groups are shown first, then direct chats. Below those, guardians and moderators see supervised chats of their children.\n\nText messages: Tap the input field and send with the arrow icon.\n\nImages, audio & files: \'+\' icon next to the text field:\n• Images from gallery (JPEG, max. 2 MB)\n• Record voice message (microphone icon)\n• Send files (max. 5 MB)\n\nReply: Long press a message → \'Reply\'. The original message appears as a quote.\n\nReactions: Long press a message → choose an emoji (👍❤️😂😮😢😡👎). Tap again to remove your reaction.\n\nSchedule message: \'+\' → clock icon → pick date and time.\n\nPolls (Sheltered groups): \'+\' → poll icon → create a question with options.\n\nRename group: Admins/moderators can rename a group using the pencil icon in the top right. Each participant can also set a personal display name for a direct chat (pencil icon in the chat or long press on the chat).';
+      'Chat list: Use the icons at the top to switch between direct chats, group chats and – if there are any – monitored chats. The most recent chats come first. A number or dot on an icon means new messages are waiting there.\n\nText messages: Tap the input field and send with the arrow icon.\n\nImages, audio & files: \'+\' icon next to the text field:\n• Images from gallery (JPEG, max. 2 MB)\n• Record voice message (microphone icon)\n• Send files (max. 5 MB)\n\nReply: Long press a message → \'Reply\'. The original message appears as a quote.\n\nReactions: Long press a message → choose an emoji (👍❤️😂😮😢😡👎). Tap again to remove your reaction.\n\nSchedule message: \'+\' → clock icon → pick date and time.\n\nPolls (Sheltered groups): \'+\' → poll icon → create a question with options.\n\nRename group: Admins/moderators can rename a group using the pencil icon in the top right. Each participant can also set a personal display name for a direct chat (pencil icon in the chat or long press on the chat).';
 
   @override
   String get helpDetailTopicChatsModTitle => 'Moderate & Report Messages';
 
   @override
   String get helpDetailTopicChatsModBody =>
-      'Edit your own messages: Long press → \'Edit\'. Edited messages are archived in the moderation log.\n\nAdmin/Moderator – manage messages:\n• Edit or delete others\' messages\n• Pin a message → appears as a banner at the top of the chat\n\nReport: Long press a message → \'Report\'. Admins and moderators are notified and see the report in the Reports tab.';
+      'Edit your own messages: Long press → \'Edit\'. Edited messages are archived in the moderation log.\n\nAdmin/Moderator – manage messages:\n• Edit or delete others\' messages\n• Pin a message → appears as a banner at the top of the chat\n\nReport: Long press a message → \'Report\'. Admins and moderators are notified and see the report via the flag icon at the top of the organization.';
 
   @override
   String get helpDetailTopicPinnwandTitle => 'Reading the noticeboard';
@@ -586,7 +586,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get helpDetailTopicReportsBody =>
-      'The \'Reports\' tab is only visible to admins and moderators.\n\nReported messages are listed here. You can:\n• Jump to the reported message in the chat\n• Delete the message\n• Archive the report as reviewed\n\nArchived reports are hidden – the toggle at the top shows them again.';
+      'The flag icon at the top next to the bell opens the reports. Only admins and moderators see it; its number shows open reports.\n\nReported messages are listed here. You can:\n• Jump to the reported message in the chat\n• Delete the message\n• Archive the report as reviewed\n\nArchived reports are hidden – the toggle at the top shows them again.';
 
   @override
   String get tabChats => 'Chats';
@@ -1499,7 +1499,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get tourOrgTabsDesc =>
-      'The tabs organize the org: Members, Chats, Bulletin Board – and for admins/moderators also Reports.';
+      'The tabs organize the org: Members, Chats and Bulletin Board.';
 
   @override
   String get tourOrgMembersTitle => 'Manage members';
@@ -1865,16 +1865,19 @@ class AppLocalizationsEn extends AppLocalizations {
   String get chatTypeDirect => 'Direct message';
 
   @override
-  String get sectionGroups => 'Groups';
+  String get sectionGroups => 'Group chats';
 
   @override
   String get sectionDirectChats => 'Direct chats';
 
   @override
-  String get chatSortGrouped => 'Grouped';
+  String get sectionMonitoredChats => 'Monitored chats';
 
   @override
-  String get chatSortRecent => 'Most recent';
+  String get noDirectChats => 'No direct chats yet.';
+
+  @override
+  String get noGroupChats => 'No group chats yet.';
 
   @override
   String get pollDetailsButton => 'Poll details';
@@ -2104,8 +2107,20 @@ class AppLocalizationsEn extends AppLocalizations {
   String get chessChallengeSent => 'Challenge sent';
 
   @override
-  String get chessEmpty =>
-      'No games yet. Challenge someone you have a chat with from the Members tab.';
+  String get chessEmpty => 'No games yet. Invite someone to a game below.';
+
+  @override
+  String get chessInviteButton => 'Invite to a game';
+
+  @override
+  String get chessInviteTitle => 'Who do you want to invite to chess?';
+
+  @override
+  String get chessInviteNeedsChat => 'Chat request needed first';
+
+  @override
+  String get chessInviteEmpty =>
+      'There are no other members in this organization yet.';
 
   @override
   String get chessSectionChallenges => 'Challenges';

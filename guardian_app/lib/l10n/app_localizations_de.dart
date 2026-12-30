@@ -559,14 +559,14 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get helpDetailTopicChatsSendBody =>
-      'Chat-Übersicht: Zuerst werden Gruppen, dann Einzel-Chats angezeigt. Darunter erscheinen – für Guardians und Moderatoren – die überwachten Chats deiner Kinder.\n\nTextnachrichten: Tippe in das Eingabefeld und sende mit dem Pfeil-Symbol.\n\nBilder, Audio & Dateien: \'+\'-Symbol neben dem Textfeld:\n• Bilder aus der Galerie (JPEG, max. 2 MB)\n• Sprachnachricht aufnehmen (Mikrofon-Symbol)\n• Dateien senden (max. 5 MB)\n\nAntworten: Nachricht lang drücken → \'Antworten\'. Die Ursprungsnachricht erscheint als Zitat.\n\nReaktionen: Nachricht lang drücken → Emoji wählen (👍❤️😂😮😢😡👎). Erneut tippen entfernt die eigene Reaktion.\n\nNachrichten planen: \'+\' → Uhr-Symbol → Datum und Uhrzeit wählen.\n\nUmfragen (Sheltered-Gruppen): \'+\' → Umfrage-Symbol → Frage mit Optionen erstellen.\n\nGruppen umbenennen: Admin/Moderator kann den Gruppennamen über das Stift-Symbol oben rechts ändern. Jeder Teilnehmer kann ausserdem einen eigenen Anzeigenamen für einen Direkt-Chat vergeben (Stift-Symbol im Chat oder langer Druck auf den Chat).';
+      'Chat-Übersicht: Über die Symbole oben wechselst du zwischen Einzelchats, Gruppenchats und – falls vorhanden – überwachten Chats. Die neuesten Chats stehen oben. Eine Zahl oder ein Punkt am Symbol zeigt, dass dort neue Nachrichten warten.\n\nTextnachrichten: Tippe in das Eingabefeld und sende mit dem Pfeil-Symbol.\n\nBilder, Audio & Dateien: \'+\'-Symbol neben dem Textfeld:\n• Bilder aus der Galerie (JPEG, max. 2 MB)\n• Sprachnachricht aufnehmen (Mikrofon-Symbol)\n• Dateien senden (max. 5 MB)\n\nAntworten: Nachricht lang drücken → \'Antworten\'. Die Ursprungsnachricht erscheint als Zitat.\n\nReaktionen: Nachricht lang drücken → Emoji wählen (👍❤️😂😮😢😡👎). Erneut tippen entfernt die eigene Reaktion.\n\nNachrichten planen: \'+\' → Uhr-Symbol → Datum und Uhrzeit wählen.\n\nUmfragen (Sheltered-Gruppen): \'+\' → Umfrage-Symbol → Frage mit Optionen erstellen.\n\nGruppen umbenennen: Admin/Moderator kann den Gruppennamen über das Stift-Symbol oben rechts ändern. Jeder Teilnehmer kann ausserdem einen eigenen Anzeigenamen für einen Direkt-Chat vergeben (Stift-Symbol im Chat oder langer Druck auf den Chat).';
 
   @override
   String get helpDetailTopicChatsModTitle => 'Nachrichten moderieren & melden';
 
   @override
   String get helpDetailTopicChatsModBody =>
-      'Eigene Nachrichten bearbeiten: Nachricht lang drücken → \'Bearbeiten\'. Bearbeitete Nachrichten werden im Moderations-Log archiviert.\n\nAdmin/Moderator – Nachrichten verwalten:\n• Fremde Nachrichten bearbeiten oder löschen\n• Nachricht anpinnen → erscheint als Banner oben im Chat\n\nMelden: Fremde Nachricht lang drücken → \'Melden\'. Admin und Moderatoren werden benachrichtigt und sehen die Meldung im Meldungen-Tab.';
+      'Eigene Nachrichten bearbeiten: Nachricht lang drücken → \'Bearbeiten\'. Bearbeitete Nachrichten werden im Moderations-Log archiviert.\n\nAdmin/Moderator – Nachrichten verwalten:\n• Fremde Nachrichten bearbeiten oder löschen\n• Nachricht anpinnen → erscheint als Banner oben im Chat\n\nMelden: Fremde Nachricht lang drücken → \'Melden\'. Admin und Moderatoren werden benachrichtigt und sehen die Meldung über das Fahnen-Symbol oben in der Organisation.';
 
   @override
   String get helpDetailTopicPinnwandTitle => 'Pinnwand lesen';
@@ -588,7 +588,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get helpDetailTopicReportsBody =>
-      'Der Tab \'Meldungen\' ist nur für Admins und Moderatoren sichtbar.\n\nHier werden gemeldete Nachrichten aufgelistet. Du kannst:\n• Zur gemeldeten Nachricht im Chat springen\n• Die Nachricht löschen\n• Die Meldung als geprüft archivieren\n\nArchivierte Meldungen werden ausgeblendet – der Toggle oben zeigt sie wieder an.';
+      'Das Fahnen-Symbol oben neben der Glocke öffnet die Meldungen. Es ist nur für Admins und Moderatoren sichtbar; die Zahl daran zeigt offene Meldungen.\n\nHier werden gemeldete Nachrichten aufgelistet. Du kannst:\n• Zur gemeldeten Nachricht im Chat springen\n• Die Nachricht löschen\n• Die Meldung als geprüft archivieren\n\nArchivierte Meldungen werden ausgeblendet – der Toggle oben zeigt sie wieder an.';
 
   @override
   String get tabChats => 'Chats';
@@ -1506,7 +1506,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get tourOrgTabsDesc =>
-      'Die Tabs oben gliedern die Organisation: Mitglieder, Chats, Pinnwand – und für Admins/Moderatoren auch Meldungen.';
+      'Die Tabs oben gliedern die Organisation: Mitglieder, Chats und Pinnwand.';
 
   @override
   String get tourOrgMembersTitle => 'Mitglieder verwalten';
@@ -1874,16 +1874,19 @@ class AppLocalizationsDe extends AppLocalizations {
   String get chatTypeDirect => 'Direktnachricht';
 
   @override
-  String get sectionGroups => 'Gruppen';
+  String get sectionGroups => 'Gruppenchats';
 
   @override
-  String get sectionDirectChats => 'Einzel-Chats';
+  String get sectionDirectChats => 'Einzelchats';
 
   @override
-  String get chatSortGrouped => 'Gruppiert';
+  String get sectionMonitoredChats => 'Überwachte Chats';
 
   @override
-  String get chatSortRecent => 'Neueste zuerst';
+  String get noDirectChats => 'Noch keine Einzelchats.';
+
+  @override
+  String get noGroupChats => 'Noch keine Gruppenchats.';
 
   @override
   String get pollDetailsButton => 'Abstimmungs-Details';
@@ -2115,7 +2118,20 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get chessEmpty =>
-      'Noch keine Partien. Fordere im Mitglieder-Tab jemanden heraus, mit dem du einen Chat hast.';
+      'Noch keine Partien. Lade unten jemanden zum Spiel ein.';
+
+  @override
+  String get chessInviteButton => 'Zum Spiel einladen';
+
+  @override
+  String get chessInviteTitle => 'Wen möchtest du zum Schach einladen?';
+
+  @override
+  String get chessInviteNeedsChat => 'Vorher Chat anfragen';
+
+  @override
+  String get chessInviteEmpty =>
+      'In dieser Organisation gibt es noch keine anderen Mitglieder.';
 
   @override
   String get chessSectionChallenges => 'Herausforderungen';

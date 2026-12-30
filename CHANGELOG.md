@@ -4,6 +4,13 @@ Alle nennenswerten Änderungen an diesem Projekt werden hier dokumentiert.
 
 ---
 
+## 2026-12-30
+
+- **Organisationen nach Aktualität sortiert.** Oben steht jetzt die Organisation mit dem neuesten Eintrag (Nachricht in einem für dich sichtbaren Chat oder Pinnwand-Beitrag); bisher war die Reihenfolge zufällig. Archivierte Organisationen stehen am Ende.
+- **Chat-Übersicht mit Symbolen statt „Gruppiert / Neueste zuerst“.** Drei Symbole wechseln zwischen Einzelchats, Gruppenchats und – nur falls vorhanden – überwachten Chats, jeweils mit dem neuesten Chat oben. Symbole mit neuen Nachrichten tragen die Zahl der ungelesenen Chats, bei überwachten Chats einen Punkt. Die Auswahl wird je Organisation gemerkt; archivierte Chats stehen unter den Chats derselben Art.
+- **Meldungen oben in der Kopfzeile.** Admins und Moderatoren öffnen die Meldungen über das Fahnen-Symbol neben der Glocke statt über einen eigenen Tab; die Zahl der offenen Meldungen steht am Symbol.
+- **Schach-Tab: „Zum Spiel einladen“ und Schach-Design.** Neue Schaltfläche, um direkt im Schach-Tab ein Mitglied auszuwählen und einzuladen (bisher nur über den Mitglieder-Tab). Die Schach-Einstellungen aus dem Profil sind oben im Tab direkt erreichbar.
+
 ## 2026-12-23
 
 - **Benachrichtigungs-Einstellungen wirken jetzt wirklich.** „Neue Nachrichten“ (Jede/stündlich/täglich/nie), „Chat-Anfragen“ und „Einladungen“ unter Profil → Benachrichtigungen wurden gespeichert, vom Server aber ignoriert. Jetzt gelten sie für alle Pushes dieser Art. Ein strengeres Intervall über die Glocke einer Organisation geht weiterhin vor; steht sie auf „Jede Nachricht“, gilt die globale Einstellung. Keyword-Alarme, Meldungen und der Eltern-Alarm sind davon nicht betroffen. Nur Server, kein App-Update nötig.

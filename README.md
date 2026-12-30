@@ -87,8 +87,7 @@ Jede Organisation unterstützt beide Chat-Typen gleichzeitig — kein separater 
 - Abgelehnte Anfragen werden gelöscht → neue Anfrage jederzeit möglich
 - Nach Chat-Löschung kann ebenfalls eine neue Anfrage gestellt werden
 - Genehmigte Chats sind für den Guardian des Kindes sichtbar
-- **Chat-Übersicht:** „Überwachte Chats" blendet Chats aus, in denen man selbst Mitglied ist (keine Doppeleinträge); Sektion ist ein- und ausklappbar
-- **Chat-Sortierung:** Eigene Chats wahlweise gruppiert (Gruppen / Einzel-Chats) oder nach Aktualität (neueste Nachricht zuerst) anzeigen — Einstellung wird gemerkt; „Überwachte Chats" bleiben immer eine eigene Gruppe
+- **Chat-Übersicht:** Symbole wechseln zwischen Einzelchats, Gruppenchats und (falls vorhanden) überwachten Chats, neueste Nachricht zuerst; ein Badge am Symbol zeigt ungelesene Chats, die Auswahl wird je Organisation gemerkt. „Überwachte Chats" blendet Chats aus, in denen man selbst Mitglied ist (keine Doppeleinträge)
 - **Chat-Info (ⓘ):** Guardians, Eltern, Admins und Moderatoren können in der Kachel eines überwachten Chats auf ⓘ tippen, um Teilnehmer und Supervisoren des Chats anzuzeigen
 - **Typ-Indikator:** Jede Kachel in der „Überwachte Chats"-Liste zeigt „Gruppe" oder „Direktnachricht", damit Gruppen- und 1-zu-1-Chats auf einen Blick unterscheidbar sind
 - „Chat Starten" aus der Mitgliederliste öffnet immer einen eigenen 1-zu-1-Chat, auch wenn bereits eine Gruppenkonversation mit derselben Person existiert
@@ -251,9 +250,9 @@ Erreichbar über **Profil → Meine Verknüpfungen**. Der Screen vereint alle As
 ### Nachrichten melden
 - Mitglieder können fremde Nachrichten per Langer Druck melden
 - Admin und Moderatoren erhalten eine Push-Benachrichtigung
-- Meldungen sind im **Meldungen-Tab** der Organisation einsehbar
+- Meldungen öffnen Admin und Moderatoren über das **Fahnen-Symbol** neben der Glocke in der Kopfzeile der Organisation
 - Geprüfte Meldungen werden als archiviert markiert und ausgeblendet (Toggle zum Einblenden)
-- Badge mit Anzahl ausstehender Meldungen auf dem Tab
+- Badge mit Anzahl ausstehender Meldungen am Symbol
 - Admin/Moderator kann Meldung prüfen, Nachricht löschen oder direkt in den Chat springen
 
 ### In-App-Hilfe & Tutorials
@@ -285,14 +284,14 @@ Die Schritt-für-Schritt-Tour auf der Organisations-Übersicht hebt die wichtigs
 
 ### Schach (Fernschach mit Chat-Partnern)
 - Admins schalten Schach pro Organisation ein (Organisation bearbeiten → **Schach**); dann erscheint der Tab **Schach** neben der Pinnwand
-- Herausfordern im **Mitglieder-Tab** → Mitglied antippen → „♟ Schach herausfordern“; Farbe Weiß/Schwarz/Zufall. Gespielt wird nur mit **genehmigtem 1:1-Chat** — fehlt er, bietet die App eine Chat-Anfrage an (Admins, Moderatoren und Guardians des Gegenübers bekommen ihn sofort)
+- Herausfordern über **„Zum Spiel einladen“** im Schach-Tab oder im **Mitglieder-Tab** → Mitglied antippen → „♟ Schach herausfordern“; Farbe Weiß/Schwarz/Zufall. Gespielt wird nur mit **genehmigtem 1:1-Chat** — fehlt er, bietet die App eine Chat-Anfrage an (Admins, Moderatoren und Guardians des Gegenübers bekommen ihn sofort)
 - Fernschach **ohne Uhr**: ziehen, wann man will; mehrere Partien gleichzeitig, auch gegen dieselbe Person
 - Züge per Antippen (Figur, dann Zielfeld), mögliche Züge als Punkte, Umwandlung per Auswahl; der Server prüft jeden Zug
 - Aufgeben, Remis anbieten/annehmen; **kein** Zurücknehmen; Herausforderungen verfallen nach 7 Tagen, höchstens 5 pro Tag
 - Partien, die gerade nicht weitergehen können (Chat nicht freigegeben, Schach aus, Gegenüber nicht mehr Mitglied), stehen als **Pausiert** in der Liste
 - Unter dem Brett (breit: daneben) der normale Chat der beiden — dieselben Nachrichten und dieselbe Aufsicht wie im Chats-Tab
 - Nur die **beiden Spieler** sehen die Partie; Herausforderung und Ergebnis erscheinen als Hinweis im Chat
-- Push bei gegnerischem Zug mit eigenem Intervall (Benachrichtigungen → Schach); **Schach-Design** im Profil (Brettfarbe, Figuren, Koordinaten, mögliche Züge)
+- Push bei gegnerischem Zug mit eigenem Intervall (Benachrichtigungen → Schach); **Schach-Design** im Profil oder direkt im Schach-Tab (Brettfarbe, Figuren, Koordinaten, mögliche Züge)
 - Details, Rollout und Tests: `docs/features/chess.md`
 
 ### Änderungsprotokoll (Org-Detail → `⋮`-Menü)

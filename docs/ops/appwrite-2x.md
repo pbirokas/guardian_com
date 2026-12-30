@@ -1,6 +1,6 @@
 # Appwrite-Server 1.9 → 2.x (Fahrplan Schritt 6)
 
-**Stand 2026-12-30: Zielversion 2.8.2. Voraussetzungen im Repo und an den Functions geprüft (Abschnitt „Prüfung 2026-12-30“), am Server noch nichts geändert. Offen: nur noch der Termin.**
+**Stand 2026-12-30: Zielversion 2.8.2. Voraussetzungen im Repo und an den Functions geprüft (Abschnitt „Prüfung 2026-12-30“), am Server noch nichts geändert. Termin: Samstag, 2027-01-02, vormittags. Bis dahin keine App-Releases und keine Function-Deploys.**
 
 Ausgangslage:
 
@@ -164,7 +164,7 @@ Warum ohne Staging: wenige Nutzer, kurze Wartung vertretbar, Rollback per Snapsh
 
 ## Offene Entscheidungen
 
-- Genauer Termin.
+- Keine. Termin: 2027-01-02, vormittags.
 
 ## Rollout-Protokoll
 
@@ -175,3 +175,4 @@ Warum ohne Staging: wenige Nutzer, kurze Wartung vertretbar, Rollback per Snapsh
 | 2026-12-30 | Voraussetzungen geprüft, Ziel 2.8.2, Ablauf korrigiert (Backup-Reihenfolge, Override-Datei, Ports) | Phase A offen |
 | 2026-12-30 | Server-Werte, Plattformen und Web-Stand geprüft | in Ordnung bis auf den Speicherplatz |
 | 2026-12-30 | `docker image prune`: 40 GB frei, alle Container laufen | Server bereit, Termin offen |
+| 2026-12-30 | Termin festgelegt: 2027-01-02, vormittags | — |
